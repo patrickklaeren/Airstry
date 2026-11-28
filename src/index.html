@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en" prefix="og: https://ogp.me/ns#">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#00a8ff">
+  <meta name="application-name" content="Airstry">
+  <meta name="description" content="Play Airstry, an endless air traffic control game. Run a real-world airport, clear arrivals and departures, and adapt to changing weather.">
+  <meta name="robots" content="max-image-preview:large">
+  <title>Airstry | Air Traffic Control Game</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
+  <!-- AIRSTRY_CANONICAL -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Airstry">
+  <meta property="og:title" content="Airstry | Air Traffic Control Game">
+  <meta property="og:description" content="Take the tower at a real-world airport. Clear aircraft to taxi, take off, and land as the traffic and weather change.">
+  <!-- AIRSTRY_OPEN_GRAPH_URL -->
+  <meta property="og:image" content="assets/airstry-social.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Airstry title beside San Francisco airport radar showing aircraft and a simulated runway collision.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Airstry | Air Traffic Control Game">
+  <meta name="twitter:description" content="Take the tower at a real-world airport. Clear aircraft to taxi, take off, and land as the traffic and weather change.">
+  <meta name="twitter:image" content="assets/airstry-social.png">
+  <meta name="twitter:image:alt" content="The Airstry title beside San Francisco airport radar showing aircraft and a simulated runway collision.">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="airports-data.js"></script>
+  <script defer src="airports.js"></script>
+  <script defer src="simulation.js"></script>
+  <script defer src="menu-demo.js"></script>
+  <script defer src="airport-map.js"></script>
+  <script defer src="vendor/vector-tile.js"></script>
+  <script defer src="street-map.js"></script>
+  <script defer src="openmap.js"></script>
+  <script defer src="weather-effects.js"></script>
+  <script defer src="radio-kokoro.js"></script>
+  <script defer src="radio-speech.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-warning" viewBox="0 0 24 24"><path d="m12 4 9 16H3L12 4Zm0 6v4m0 3v.1"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14" stroke-width="2.5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+    <symbol id="i-focus" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><circle cx="12" cy="12" r="2"/></symbol>
+    <symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+    <symbol id="i-takeoff" viewBox="0 0 24 24"><path d="M4 19h16M4 13l3 2 11-5a1.6 1.6 0 0 0-1.3-2.9L12 9.2l-4-2-2 .9 2.6 2.7-2.6 1.1-1.1-.6Z"/></symbol>
+    <symbol id="i-land" viewBox="0 0 24 24"><path d="M4 19h16M4 8l2.4 4.5 10.7 4a1.6 1.6 0 0 0 1.1-3l-4.8-1.8-2-4.1-2.1-.7.7 3.6-2.7-1-1-1.7Z"/></symbol>
+    <symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 8h12a2 2 0 1 0-2-2m-10 6h16a2 2 0 1 0-2-2M3 16h10a2 2 0 1 1-2 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.5 6.3-.9Z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15a8.5 8.5 0 0 1-11-11 8.5 8.5 0 1 0 11 11Z"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 17a4 4 0 1 1 1-7.9 5 5 0 0 1 9.7 1A3.5 3.5 0 0 1 18 17Z"/></symbol>
+    <symbol id="i-rain" viewBox="0 0 24 24"><path d="M7 14a3.5 3.5 0 1 1 1-6.9 4.5 4.5 0 0 1 8.7.9 3 3 0 1 1 .3 6H7Zm1 3-1 2m5-2-1 2m5-2-1 2"/></symbol>
+    <symbol id="i-fog" viewBox="0 0 24 24"><path d="M5 7h14M3 11h16m-14 4h16M8 19h11"/></symbol>
+    <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9m0-9-15.6 9M9 4.5l3 3 3-3m-6 15 3-3 3 3M4 11l4.1-1.1L7 5.8m10 12.4-1.1-4.1L20 13M7 18.2l1.1-4.1L4 13m16-2-4.1-1.1L17 5.8"/></symbol>
+    <symbol id="i-storm" viewBox="0 0 24 24"><path d="M8.5 16H7a4 4 0 1 1 1-7.9 5 5 0 0 1 9.7 1A3.5 3.5 0 0 1 18 16h-1m-4.5-4L10 17h3l-1 4 3.5-6h-3l1-3"/></symbol>
+    <symbol id="i-lightning" viewBox="0 0 24 24"><path d="M13.5 2.5 5 14h6l-.5 7.5L19 10h-6l.5-7.5Z"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M9.6 9a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 1-1 1.8m0 2.6v.2"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="m10 3-.7 2.3-1.8 1-2.3-.5-2 3.4 1.6 1.8v2l-1.6 1.8 2 3.4 2.3-.5 1.8 1 .7 2.3h4l.7-2.3 1.8-1 2.3.5 2-3.4-1.6-1.8v-2l1.6-1.8-2-3.4-2.3.5-1.8-1L14 3Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  </svg>
+
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div class="brand"><img src="assets/airstry-logo.svg" alt="Airstry" width="250" height="75"></div>
+      <div id="session-nav" class="session-nav" hidden>
+        <div class="masthead-divider"></div>
+        <button id="menu-button" class="menu-button" type="button">Main menu</button>
+      </div>
+      <div id="airport-info" class="location-heading" hidden>
+        <h1 id="airport-title" tabindex="-1"></h1>
+        <span class="location-divider" aria-hidden="true">·</span>
+        <span id="airport-code" class="airport-code"></span>
+        <span class="location-divider" aria-hidden="true">·</span>
+        <span id="airport-location"></span>
+      </div>
+      <div id="session-controls" class="session-controls" hidden>
+        <div class="masthead-divider clock-divider"></div>
+        <div class="tower-clock" title="Local simulation time"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><time id="clock">--:--</time><span id="clock-zone">LOCAL</span></div>
+        <button id="pause-button" class="pause-button" type="button" aria-keyshortcuts="Shift+Space" title="Pause or resume (Shift+Space)"><svg class="icon" aria-hidden="true"><use id="pause-icon" href="#i-pause"/></svg><span id="pause-label">Pause</span></button>
+        <button id="settings-toggle" class="icon-button settings-toggle" type="button" popovertarget="tower-settings" aria-label="Settings" title="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
+      </div>
+    </div>
+    <section id="tower-settings" class="tower-settings" popover="auto" aria-label="Settings">
+      <div class="settings-heading">
+        <h2>Settings</h2>
+        <button class="icon-button" type="button" popovertarget="tower-settings" popovertargetaction="hide" aria-label="Close settings" title="Close settings"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <section class="settings-section" aria-labelledby="display-settings-title">
+        <h3 id="display-settings-title">Display</h3>
+        <div class="settings-map-controls">
+          <span class="select-wrap map-layer-select">
+            <select id="geography-layer" aria-label="Map background"><option value="diagram">Airport diagram</option><option value="map" selected>Street map</option></select>
+            <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>
+          </span>
+          <div class="map-tools" role="group" aria-label="Map view">
+            <button id="zoom-in" class="icon-button" type="button" title="Zoom in" aria-label="Zoom in"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+            <button id="zoom-out" class="icon-button" type="button" title="Zoom out" aria-label="Zoom out"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
+            <button id="reset-map" class="icon-button" type="button" title="Recenter radar" aria-label="Recenter radar"><svg class="icon" aria-hidden="true"><use href="#i-focus"/></svg></button>
+            <button id="fullscreen-toggle" class="icon-button" type="button" title="Fullscreen" aria-label="Enter fullscreen" aria-pressed="false" hidden><svg class="icon" aria-hidden="true"><use href="#i-fullscreen"/></svg></button>
+          </div>
+        </div>
+        <details class="settings-label-sizes">
+          <summary>Label size<svg class="icon collapse-icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+          <div class="settings-label-controls">
+            <div><label for="label-size-taxiway">Taxiways</label><input id="label-size-taxiway" type="range" min="75" max="200" step="5" value="100"><output id="label-size-taxiway-value" for="label-size-taxiway">100%</output></div>
+            <div><label for="label-size-runway">Runways</label><input id="label-size-runway" type="range" min="75" max="200" step="5" value="100"><output id="label-size-runway-value" for="label-size-runway">100%</output></div>
+            <div><label for="label-size-aircraft">Aircraft</label><input id="label-size-aircraft" type="range" min="75" max="200" step="5" value="100"><output id="label-size-aircraft-value" for="label-size-aircraft">100%</output></div>
+            <div><label for="label-size-gate">Gates</label><input id="label-size-gate" type="range" min="75" max="200" step="5" value="100"><output id="label-size-gate-value" for="label-size-gate">100%</output></div>
+            <div><label for="label-size-place">Place names</label><input id="label-size-place" type="range" min="75" max="200" step="5" value="100"><output id="label-size-place-value" for="label-size-place">100%</output></div>
+          </div>
+        </details>
+      </section>
+      <section class="settings-section" aria-labelledby="weather-title">
+        <div class="settings-row"><h3 id="weather-title">Weather</h3><button id="weather-settings" class="text-button" type="button" aria-haspopup="dialog">Weather settings</button></div>
+        <div class="settings-weather">
+          <div class="weather-current"><span class="weather-symbol"><svg class="icon" aria-hidden="true"><use id="weather-icon" href="#i-cloud"/></svg></span><div><strong id="weather-condition">Overcast</strong><span id="weather-temperature">-- °C</span></div></div>
+          <p id="weather-panel-mode" class="panel-note">Simulated</p>
+          <dl class="weather-metrics"><div><dt>Wind</dt><dd id="weather-wind">---</dd></div><div><dt>Visibility</dt><dd id="weather-visibility">--</dd></div></dl>
+        </div>
+      </section>
+      <section class="settings-section settings-row" aria-labelledby="simulation-rate-title">
+        <h3 id="simulation-rate-title">Simulation rate</h3>
+        <div id="speed-buttons" class="segments speed-buttons" role="group" aria-labelledby="simulation-rate-title">
+          <button type="button" data-speed="1" aria-pressed="true">1×</button><button type="button" data-speed="2" aria-pressed="false">2×</button><button type="button" data-speed="4" aria-pressed="false">4×</button>
+        </div>
+      </section>
+      <section class="settings-section settings-difficulty" aria-labelledby="difficulty-settings-title">
+        <div class="settings-row"><h3 id="difficulty-settings-title"><label for="difficulty-slider">Traffic difficulty</label></h3><output id="difficulty-value" for="difficulty-slider">35%</output></div>
+        <div class="difficulty-track"><span>Calm</span><input id="difficulty-slider" type="range" min="0" max="100" value="35" aria-label="Traffic difficulty from Calm to Chaos"><span>Chaos</span></div>
+      </section>
+      <section class="settings-section" aria-labelledby="incident-rate-title">
+        <div class="settings-row">
+          <h3 id="incident-rate-title">Incident rate</h3>
+          <div id="incident-rate" class="segments" role="group" aria-labelledby="incident-rate-title" aria-describedby="incident-rate-note">
+            <button type="button" data-incident-rate="low" aria-pressed="true">Low</button><button type="button" data-incident-rate="medium" aria-pressed="false">Medium</button><button type="button" data-incident-rate="high" aria-pressed="false">High</button>
+          </div>
+        </div>
+        <p id="incident-rate-note" class="panel-note">Controls arrival emergencies and takeoff configuration warnings.</p>
+      </section>
+      <section class="settings-section" aria-labelledby="collision-mode-title">
+        <div class="settings-row">
+          <h3 id="collision-mode-title">Collision mode</h3>
+          <div id="collision-mode" class="segments" role="group" aria-labelledby="collision-mode-title" aria-describedby="collision-mode-note">
+            <button type="button" data-mode="passive" aria-pressed="false">Passive</button><button type="button" data-mode="realistic" aria-pressed="true">Realistic</button>
+          </div>
+        </div>
+        <p id="collision-mode-note" class="panel-note"></p>
+      </section>
+      <section class="settings-section" aria-labelledby="radio-speech-label">
+        <label class="settings-row radio-speech-setting">
+          <span id="radio-speech-label">Spoken radio</span>
+          <input id="radio-speech" type="checkbox" aria-describedby="radio-speech-note">
+        </label>
+        <p id="radio-speech-note" class="panel-note">Hear tower and pilot calls aloud.</p>
+        <label class="settings-row radio-voice-setting">
+          <span>Voice quality</span>
+          <span class="select-wrap radio-voice-select">
+            <select id="radio-voice-mode" aria-describedby="radio-voice-mode-note">
+              <option value="device" selected>Device voices</option>
+              <option value="natural">Natural voices</option>
+              <option id="radio-kokoro-option" value="kokoro" disabled>Kokoro (offline)</option>
+            </select>
+            <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>
+          </span>
+        </label>
+        <p id="radio-voice-mode-note" class="panel-note">Natural voices can use online speech. Airstry falls back to device voices when needed.</p>
+        <label class="settings-row radio-speech-setting">
+          <span>Radio effect</span>
+          <input id="radio-effects" type="checkbox" aria-describedby="radio-effects-note" checked>
+        </label>
+        <p id="radio-effects-note" class="panel-note">Applies a radio filter to Kokoro voices.</p>
+        <div class="radio-kokoro">
+          <button id="radio-kokoro-download" class="secondary-button" type="button" aria-describedby="radio-kokoro-status">Download Kokoro</button>
+          <button id="radio-kokoro-remove" class="secondary-button" type="button" aria-describedby="radio-kokoro-status" hidden>Remove download</button>
+          <p id="radio-kokoro-status" class="panel-note" role="status">Uses about 120 MB of browser storage. Runs locally after download.</p>
+          <progress id="radio-kokoro-progress" max="1" value="0" aria-label="Kokoro download progress" hidden></progress>
+        </div>
+      </section>
+      <div class="settings-section settings-actions">
+        <button id="theme-toggle" class="secondary-button theme-button" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg><span>Dark mode</span></button>
+        <button id="tower-help-button" class="secondary-button help-button" type="button" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>How to play</span></button>
+      </div>
+    </section>
+  </header>
+
+  <main id="main-menu" class="main-menu" aria-labelledby="menu-title">
+    <div class="menu-scene" aria-hidden="true"><canvas id="menu-map"></canvas></div>
+    <section id="menu-panel" class="menu-content" aria-labelledby="menu-title">
+      <h1 id="menu-title"><img src="assets/airstry-logo.svg" alt="Airstry" width="250" height="75"></h1>
+      <p>Manage arrivals, departures, and ground traffic at real-world airports.</p>
+      <div class="menu-actions">
+        <button id="new-game" class="primary-button" type="button" aria-controls="menu-setup"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>New game</button>
+        <button id="resume-game" class="secondary-button" type="button" hidden>Resume game</button>
+        <button id="about-button" class="secondary-button" type="button" aria-haspopup="dialog">About</button>
+        <button id="help-button" class="secondary-button" type="button" aria-haspopup="dialog">Help</button>
+        <button id="menu-theme-toggle" class="secondary-button theme-button" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg><span>Dark mode</span></button>
+      </div>
+    </section>
+    <div class="menu-scene-label">
+      <span class="airport-code">KSFO</span>
+      <span>San Francisco tower preview</span>
+    </div>
+    <section id="menu-setup" class="menu-setup" aria-labelledby="setup-title" hidden>
+      <div id="setup-panel" class="setup-panel">
+        <header class="setup-panel-heading">
+          <button id="setup-cancel" class="text-button setup-cancel" type="button"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>Back to main menu</button>
+          <h1 id="setup-title" tabindex="-1">Choose an airport</h1>
+        </header>
+        <div id="setup-content" class="setup-content">
+          <section id="setup-airports">
+            <label class="search-field"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="airport-search" type="search" placeholder="Search by city, airport name, or code" autocomplete="off" aria-label="Search by city, airport name, or code"></label>
+            <p id="airport-results-label" class="airport-results-label" aria-live="polite">Featured airports</p>
+            <div id="airport-results" class="airport-results" role="group" aria-label="Airport results"></div>
+            <p id="airport-change-note" class="setup-note" hidden>Starting a new game ends your current session.</p>
+          </section>
+          <section id="setup-config" hidden>
+            <h3 id="setup-airport-name" class="setup-airport-name" tabindex="-1"></h3>
+            <section class="setup-block" aria-labelledby="setup-map-display-title">
+            <fieldset id="setup-map-display" class="setup-choice-group setup-map-display">
+                <legend id="setup-map-display-title">Map display</legend>
+                <div class="setup-tile-grid">
+                  <label class="setup-tile"><input type="radio" name="setup-map-display" value="map" checked><span class="setup-tile-body"><strong class="setup-tile-name">Street map</strong></span></label>
+                  <label class="setup-tile"><input type="radio" name="setup-map-display" value="diagram"><span class="setup-tile-body"><strong class="setup-tile-name">Airport diagram</strong></span></label>
+                </div>
+              </fieldset>
+            </section>
+            <section class="setup-block" aria-labelledby="setup-weather-title">
+              <div class="setup-block-heading"><h3 id="setup-weather-title">Starting weather</h3><span id="setup-weather-mode" class="panel-note">Simulated</span></div>
+              <dl class="setup-weather">
+                <div><dt>Conditions</dt><dd id="setup-weather-condition">—</dd></div>
+                <div><dt>Temperature</dt><dd id="setup-weather-temperature">—</dd></div>
+                <div><dt>Wind</dt><dd id="setup-weather-wind">—</dd></div>
+                <div><dt>Visibility</dt><dd id="setup-weather-visibility">—</dd></div>
+              </dl>
+              <button id="setup-weather-settings" class="setup-advanced-trigger setup-weather-advanced" type="button" aria-label="Advanced weather settings" aria-haspopup="dialog">Advanced<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+            </section>
+            <section class="setup-block" aria-labelledby="setup-runway-title">
+              <div class="setup-block-heading"><h3 id="setup-runway-title">Active runways</h3></div>
+              <dl class="setup-active-runways">
+                <div><dt>Arrivals</dt><dd id="setup-arrival-active">—</dd></div>
+                <div><dt>Departures</dt><dd id="setup-departure-active">—</dd></div>
+              </dl>
+              <p id="setup-runway-wind" class="runway-wind setup-runway-wind" aria-live="polite"></p>
+              <details id="setup-runway-advanced" class="setup-runway-advanced">
+                <summary class="setup-advanced-trigger" aria-label="Advanced runway settings">Advanced<svg class="icon collapse-icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+                <div class="setup-runways">
+                  <fieldset class="setup-choice-group">
+                    <legend><svg class="icon arrival-text" aria-hidden="true"><use href="#i-land"/></svg>Arrival runway</legend>
+                    <div id="setup-arrival-runway" class="setup-tile-grid"></div>
+                  </fieldset>
+                  <fieldset class="setup-choice-group">
+                    <legend><svg class="icon departure-text" aria-hidden="true"><use href="#i-takeoff"/></svg>Departure runway</legend>
+                    <div id="setup-departure-runway" class="setup-tile-grid"></div>
+                  </fieldset>
+                </div>
+                <div class="setup-runway-actions"><button id="setup-use-wind" class="text-button" type="button">Use suggested runways</button></div>
+              </details>
+            </section>
+            <section class="setup-block" aria-labelledby="setup-difficulty-title">
+              <fieldset class="setup-choice-group setup-difficulty">
+                <legend id="setup-difficulty-title">Traffic difficulty</legend>
+                <div id="setup-difficulty" class="setup-tile-grid">
+                  <label class="setup-tile"><input type="radio" name="setup-difficulty" value="0"><span class="setup-tile-body"><strong class="setup-tile-name">Calm</strong></span></label>
+                  <label class="setup-tile"><input type="radio" name="setup-difficulty" value="35" checked><span class="setup-tile-body"><strong class="setup-tile-name">Normal</strong></span></label>
+                  <label class="setup-tile"><input type="radio" name="setup-difficulty" value="65"><span class="setup-tile-body"><strong class="setup-tile-name">Busy</strong></span></label>
+                  <label class="setup-tile"><input type="radio" name="setup-difficulty" value="100"><span class="setup-tile-body"><strong class="setup-tile-name">Chaos</strong></span></label>
+                </div>
+              </fieldset>
+            </section>
+            <section class="setup-block" aria-labelledby="setup-options-title">
+              <div class="setup-block-heading"><h3 id="setup-options-title">Tower options</h3></div>
+              <div class="setup-options">
+                <fieldset id="setup-collision-mode" class="setup-choice-group" aria-describedby="setup-collision-mode-note">
+                  <legend>Collision mode</legend>
+                  <div class="setup-tile-grid">
+                    <label class="setup-tile"><input type="radio" name="setup-collision-mode" value="passive"><span class="setup-tile-body"><strong class="setup-tile-name">Passive</strong></span></label>
+                    <label class="setup-tile"><input type="radio" name="setup-collision-mode" value="realistic" checked><span class="setup-tile-body"><strong class="setup-tile-name">Realistic</strong></span></label>
+                  </div>
+                  <p id="setup-collision-mode-note" class="panel-note">One collision ends the game.</p>
+                </fieldset>
+                <fieldset id="setup-incident-rate" class="setup-choice-group setup-incident-rate" aria-describedby="setup-incident-rate-note">
+                  <legend>Incident rate</legend>
+                  <div class="setup-tile-grid">
+                    <label class="setup-tile"><input type="radio" name="setup-incident-rate" value="low" checked><span class="setup-tile-body"><strong class="setup-tile-name">Low</strong></span></label>
+                    <label class="setup-tile"><input type="radio" name="setup-incident-rate" value="medium"><span class="setup-tile-body"><strong class="setup-tile-name">Medium</strong></span></label>
+                    <label class="setup-tile"><input type="radio" name="setup-incident-rate" value="high"><span class="setup-tile-body"><strong class="setup-tile-name">High</strong></span></label>
+                  </div>
+                  <p id="setup-incident-rate-note" class="panel-note">Controls arrival emergencies and takeoff configuration warnings.</p>
+                </fieldset>
+                <div class="setup-spoken-radio">
+                  <label class="settings-row radio-speech-setting">
+                    <span>Spoken radio</span>
+                    <input id="setup-radio-speech" type="checkbox" aria-describedby="setup-radio-speech-note">
+                  </label>
+                  <p id="setup-radio-speech-note" class="panel-note">Hear tower and pilot calls aloud. Change voice quality in Settings during play.</p>
+                </div>
+              </div>
+            </section>
+          </section>
+        </div>
+        <footer class="setup-actions">
+          <button id="setup-back" class="secondary-button" type="button">Change airport</button>
+          <button id="setup-next" class="primary-button" type="button" disabled>Next</button>
+          <button id="start-game" class="primary-button" type="button" disabled>Start game</button>
+        </footer>
+      </div>
+      <section id="setup-preview" class="setup-preview" aria-labelledby="setup-preview-title">
+        <div class="setup-preview-viewport">
+          <canvas id="setup-street-preview" aria-hidden="true" hidden></canvas>
+          <canvas id="setup-airport-preview" role="img" aria-label="Airport map preview"></canvas>
+          <canvas id="setup-weather-preview" aria-hidden="true"></canvas>
+        </div>
+        <header class="setup-preview-heading">
+          <span id="setup-preview-code" class="airport-code"></span>
+          <h2 id="setup-preview-title">Airport preview</h2>
+        </header>
+        <div class="setup-preview-footer">
+          <p id="setup-preview-status" class="panel-note setup-preview-status" role="status" hidden></p>
+          <div id="setup-preview-attribution" class="map-attribution setup-preview-attribution" hidden></div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <main id="tower" class="dashboard" aria-labelledby="airport-title" hidden>
+    <section class="radar-surface" id="radar-surface" aria-label="Airport radar">
+      <canvas id="openmap-background" hidden aria-hidden="true"></canvas>
+      <canvas id="airport-map" tabindex="0" aria-keyshortcuts="W A S D Tab Shift+Tab" aria-label="Top-down airport radar. Use W, A, S and D to pan. Select an aircraft, then click a highlighted taxiway or runway label to issue taxi or landing clearance. Clearance controls are also available in Traffic."></canvas>
+      <canvas id="weather-effects" aria-hidden="true"></canvas>
+    </section>
+
+    <div class="map-controls">
+      <div class="compass map-overlay" aria-label="North is up"><span>N</span><span class="compass-needle"></span></div>
+      <p id="map-status" class="map-status map-overlay" role="status" hidden></p>
+      <div id="radar-paused" class="radar-paused" hidden><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>Simulation paused</div>
+      <div id="collision-alert" class="collision-alert" role="status" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="collision-alert-text"></span></div>
+      <button id="emergency-alert" class="emergency-alert" type="button" title="Select the most urgent emergency" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="emergency-alert-text"></span></button>
+      <button id="departure-alert" class="pilot-alert" type="button" title="Select aircraft after a rejected takeoff" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="departure-alert-text"></span></button>
+      <div id="go-around-alert" class="pilot-alert" role="status" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="go-around-alert-text"></span></div>
+    </div>
+
+    <section id="tower-operations" class="tower-operations" aria-label="Tower tools">
+        <details name="tower-tools" class="tower-tool">
+          <summary class="map-overlay">Runways</summary>
+          <section class="panel operation-panel runway-panel" aria-labelledby="runway-title">
+            <div class="panel-heading"><h2 id="runway-title">Active runways</h2><button id="use-wind" class="text-button" type="button" title="Set the runway configuration based on current wind">Use wind</button></div>
+            <div class="runway-selects">
+              <label><span><svg class="icon arrival-text" aria-hidden="true"><use href="#i-land"/></svg>Arrivals</span><span class="select-wrap"><select id="arrival-runway" aria-label="Active arrival runway"></select><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></span></label>
+              <label><span><svg class="icon departure-text" aria-hidden="true"><use href="#i-takeoff"/></svg>Departures</span><span class="select-wrap"><select id="departure-runway" aria-label="Active departure runway"></select><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></span></label>
+            </div>
+            <p id="runway-wind" class="runway-wind" aria-live="polite"></p>
+          </section>
+        </details>
+        <details id="radio-tool" name="tower-tools" class="tower-tool">
+          <summary id="radio-title" class="map-overlay">Radio log</summary>
+          <section class="panel operation-panel radio-panel" aria-labelledby="radio-title">
+            <ol class="radio-log" id="radio-log" tabindex="0" aria-label="Latest radio transmissions"></ol>
+          </section>
+        </details>
+    </section>
+
+    <details class="map-overlay traffic" id="traffic-panel" open>
+      <summary class="panel-heading traffic-heading">
+        <span id="traffic-title">Traffic</span>
+        <span class="traffic-count" id="active-count">0 active</span>
+        <span id="tower-rating" class="tower-rating" role="img" aria-label="Tower rating 3 out of 5 stars">
+          <span class="rating-stars" aria-hidden="true">
+            <svg class="icon" style="--star-index: 1"><use href="#i-star"/><use class="rating-star-fill" href="#i-star"/></svg>
+            <svg class="icon" style="--star-index: 2"><use href="#i-star"/><use class="rating-star-fill" href="#i-star"/></svg>
+            <svg class="icon" style="--star-index: 3"><use href="#i-star"/><use class="rating-star-fill" href="#i-star"/></svg>
+            <svg class="icon" style="--star-index: 4"><use href="#i-star"/><use class="rating-star-fill" href="#i-star"/></svg>
+            <svg class="icon" style="--star-index: 5"><use href="#i-star"/><use class="rating-star-fill" href="#i-star"/></svg>
+          </span>
+          <strong id="rating-value" class="rating-value">3.0</strong>
+        </span>
+        <svg class="icon collapse-icon" aria-hidden="true"><use href="#i-chevron"/></svg>
+      </summary>
+      <div class="traffic-body">
+        <div id="traffic-filters" class="traffic-filters segments" role="group" aria-label="Filter traffic">
+          <button type="button" data-filter="all" aria-pressed="true">All</button><button type="button" data-filter="arrival" aria-pressed="false">Arrivals</button><button type="button" data-filter="departure" aria-pressed="false">Departures</button>
+        </div>
+        <div id="flight-list" class="flight-list" aria-label="Active aircraft"></div>
+        <div class="clearance" aria-labelledby="clearance-title">
+          <div class="clearance-heading"><h3 id="clearance-title">Clearance</h3><span id="clearance-callsign" class="clearance-callsign"></span></div>
+          <section id="flight-incident" class="flight-incident" aria-labelledby="flight-incident-title" data-tone="emergency" hidden>
+            <div class="flight-incident-heading"><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><strong id="flight-incident-title"></strong></div>
+            <p id="flight-incident-note"></p>
+          </section>
+          <p id="clearance-description" tabindex="-1" aria-live="polite">Select an aircraft to issue a clearance.</p>
+          <div id="approach-options" class="approach-options" hidden>
+            <span id="approach-heading" class="approach-heading">Approach path</span>
+            <div id="approach-choices" class="approach-choices segments" role="group" aria-labelledby="approach-heading">
+              <button type="button" data-approach="direct" aria-pressed="false" aria-keyshortcuts="1" aria-describedby="approach-shortcut-note">Direct<kbd class="keycap" aria-hidden="true">1</kbd></button>
+              <button type="button" data-approach="base" aria-pressed="false" aria-keyshortcuts="2">Base<kbd class="keycap" aria-hidden="true">2</kbd></button>
+              <button type="button" data-approach="downwind" aria-pressed="false" aria-keyshortcuts="3">Downwind<kbd class="keycap" aria-hidden="true">3</kbd></button>
+              <button type="button" data-approach="holding" aria-pressed="false" aria-keyshortcuts="4">Holding pattern<kbd class="keycap" aria-hidden="true">4</kbd></button>
+            </div>
+            <span id="approach-shortcut-note" class="approach-hint">Click Direct to join final. Press 1 to also clear to land.</span>
+            <div class="approach-speed-row">
+              <label for="approach-speed" class="approach-heading">Speed</label>
+              <input id="approach-speed" type="range" min="70" max="220" step="5" value="150" aria-label="Speed in knots">
+              <output id="approach-speed-value" for="approach-speed" aria-live="off">150 kt</output>
+            </div>
+            <div class="approach-vector-row">
+              <button id="approach-vector" type="button" class="secondary-button" aria-pressed="false" aria-describedby="approach-vector-hint" aria-keyshortcuts="G">Assign heading<kbd class="keycap" aria-hidden="true">G</kbd></button>
+              <span id="approach-vector-hint" class="approach-hint" role="status" hidden></span>
+            </div>
+          </div>
+          <div id="progressive-taxi" class="progressive-taxi" hidden>
+            <div class="progressive-taxi-controls">
+              <span class="select-wrap">
+                <select id="taxi-destination" aria-label="Taxi destination"><option value="">Choose destination</option></select>
+                <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>
+              </span>
+              <button id="progressive-taxi-clear" class="primary-button" type="button" disabled>Clear taxi</button>
+            </div>
+          </div>
+          <details id="taxi-route-builder" class="taxi-route-builder" hidden>
+            <summary>Build a custom route</summary>
+            <fieldset id="taxi-route-picker" class="taxi-route-picker" hidden>
+              <legend id="taxi-route-title">Build taxi route</legend>
+              <div class="taxi-route-progress">
+                <p id="taxi-route-summary" class="taxi-route-summary" aria-live="polite"></p>
+                <button id="taxi-undo" class="text-button" type="button">Undo</button>
+              </div>
+              <div id="taxi-routes" class="taxi-route-list"></div>
+            </fieldset>
+            <div id="taxi-route-actions" class="clearance-actions"></div>
+          </details>
+          <div id="clearance-actions" class="clearance-actions"></div>
+        </div>
+        <div class="traffic-footer">
+          <span><strong id="handled-count">0</strong> handled</span>
+          <span>Incursions <strong id="incursion-count">0</strong></span>
+          <span>Collisions <strong id="collision-count">0</strong></span>
+          <span id="session-time" title="Elapsed simulation time">00:00</span>
+        </div>
+      </div>
+    </details>
+
+    <div id="map-attribution" class="map-attribution" hidden></div>
+  </main>
+
+  <dialog id="weather-dialog" class="dialog weather-page" aria-labelledby="weather-page-title">
+    <div class="weather-page-shell">
+      <header class="weather-page-header">
+        <div class="weather-page-width weather-page-header-inner">
+          <div class="weather-page-heading">
+            <h2 id="weather-page-title">Weather settings</h2>
+            <p id="weather-page-source">Random weather</p>
+          </div>
+          <div class="weather-page-readout">
+            <strong id="weather-page-condition" aria-live="polite">Overcast</strong>
+            <button class="icon-button" type="button" data-close="weather-dialog" aria-label="Close weather settings"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+          </div>
+        </div>
+      </header>
+
+      <div class="weather-page-width weather-page-content">
+        <section class="weather-presets" aria-labelledby="weather-presets-title">
+          <h3 id="weather-presets-title">Presets</h3>
+          <div class="weather-preset-grid" role="group" aria-labelledby="weather-presets-title">
+            <button class="weather-preset" type="button" data-weather-preset="calm" aria-pressed="false"><span class="weather-preset-icon"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg></span><span>Calm</span></button>
+            <button class="weather-preset" type="button" data-weather-preset="changeable" aria-pressed="false"><span class="weather-preset-icon"><svg class="icon" aria-hidden="true"><use href="#i-cloud"/></svg></span><span>Changeable</span></button>
+            <button class="weather-preset" type="button" data-weather-preset="windy" aria-pressed="false"><span class="weather-preset-icon"><svg class="icon" aria-hidden="true"><use href="#i-wind"/></svg></span><span>Windy</span></button>
+            <button class="weather-preset" type="button" data-weather-preset="stormy" aria-pressed="false"><span class="weather-preset-icon"><svg class="icon" aria-hidden="true"><use href="#i-storm"/></svg></span><span>Stormy</span></button>
+            <button class="weather-preset" type="button" data-weather-preset="snowy" aria-pressed="false"><span class="weather-preset-icon"><svg class="icon" aria-hidden="true"><use href="#i-snow"/></svg></span><span>Snowy</span></button>
+            <button class="weather-preset" type="button" data-weather-preset="chaos" aria-pressed="false"><span class="weather-preset-icon"><svg class="icon" aria-hidden="true"><use href="#i-lightning"/></svg></span><span>Chaos</span></button>
+          </div>
+        </section>
+
+        <div class="weather-editor-grid">
+          <section class="weather-card weather-card-wind" aria-labelledby="edit-wind-title">
+            <h3 id="edit-wind-title"><svg class="icon" aria-hidden="true"><use href="#i-wind"/></svg>Wind</h3>
+            <div class="weather-wind-settings">
+              <div id="weather-wind-rose" class="weather-rose" aria-hidden="true">
+                <span class="weather-rose-n">N</span><span class="weather-rose-e">E</span><span class="weather-rose-s">S</span><span class="weather-rose-w">W</span>
+                <span class="weather-rose-dial"></span><span class="weather-rose-bearing"></span>
+              </div>
+              <div class="weather-control-stack">
+                <div class="weather-range">
+                  <div class="weather-range-heading"><label for="edit-wind-direction">Wind from</label><output id="edit-wind-direction-value" for="edit-wind-direction">000°</output></div>
+                  <input id="edit-wind-direction" type="range" min="0" max="359" step="1" value="0">
+                  <div class="weather-range-scale" aria-hidden="true"><span>0°</span><span>359°</span></div>
+                </div>
+                <div class="weather-range">
+                  <div class="weather-range-heading"><label for="edit-wind-speed">Wind speed</label><output id="edit-wind-speed-value" for="edit-wind-speed">0 kt</output></div>
+                  <input id="edit-wind-speed" type="range" min="0" max="90" step="1" value="0">
+                  <div class="weather-range-scale" aria-hidden="true"><span>0 kt</span><span>90 kt</span></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="weather-card weather-card-precipitation" aria-labelledby="edit-precipitation-title">
+            <h3 id="edit-precipitation-title"><svg class="icon" aria-hidden="true"><use href="#i-rain"/></svg>Precipitation</h3>
+            <div class="weather-precipitation-grid">
+              <div class="weather-precipitation-control">
+                <label class="weather-toggle"><span><svg class="icon" aria-hidden="true"><use href="#i-rain"/></svg>Rain</span><input id="edit-rain" type="checkbox"></label>
+                <div class="weather-range">
+                  <div class="weather-range-heading"><label for="edit-rain-strength">Rain strength</label><output id="edit-rain-strength-value" for="edit-rain-strength">Off</output></div>
+                  <input id="edit-rain-strength" type="range" min="1" max="100" step="1" value="35" disabled>
+                </div>
+              </div>
+              <div class="weather-precipitation-control">
+                <label class="weather-toggle"><span><svg class="icon" aria-hidden="true"><use href="#i-snow"/></svg>Snow</span><input id="edit-snow" type="checkbox"></label>
+                <div class="weather-range">
+                  <div class="weather-range-heading"><label for="edit-snow-strength">Snow strength</label><output id="edit-snow-strength-value" for="edit-snow-strength">Off</output></div>
+                  <input id="edit-snow-strength" type="range" min="1" max="100" step="1" value="35" disabled>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="weather-card weather-card-conditions" aria-labelledby="edit-conditions-title">
+            <h3 id="edit-conditions-title"><svg class="icon" aria-hidden="true"><use href="#i-fog"/></svg>Visibility and temperature</h3>
+            <div class="weather-conditions-grid">
+              <label class="weather-toggle weather-mist"><span>Mist</span><input id="edit-mist" type="checkbox"></label>
+              <div class="weather-range">
+                <div class="weather-range-heading"><label for="edit-visibility">Visibility</label><output id="edit-visibility-value" for="edit-visibility">10 mi</output></div>
+                <input id="edit-visibility" type="range" min="0" max="10" step="0.1" value="10">
+                <div class="weather-range-scale" aria-hidden="true"><span>0 mi</span><span>10 mi</span></div>
+              </div>
+              <div class="weather-range">
+                <div class="weather-range-heading"><label for="edit-temperature">Temperature</label><output id="edit-temperature-value" for="edit-temperature">15 °C</output></div>
+                <input id="edit-temperature" type="range" min="-60" max="55" step="1" value="15">
+                <div class="weather-range-scale" aria-hidden="true"><span>−60 °C</span><span>55 °C</span></div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <footer class="weather-page-footer">
+        <div class="weather-page-width weather-page-footer-inner">
+          <button id="weather-randomize" class="secondary-button" type="button">Reset to random</button>
+          <div class="weather-page-actions">
+            <button class="secondary-button" type="button" data-close="weather-dialog">Cancel</button>
+            <button id="weather-apply" class="primary-button" type="button">Apply weather</button>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </dialog>
+
+  <dialog id="about-dialog" class="dialog help-dialog" aria-labelledby="about-title">
+    <div class="dialog-heading"><div><h2 id="about-title">About Airstry</h2><p>Airstry is an endless tower management game set at real-world airports. Keep traffic moving by clearing aircraft for takeoff, landing, and taxi.</p></div><button class="icon-button dialog-close" type="button" data-close="about-dialog" aria-label="Close about Airstry"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div class="help-section"><h3>Airports and conditions</h3><p>Airport locations and runways come from OurAirports. The game simulates weather and aircraft movements, with traffic levels set by your chosen difficulty.</p></div>
+    <form method="dialog"><button class="primary-button" type="submit">Done</button></form>
+  </dialog>
+
+  <dialog id="help-dialog" class="dialog help-dialog" aria-labelledby="help-title">
+    <div class="dialog-heading"><div><h2 id="help-title">Working the tower</h2><p>Select an aircraft on the radar or in Traffic to issue its next clearance. Focus the radar or a flight in Traffic to cycle aircraft with <kbd>Tab</kbd> and <kbd>Shift+Tab</kbd>. Press <kbd>Esc</kbd> to move to the clearance controls.</p></div><button class="icon-button dialog-close" type="button" data-close="help-dialog" aria-label="Close instructions"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-wind"/></svg>Before you start</h3><p>Choose an airport and check its starting weather and suggested runways. Open <strong>Advanced</strong> to change the active runways. Choose your traffic difficulty and collision mode before starting.</p></div>
+    <div class="help-section">
+      <h3><svg class="icon departure-text" aria-hidden="true"><use href="#i-takeoff"/></svg>Departures</h3>
+      <ol class="help-steps">
+        <li>Select a departure at its stand and choose <strong>Clear pushback</strong>.</li>
+        <li>After pushback, click a highlighted taxiway label to taxi there and hold. Once the aircraft stops, choose the next taxiway. Click the active departure runway label at any stop to taxi to its holding point.</li>
+        <li>Use the destination selector to issue the same clearance from the Traffic panel, or open <strong>Build a custom route</strong> to plan the whole trip yourself.</li>
+        <li>Choose <strong>Clear takeoff</strong> while the aircraft is taxiing to the runway or holding short. Use <strong>Cancel takeoff</strong> before its takeoff roll begins.</li>
+        <li>The aircraft flies straight after takeoff. Once it calls ready, choose <strong>Hand off to departure</strong>.</li>
+      </ol>
+      <p>Strong winds or a takeoff configuration warning can cause a rejected takeoff. Select the alert to find the aircraft. Once it stops, choose <strong>Vacate runway</strong>, then assign onward taxi or return it to a stand.</p>
+    </div>
+    <div class="help-section">
+      <h3><svg class="icon arrival-text" aria-hidden="true"><use href="#i-land"/></svg>Arrivals</h3>
+      <p>New arrivals fly straight until you direct them. Select an inbound aircraft to adjust its <strong>Speed</strong>. Choose <strong>Assign heading</strong> or press <kbd class="keycap">G</kbd>. Click or tap in the direction you want it to fly, or drag from its marker on the radar.</p>
+      <p>Choose <strong>Direct</strong> to join final, <strong>Base</strong> to approach from the side, or <strong>Downwind</strong> to fly parallel to the runway before turning onto base. <strong>Holding pattern</strong> keeps the aircraft circling until you give it another instruction.</p>
+      <p>Press <kbd class="keycap">1</kbd> to assign Direct and clear the aircraft to land. You can also issue landing clearance with <strong>Clear to land</strong> or by clicking the highlighted runway label. Use <strong>Go around</strong> or press <kbd class="keycap">F</kbd> to send the aircraft around. Once it exits the runway, clear it to taxi to its stand.</p>
+      <p>If weather or another hazard prevents a cleared landing, the pilot reports a missed approach and goes around. The alert shows the reason. After the go-around, the aircraft flies straight until you give it a new approach or heading.</p>
+    </div>
+    <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg>Emergencies</h3><p>Select the emergency alert to jump to the most urgent aircraft. Give it priority and land it before the countdown ends. A missed deadline counts as one incursion. Set <strong>Incident rate</strong> before starting or in Settings.</p></div>
+    <div class="help-section"><h3>Ground traffic</h3><p>Choose <strong>Hold position</strong> to stop a taxiing arrival or departure. Choose <strong>Resume taxi</strong> to continue along its route.</p></div>
+    <div class="help-section"><h3>Runway incursions</h3><p>When two or more aircraft occupy the same runway at once, an incursion is recorded in Traffic and the radio log. Incursions lower your rating. Handling flights successfully raises it.</p></div>
+    <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg>Collisions</h3><p>Aircraft flash red if they are about to collide. Hold ground traffic or send an arrival around to keep them separated. In Realistic mode, the first collision ends the game. In Passive mode, play continues after every collision. Switch modes in Settings.</p></div>
+    <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>While playing</h3><p>Press <kbd class="keycap">Space</kbd> to issue the selected aircraft’s action marked with that key. Use <strong>Pause</strong> or <kbd class="keycap">Shift+Space</kbd> to pause and resume. Use <kbd>W</kbd>, <kbd>A</kbd>, <kbd>S</kbd> and <kbd>D</kbd> to pan the radar. Check Weather and Traffic difficulty in Settings. Use Runways to adjust to changes in the wind.</p></div>
+    <form method="dialog"><button class="primary-button" type="submit">Done</button></form>
+  </dialog>
+  <dialog id="game-over-dialog" class="dialog game-over-dialog" aria-labelledby="game-over-title" aria-describedby="game-over-message">
+    <div class="dialog-heading"><div><h2 id="game-over-title">Game over</h2><p id="game-over-message"></p></div></div>
+    <dl class="game-over-stats">
+      <div><dt>Airport</dt><dd id="game-over-airport"></dd></div>
+      <div><dt>Flights handled</dt><dd id="game-over-handled">0</dd></div>
+      <div><dt>Elapsed time</dt><dd id="game-over-time">00:00</dd></div>
+      <div><dt>Runway incursions</dt><dd id="game-over-incursions">0</dd></div>
+      <div><dt>Tower rating</dt><dd id="game-over-rating">3.0 / 5</dd></div>
+    </dl>
+    <div class="dialog-footer"><button id="game-over-menu" class="secondary-button" type="button" autofocus>Main menu</button><button id="game-over-new" class="primary-button" type="button">New game</button></div>
+  </dialog>
+  <noscript>Enable JavaScript to play Airstry.</noscript>
+</body>
+</html>

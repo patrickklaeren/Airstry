@@ -1,0 +1,222 @@
+(function (root) {
+  "use strict";
+
+  const tileSize = 256;
+  const radians = Math.PI / 180;
+  const latitudeLimit = 85.05112878;
+  const metersPerDegree = 111195;
+
+  const clamp = (value, minimum, maximum) => Math.max(minimum, Math.min(maximum, value));
+  const wrap = (value, divisor) => ((value % divisor) + divisor) % divisor;
+
+  function mercatorY(latitude) {
+    const angle = clamp(latitude, -latitudeLimit, latitudeLimit) * radians;
+    return (1 - Math.asinh(Math.tan(angle)) / Math.PI) / 2;
+  }
+
+  function latitudeAt(tileY) {
+    return Math.atan(Math.sinh(Math.PI * (1 - tileY * 2))) / radians;
+  }
+
+  function placeTiles(airport, view, maxZoom) {
+    const { x, y, worldPerMeter } = airport.geo;
+    const longitudeScale = worldPerMeter * metersPerDegree * Math.cos(airport.lat * radians);
+    const latitudeScale = worldPerMeter * metersPerDegree;
+    const longitudeAt = screenX => airport.lon + (view.centerX + (screenX - view.width / 2) / view.scale - x) / longitudeScale;
+    const latitudeAtScreen = screenY => airport.lat - (view.centerY + (screenY - view.height / 2) / view.scale - y) / latitudeScale;
+    const west = (longitudeAt(0) + 180) / 360;
+    const east = (longitudeAt(view.width) + 180) / 360;
+    const north = mercatorY(latitudeAtScreen(0));
+    const south = mercatorY(latitudeAtScreen(view.height));
+    const worldPixelWidth = longitudeScale * 360 * view.scale;
+    let zoom = clamp(Math.round(Math.log2(worldPixelWidth / tileSize)), 0, maxZoom);
+    const tileRange = level => {
+      const count = 2 ** level;
+      return {
+        count,
+        firstX: Math.floor(west * count), lastX: Math.ceil(east * count) - 1,
+        firstY: clamp(Math.floor(north * count), 0, count - 1),
+        lastY: clamp(Math.ceil(south * count) - 1, 0, count - 1)
+      };
+    };
+    let range = tileRange(zoom);
+    while (zoom > 0 && (range.lastX - range.firstX + 1) * (range.lastY - range.firstY + 1) > 60) {
+      range = tileRange(--zoom);
+    }
+
+    const { count, firstX, lastX, firstY, lastY } = range;
+    const screenX = column => view.width / 2 + (x + (column / count * 360 - 180 - airport.lon) * longitudeScale - view.centerX) * view.scale;
+    const screenY = row => view.height / 2 + (y + (airport.lat - latitudeAt(row / count)) * latitudeScale - view.centerY) * view.scale;
+    const tiles = [];
+    for (let row = firstY; row <= lastY; row++) {
+      const top = screenY(row);
+      const height = screenY(row + 1) - top;
+      for (let column = firstX; column <= lastX; column++) {
+        const left = screenX(column);
+        const width = screenX(column + 1) - left;
+        const priority = Math.hypot(left + width / 2 - view.width / 2, top + height / 2 - view.height / 2);
+        tiles.push({ column: wrap(column, count), row, zoom, left, top, width, height, priority });
+      }
+    }
+    return tiles.sort((first, second) => first.priority - second.priority);
+  }
+
+  class AirstryBasemap {
+    constructor(canvas, onStatus, onData) {
+      this.canvas = canvas;
+      this.context = canvas.getContext("2d");
+      this.onStatus = onStatus;
+      this.onData = onData;
+      this.layer = "diagram";
+      this.cache = new Map();
+      this.pending = 0;
+      this.dirty = true;
+      this.visible = false;
+    }
+
+    setLayer(layer) {
+      this.layer = layer === "map" ? "map" : "diagram";
+      this.canvas.hidden = true;
+      this.visible = false;
+      this.retry();
+      this.report(this.layer === "diagram" ? "off" : "loading");
+    }
+
+    retry() {
+      for (const [key, entry] of this.cache) {
+        if (entry.status === "failed") this.cache.delete(key);
+      }
+      if (this.streetSource === false) this.streetSource = undefined;
+      this.dirty = true;
+    }
+
+    report(status) {
+      const key = `${this.layer}/${status}`;
+      if (this.status === key) return;
+      this.status = key;
+      this.onStatus?.(status, this.layer);
+    }
+
+    loadStreetSource() {
+      if (this.streetRequest || this.streetSource !== undefined) return;
+      const streetMap = root.AirstryStreetMap;
+      if (!streetMap) {
+        this.streetSource = false;
+        return;
+      }
+      const metadataUrl = new URL(streetMap.tileJSON);
+      this.streetRequest = fetch(metadataUrl, { signal: AbortSignal.timeout(10000) })
+        .then(response => {
+          if (!response.ok) throw Error("Street map metadata unavailable.");
+          return response.json();
+        })
+        .then(({ tiles, maxzoom }) => {
+          const template = tiles?.[0];
+          if (!template || new URL(template).origin !== metadataUrl.origin || !Number.isInteger(maxzoom)
+            || !["{z}", "{x}", "{y}"].every(token => template.includes(token))) {
+            throw Error("Invalid street map tile source.");
+          }
+          this.streetSource = { template, maxZoom: clamp(maxzoom, 0, 18) };
+        })
+        .catch(() => { this.streetSource = false; })
+        .finally(() => {
+          this.streetRequest = undefined;
+          this.dirty = true;
+          this.onData?.();
+        });
+    }
+
+    tile(source, position) {
+      const { zoom, row, column } = position;
+      const key = `${source.template}/${zoom}/${row}/${column}`;
+      const cached = this.cache.get(key);
+      if (cached) {
+        this.cache.delete(key);
+        this.cache.set(key, cached);
+        return cached;
+      }
+      if (this.pending >= 4) return null;
+
+      const entry = { status: "loading" };
+      this.cache.set(key, entry);
+      this.pending++;
+      const url = source.template.replace("{z}", zoom).replace("{x}", column).replace("{y}", row);
+      fetch(url, { signal: AbortSignal.timeout(10000) })
+        .then(response => {
+          if (!response.ok) throw Error("Street map tile unavailable.");
+          return response.arrayBuffer();
+        })
+        .then(buffer => {
+          entry.data = root.AirstryStreetMap.decode(buffer);
+          entry.status = "ready";
+        })
+        .catch(() => { entry.status = "failed"; })
+        .finally(() => {
+          this.pending--;
+          this.dirty = true;
+          this.onData?.();
+        });
+      return entry;
+    }
+
+    trimCache() {
+      for (const [key, entry] of this.cache) {
+        if (this.cache.size <= 160) return;
+        if (entry.status !== "loading") this.cache.delete(key);
+      }
+    }
+
+    render(airport, view, { theme = "light", labelScales } = {}) {
+      if (this.layer === "diagram") return false;
+      if (!this.context || !airport.geo || Math.abs(airport.lat) >= latitudeLimit || !view) {
+        this.canvas.hidden = true;
+        this.visible = false;
+        this.report("unavailable");
+        return false;
+      }
+
+      const place = Number.isFinite(labelScales?.place) ? clamp(labelScales.place, 0.75, 2) : 1;
+      const key = [airport.icao, view.width, view.height, view.centerX, view.centerY, view.scale, view.pixelRatio, theme, place].join("/");
+      if (!this.dirty && key === this.viewKey) return this.visible;
+      this.viewKey = key;
+      this.dirty = false;
+      if (!this.streetSource) {
+        this.loadStreetSource();
+        this.report(this.streetSource === false ? "unavailable" : "loading");
+        return false;
+      }
+      const source = this.streetSource;
+      const plan = placeTiles(airport, view, source.maxZoom);
+      let awaiting = false;
+      const ready = [];
+      for (const position of plan) {
+        const entry = this.tile(source, position);
+        if (entry?.status === "ready") ready.push({ position, data: entry.data });
+        if (!entry || entry.status === "loading") awaiting = true;
+      }
+
+      const visible = ready.length > 0 && (this.visible || ready.length * 2 >= plan.length || !awaiting);
+      this.visible = visible;
+      this.canvas.hidden = !visible;
+      if (!visible) {
+        this.report(awaiting ? "loading" : "unavailable");
+        this.trimCache();
+        return false;
+      }
+
+      const { width, height, pixelRatio } = view;
+      const pixelWidth = Math.round(width * pixelRatio);
+      const pixelHeight = Math.round(height * pixelRatio);
+      if (this.canvas.width !== pixelWidth) this.canvas.width = pixelWidth;
+      if (this.canvas.height !== pixelHeight) this.canvas.height = pixelHeight;
+      const context = this.context;
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      root.AirstryStreetMap.paint(context, ready, view, { theme, labelScales: { place } });
+      this.trimCache();
+      this.report(ready.length === plan.length ? "ready" : "partial");
+      return true;
+    }
+  }
+
+  root.AirstryBasemap = AirstryBasemap;
+})(globalThis);
