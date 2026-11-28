@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#00a8ff">
+  <meta name="description" content="See what changed in Airstry 0.2, including controller careers, airport finances, airline negotiations, runway maintenance, and the live tower tutorial.">
+  <title>What’s changed in Airstry 0.2</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    try {
+      if (localStorage.getItem("airstry-theme") === "dark") document.documentElement.dataset.theme = "dark";
+    } catch {
+      // Use the default theme when browser storage is unavailable.
+    }
+  </script>
+</head>
+<body class="release-page">
+  <header class="release-header">
+    <div class="release-shell release-header-inner">
+      <div class="brand"><img src="assets/airstry-logo.svg" alt="Airstry" width="250" height="75"></div>
+      <a class="release-game-link secondary-button" href="index.html">Back to the game</a>
+    </div>
+  </header>
+
+  <main class="release-shell">
+    <header class="release-hero">
+      <div>
+        <p class="release-version">Version 0.2</p>
+        <h1>What’s changed</h1>
+        <p class="release-intro">Build a career at your airport. Earn money from flights and gate leases, negotiate with airlines, and keep runways open. A guided tutorial teaches the tower controls as you play.</p>
+      </div>
+      <figure class="release-figure" id="tutorial-preview">
+        <a href="assets/releases/0.2/live-tutorial.png" aria-label="View the live tower tutorial screenshot at full size">
+          <img src="assets/releases/0.2/live-tutorial.png" width="1440" height="900" alt="Heathrow radar with active traffic, a highlighted tutorial step, and the Airport stats panel">
+        </a>
+        <figcaption>The live tutorial and Airport stats panel at Heathrow.</figcaption>
+      </figure>
+    </header>
+
+    <div class="release-layout">
+      <nav class="release-nav" aria-label="On this page">
+        <a href="#career">Controller career</a>
+        <a href="#finances">Airport finances</a>
+        <a href="#airlines">Airline contracts</a>
+        <a href="#operations">Runway operations</a>
+        <a href="#tutorial">Tower tutorial</a>
+        <a href="#version-0-1">Version 0.1</a>
+      </nav>
+
+      <article class="release-notes" aria-label="Airstry release notes">
+        <section id="career" aria-labelledby="career-title">
+          <h2 id="career-title">Controller career</h2>
+          <ul>
+            <li>Create a browser-local profile with a display name and a <strong>$25,000</strong> starting balance. Your career tracks landings, departures, incursions, and airports managed.</li>
+            <li>Start as a Tower trainee. At 10, 30, and 75 completed movements, advance to Tower controller, Senior controller, and Tower supervisor.</li>
+            <li><strong>Continue</strong> returns you to your assigned airport with its balance, reputation, contracts, and facilities. <strong>Transfer airport</strong> starts fresh operations at another airport after confirmation. It resets your balance to $25,000 and airport reputation to 65/100 and clears the financial history. Your name and career record carry over.</li>
+            <li><strong>Profile → Delete profile</strong> clears your saved career after confirmation.</li>
+          </ul>
+        </section>
+
+        <section id="finances" aria-labelledby="finances-title">
+          <h2 id="finances-title">Airport finances</h2>
+          <ul>
+            <li>The <strong>Airport stats</strong> panel above Traffic shows your balance, latest three transactions, and airport reputation as a score out of 100 and a star rating. The session rating is still shown on the Game over screen.</li>
+            <li><strong>Finances</strong> shows your balance, total income and expenses, income over time, and a recent transaction ledger. Its operating forecast breaks down gate rent, shop income, and crew wages. Finances and Airport management link to each other and pause the tower while open.</li>
+            <li>Runway incursions cost <strong>$1,800</strong> each, lower airport reputation by eight points, and lower relationships with involved contracted airlines. Each successful paid movement raises airport reputation, and commercial movements improve the relationship with the airline.</li>
+            <li>Commercial departures have <strong>2 minutes 30 seconds</strong> from first appearing at the stand to becoming airborne. Commercial arrivals have <strong>2 minutes</strong> from touchdown to parking. Traffic and Clearance show the countdown and overdue time. A missed deadline is logged on the radio and costs <strong>$425</strong> immediately and every 30 simulated seconds overdue. Delays lower airport reputation and airline relationships.</li>
+          </ul>
+          <table class="release-fees">
+            <caption>Income per runway movement</caption>
+            <thead><tr><th scope="col">Aircraft</th><th scope="col">Landing</th><th scope="col">Takeoff</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Commercial</th><td>$360</td><td>$180</td></tr>
+              <tr><th scope="row">General aviation</th><td>$120</td><td>$80</td></tr>
+            </tbody>
+          </table>
+          <figure class="release-figure">
+            <a href="assets/releases/0.2/finances.png" aria-label="View the airport finances screenshot at full size">
+              <img src="assets/releases/0.2/finances.png" width="1098" height="700" loading="lazy" alt="Finances showing balance, income, expenses, an operating forecast, an income chart, and recent transactions">
+            </a>
+            <figcaption>Follow movement fees, recurring income, and expenses in Finances.</figcaption>
+          </figure>
+        </section>
+
+        <section id="airlines" aria-labelledby="airlines-title">
+          <h2 id="airlines-title">Airline contracts</h2>
+          <ul>
+            <li>Eligible commercial airports start with up to two gate leases. Signed airlines supply commercial traffic and pay rent every two simulated minutes. When there are no active leases, traffic falls back to general aviation. Leases use gate capacity, and standard new leases last 18 simulated minutes with an option to negotiate a renewal.</li>
+            <li>The <strong>Airline bids</strong> table shows each carrier’s standing, relationship with your airport, reputation impact if you sign, listed rent, and estimated net revenue after fees.</li>
+            <li>Bids and renewals open a negotiation. Named speakers and their icons distinguish your offers from the airline’s replies. Review counteroffers, compare gross revenue and net revenue after fees, and sign when the terms suit you. Signing shows a handshake celebration.</li>
+            <li>Airport reputation and airline relationships affect the terms. Higher airport reputation can give you more rounds and make the airline more likely to stay at the table. The risk of the airline walking away rises as talks run longer.</li>
+            <li>Walking away yourself starts a 90-second cooldown. An airline walking away starts a 150-second cooldown. If your relationship with a contracted airline falls to 25/100 or lower, it cancels the lease, charges an early termination fee, and pauses talks for five minutes. Cooldowns count down in live simulation time.</li>
+          </ul>
+          <figure class="release-figure">
+            <a href="assets/releases/0.2/airline-contracts.png" aria-label="View the airline negotiation screenshot at full size">
+              <img src="assets/releases/0.2/airline-contracts.png" width="1440" height="900" loading="lazy" alt="A Japan Airlines negotiation with alternating offers, walk-away risk, recurring gate rent, fees, and projected net revenue">
+            </a>
+            <figcaption>Compare the latest offer, projected net revenue, and walk-away risk before signing.</figcaption>
+          </figure>
+        </section>
+
+        <section id="operations" aria-labelledby="operations-title">
+          <h2 id="operations-title">Runway operations and investments</h2>
+          <ul>
+            <li>Runways wear as they stay active and handle traffic. At <strong>55%</strong> condition or below, poor pavement can cause go-arounds. At <strong>25%</strong> or below, the runway closes and new traffic and clearances are restricted. Suggested runways avoid closed surfaces where possible.</li>
+            <li>Pay for repairs in <strong>Airport</strong> to restore runway condition. Hired maintenance crews slow wear and reduce repair costs, with wages paid every two simulated minutes.</li>
+            <li>Invest in terminal shops for recurring income. A closed active runway suspends shop income and gate rent while crew wages continue.</li>
+            <li>General aviation flights now show <strong>VFR</strong> or <strong>IFR</strong> in Traffic. Visibility below three miles, mist, or heavy rain or snow suspend visual flight operations. Instrument-rated aircraft can still operate when other limits permit.</li>
+          </ul>
+          <figure class="release-figure">
+            <a href="assets/releases/0.2/runway-maintenance.png" aria-label="View the runway maintenance screenshot at full size">
+              <img src="assets/releases/0.2/runway-maintenance.png" width="1440" height="900" loading="lazy" alt="Heathrow airport management showing runway condition, repair prices, a terminal shop, and maintenance crews">
+            </a>
+            <figcaption>Runway condition, repair costs, and recurring income and wages in Airport management.</figcaption>
+          </figure>
+        </section>
+
+        <section id="tutorial" aria-labelledby="tutorial-title">
+          <h2 id="tutorial-title">Interactive tower tutorial</h2>
+          <ul>
+            <li>The 12-step tutorial uses your live session. It highlights the controls for pushback, taxi, takeoff, handoff, landing clearance, and taxi to stand. Flight lessons advance when the matching clearance is accepted.</li>
+            <li>Later lessons guide you through finances, airline negotiations, runway maintenance, and settings for simulation speed, traffic, weather, and display.</li>
+            <li>Skip a step, skip the tutorial, or restart it from <strong>Settings → How to play → Restart tutorial</strong>. Completion and skipping are saved by tutorial version in your browser so an updated tutorial can appear after a release.</li>
+          </ul>
+          <p><a href="#tutorial-preview">See the tutorial in a live tower</a></p>
+        </section>
+
+        <section id="version-0-1" aria-labelledby="original-title">
+          <p class="release-version">Version 0.1</p>
+          <h2 id="original-title">Original release</h2>
+          <p>Airstry launched with endless tower operations at real-world airports, commercial and general aviation traffic, runway and weather configuration, taxi and approach controls, airborne handoffs, incidents, and spoken radio.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</body>
+</html>

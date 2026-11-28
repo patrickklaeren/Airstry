@@ -75,6 +75,11 @@
   const EMERGENCY_REASONS = ["Engine trouble", "Medical emergency", "Fuel emergency", "Flight-control problem"];
   const EMERGENCY_LANDING_TIME = 150;
   const WEATHER_INTERVAL = [240, 360];
+  const COMMERCIAL_GROUND_LIMIT = { departure: 150, arrival: 120 };
+  const GROUND_DELAY_INTERVAL = 30;
+  const GA_INSTRUMENT_CHANCE = 0.15;
+  const POOR_RUNWAY_CONDITION = 55;
+  const CLOSED_RUNWAY_CONDITION = 25;
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -381,6 +386,7 @@
 
     constructor(airport, options = {}) {
       this.airport = airport;
+      this.progression = options.progression;
       this.random = options.random || Math.random;
       this.initialArrivals = options.initialArrivals === true;
       this.units = Math.max(
@@ -463,6 +469,11 @@
       this.setSpeed(options.speed ?? 1);
       this.setCollisionMode(options.collisionMode);
       this.setIncidentRate(options.incidentRate);
+      if (this.progression) {
+        const eligibleAirlines = this.commercialTraffic ? this.airlines : [];
+        if (options.transferProfile) this.progression.transferTo(airport, eligibleAirlines);
+        else this.progression.openAirport(airport, eligibleAirlines);
+      }
       const configuredRunways = options.activeRunways;
       this.state.activeRunways = this.ends.has(configuredRunways?.arrival) && this.ends.has(configuredRunways?.departure)
         ? { arrival: configuredRunways.arrival, departure: configuredRunways.departure }
@@ -581,8 +592,19 @@
       };
     }
 
-    suggestedRunways() {
-      const rank = [...this.ends.values()].map(end => {
+    runwayCondition(runwayEndId) {
+      return this.progression?.runwayCondition(this.airport.icao, runwayEndId) ?? 100;
+    }
+
+    gaWeatherRestricted() {
+      const { visibility, mist, rain, snow } = this.state.weather;
+      return Boolean(this.progression) && (visibility < 3 || mist || rain >= 70 || snow >= 55);
+    }
+
+    suggestedRunways(canUse = id => this.runwayCondition(id) > CLOSED_RUNWAY_CONDITION) {
+      const ends = [...this.ends.values()];
+      const openEnds = ends.filter(end => canUse(end.id));
+      const rank = (openEnds.length ? openEnds : ends).map(end => {
         const { headwind, crosswind } = this.windFor(end.id);
         const length = runwayLength(end.runway) || 5000;
         const lengthBonus = clamp(length / 1000, 0, 12);
@@ -642,6 +664,25 @@
       const { stats } = this.state;
       stats.handled++;
       stats.rating = Math.min(5, stats.rating + 0.25);
+    }
+
+    startGroundTimer(flight) {
+      if (!this.progression || flight.kind !== "commercial") return;
+      flight.groundDeadline = this.state.elapsed + COMMERCIAL_GROUND_LIMIT[flight.direction];
+      flight.groundPenaltyDue = flight.groundDeadline;
+    }
+
+    stopGroundTimer(flight) {
+      flight.groundDeadline = null;
+      flight.groundPenaltyDue = null;
+    }
+
+    updateGroundDelay(flight) {
+      if (!Number.isFinite(flight.groundPenaltyDue) || this.state.elapsed < flight.groundPenaltyDue) return;
+      flight.groundPenaltyDue += GROUND_DELAY_INTERVAL;
+      flight.groundPenalties++;
+      this.progression.recordDelay(this.airport.icao, flight);
+      if (flight.groundPenalties === 1) this.log(flight, "Ground time exceeded. Delay penalty applied.", "warning");
     }
 
     buildTaxiGraph() {
@@ -1246,12 +1287,22 @@
 
     spawn(direction, kind) {
       if (this.state.gameOver) return false;
+      const runway = this.state.activeRunways[direction];
+      if (this.runwayCondition(runway) <= CLOSED_RUNWAY_CONDITION) return false;
       if (!this.commercialTraffic) kind = "ga";
+      let airlines = this.airlines;
+      if (kind === "commercial" && this.progression) {
+        const active = this.progression.activeAirlines(this.airport.icao);
+        airlines = airlines.filter(airline => active.includes(airline.prefix));
+        if (!airlines.length) kind = "ga";
+      }
+      const instrumentRated = Boolean(this.progression) && kind === "ga" && this.random() < GA_INSTRUMENT_CHANCE;
+      if (kind === "ga" && !instrumentRated && this.gaWeatherRestricted()) return false;
       const gate = direction === "departure" ? this.gateFor(kind) : null;
       if (direction === "departure" && !gate) return false;
 
       const flightNumber = this.nextFlightId++;
-      const airline = kind === "commercial" ? this.choose(this.airlines) : null;
+      const airline = kind === "commercial" ? this.choose(airlines) : null;
       const approach = this.ends.get(this.state.activeRunways.arrival);
       let holdingSlot = 0;
       if (!gate) {
@@ -1271,6 +1322,8 @@
         callsign: this.callsignFor(kind, airline, flightNumber),
         telephony: airline?.telephony,
         airline: airline?.name || "General aviation",
+        airlineCode: airline?.prefix,
+        instrumentRated,
         type: this.choose(airline?.types || this.gaTypes),
         kind,
         direction,
@@ -1287,6 +1340,9 @@
         targetApproachSpeed: null,
         landingCleared: false,
         takeoffCleared: false,
+        groundDeadline: null,
+        groundPenaltyDue: null,
+        groundPenalties: 0,
         taxiHeldFrom: null,
         wait: 0,
         phaseStarted: this.state.elapsed,
@@ -1295,6 +1351,7 @@
         lane,
         leg: 0
       };
+      if (gate) this.startGroundTimer(flight);
       this.state.flights.push(flight);
       this.state.stats.peak = Math.max(this.state.stats.peak,
         this.state.flights.filter(item => !TERMINAL_STATUSES.has(item.status)).length);
@@ -1427,6 +1484,9 @@
     }
 
     clearanceReason(flight, end, operation) {
+      if (this.runwayCondition(end.id) <= CLOSED_RUNWAY_CONDITION) {
+        return `Runway ${end.id} closed for maintenance.`;
+      }
       const requiredLength = minimumRunway(flight.type, flight.kind);
       const minimumLength = flight.kind === "ga" && this.longestRunway < 700 ? this.longestRunway : requiredLength;
       const length = runwayLength(end.runway);
@@ -1436,13 +1496,14 @@
       if (wind.headwind < -10) return `Tailwind exceeds 10 kt on runway ${end.id}.`;
       const crosswindLimit = flight.kind === "ga" ? 19 : 31;
       if (wind.crosswind > crosswindLimit) return `Crosswind exceeds ${crosswindLimit} kt for ${flight.type}.`;
-      if (operation === "land" && flight.kind === "ga" && this.state.weather.visibility < 1) {
-        return "Visibility below 1 mi.";
+      if (flight.kind === "ga") {
+        if (!flight.instrumentRated && this.gaWeatherRestricted()) return "VFR operations suspended by weather.";
+        if (!this.progression && operation === "land" && this.state.weather.visibility < 1) return "Visibility below 1 mi.";
       }
       return "";
     }
 
-    windDisruptionReason(flight, end, operation) {
+    runwayDisruptionReason(flight, end, operation) {
       const { speed, gust } = this.state.weather;
       const strongestWind = Math.max(speed, gust);
       const { crosswind } = this.windFor(end.id);
@@ -1450,12 +1511,17 @@
       const strength = clamp((strongestWind - 24) / 26, 0, 1);
       const crosswindRisk = clamp((crosswind / crosswindLimit - 0.65) / 0.35, 0, 1);
       const gustRisk = clamp((strongestWind - speed - 6) / 18, 0, 1);
-      const risk = (0.12 * strength + 0.15 * crosswindRisk + 0.07 * gustRisk)
+      const windRisk = (0.12 * strength + 0.15 * crosswindRisk + 0.07 * gustRisk)
         * (operation === "takeoff" ? 0.8 : 1);
+      const condition = this.runwayCondition(end.id);
+      const pavementRisk = operation === "land" && condition <= POOR_RUNWAY_CONDITION
+        ? 0.12 + (POOR_RUNWAY_CONDITION - condition) * 0.014 : 0;
+      const risk = windRisk + (1 - windRisk) * pavementRisk;
       if (!risk) return "";
-      // Keep one random draw per clearance, even if the wind changes again during the maneuver.
+      // Keep one draw per clearance while wind and runway conditions change.
       flight.windEventRoll ??= this.random();
       if (flight.windEventRoll >= risk) return "";
+      if (flight.windEventRoll >= windRisk) return `Poor runway surface on ${end.id}.`;
       const conditions = gustRisk ? (crosswindRisk ? "Crosswind gusts" : "Wind gusts")
         : (crosswindRisk ? "Strong crosswinds" : "Strong winds");
       const maneuver = operation === "takeoff" ? "the takeoff roll" : "the approach";
@@ -1471,7 +1537,7 @@
     }
 
     takeoffRollDisruptionReason(flight, end) {
-      const wind = this.windDisruptionReason(flight, end, "takeoff");
+      const wind = this.runwayDisruptionReason(flight, end, "takeoff");
       if (wind) return wind;
       if (flight.takeoffConfigurationChecked || this.initialArrivals) return "";
       flight.takeoffConfigurationChecked = true;
@@ -1896,6 +1962,7 @@
         case "taxiing-in":
           this.transition(flight, "parked");
           flight.speed = 0;
+          this.stopGroundTimer(flight);
           if (flight.direction === "arrival") {
             this.state.stats.arrivals++;
             this.recordSuccessfulFlight();
@@ -1924,7 +1991,7 @@
         if (reason) this.rejectTakeoff(flight, end, reason);
       } else if (flight.status === "landing" && flight.altitude > 0) {
         const end = this.ends.get(flight.runway);
-        const reason = this.clearanceReason(flight, end, "land") || this.windDisruptionReason(flight, end, "land");
+        const reason = this.clearanceReason(flight, end, "land") || this.runwayDisruptionReason(flight, end, "land");
         if (reason) this.startGoAround(flight, reason);
       }
 
@@ -1945,9 +2012,15 @@
       flight.speed = speed;
       flight.altitude = this.altitudeAfterMovement(flight, position, flight.leg, movementTime);
       if (progress === 1) {
+        const touchdown = flight.status === "landing" && next === flight.touchdown;
         flight.route.shift();
         flight.leg++;
-        if (!flight.route.length) this.finishRoute(flight);
+        if (!flight.route.length) {
+          const departing = flight.status === "taking-off";
+          this.finishRoute(flight);
+          if (departing) return "takeoff";
+        }
+        if (touchdown) return "landing";
       }
     }
 
@@ -2007,10 +2080,11 @@
       state.collisionWarnings = [...warningIds];
     }
 
-    recordIncursion(flight, message) {
+    recordIncursion(flight, message, involved = flight ? [flight] : []) {
       const { stats } = this.state;
       stats.incursions++;
       stats.rating = Math.max(0, stats.rating - 1);
+      this.progression?.recordIncursion(this.airport.icao, involved);
       this.log(flight, message, "incursion");
     }
 
@@ -2036,8 +2110,9 @@
           if (entering) {
             occupants.add(flight);
             if (occupants.size === 2 && !(time === 0 && previouslyActive)) {
-              const callsigns = [...occupants].map(aircraft => aircraft.callsign).join(" and ");
-              this.recordIncursion(null, `Runway ${surface.name} incursion involving ${callsigns}.`);
+              const involved = [...occupants];
+              const callsigns = involved.map(aircraft => aircraft.callsign).join(" and ");
+              this.recordIncursion(null, `Runway ${surface.name} incursion involving ${callsigns}.`, involved);
             }
           } else {
             occupants.delete(flight);
@@ -2136,12 +2211,24 @@
       const trajectories = state.flights.filter(flight => flight.status !== "handed-off")
         .map(flight => ({ flight, start: positionOf(flight) }));
       state.elapsed += dt;
+      this.progression?.advance(this.airport.icao, dt, state.activeRunways);
+      const movements = this.progression ? [] : null;
       for (const flight of state.flights) {
-        this.tickFlight(flight, dt);
+        const movement = this.tickFlight(flight, dt);
+        if (movement) movements?.push({ flight, movement });
         this.updateEmergency(flight);
       }
       this.recordRunwayIncursions(trajectories);
       this.resolveCollisions(trajectories, dt);
+      if (this.progression) {
+        for (const { flight, movement } of movements) {
+          if (!state.flights.includes(flight)) continue;
+          this.progression.recordMovement(this.airport.icao, flight, movement);
+          if (movement === "landing") this.startGroundTimer(flight);
+          else this.stopGroundTimer(flight);
+        }
+        for (const flight of state.flights) this.updateGroundDelay(flight);
+      }
       if (state.gameOver) return;
 
       const completed = flight => TERMINAL_STATUSES.has(flight.status) && state.elapsed - flight.phaseStarted > 7;

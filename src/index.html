@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="styles.css">
   <script defer src="airports-data.js"></script>
   <script defer src="airports.js"></script>
+  <script defer src="progression.js"></script>
   <script defer src="simulation.js"></script>
   <script defer src="menu-demo.js"></script>
   <script defer src="airport-map.js"></script>
@@ -37,6 +38,7 @@
   <script defer src="weather-effects.js"></script>
   <script defer src="radio-kokoro.js"></script>
   <script defer src="radio-speech.js"></script>
+  <script defer src="tutorial.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -50,6 +52,7 @@
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
     <symbol id="i-focus" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><circle cx="12" cy="12" r="2"/></symbol>
     <symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+    <symbol id="i-headset" viewBox="0 0 24 24"><path d="M4 13v-2a8 8 0 0 1 16 0v6a3 3 0 0 1-3 3h-4"/><rect x="4" y="12" width="4" height="5" rx="1"/><rect x="16" y="12" width="4" height="5" rx="1"/></symbol>
     <symbol id="i-takeoff" viewBox="0 0 24 24"><path d="M4 19h16M4 13l3 2 11-5a1.6 1.6 0 0 0-1.3-2.9L12 9.2l-4-2-2 .9 2.6 2.7-2.6 1.1-1.1-.6Z"/></symbol>
     <symbol id="i-land" viewBox="0 0 24 24"><path d="M4 19h16M4 8l2.4 4.5 10.7 4a1.6 1.6 0 0 0 1.1-3l-4.8-1.8-2-4.1-2.1-.7.7 3.6-2.7-1-1-1.7Z"/></symbol>
     <symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 8h12a2 2 0 1 0-2-2m-10 6h16a2 2 0 1 0-2-2M3 16h10a2 2 0 1 1-2 2"/></symbol>
@@ -189,6 +192,7 @@
       <div class="settings-section settings-actions">
         <button id="theme-toggle" class="secondary-button theme-button" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg><span>Dark mode</span></button>
         <button id="tower-help-button" class="secondary-button help-button" type="button" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>How to play</span></button>
+        <button id="tower-profile-button" class="secondary-button" type="button" aria-haspopup="dialog" aria-controls="profile-dialog">Profile</button>
       </div>
     </section>
   </header>
@@ -198,13 +202,17 @@
     <section id="menu-panel" class="menu-content" aria-labelledby="menu-title">
       <h1 id="menu-title"><img src="assets/airstry-logo.svg" alt="Airstry" width="250" height="75"></h1>
       <p>Manage arrivals, departures, and ground traffic at real-world airports.</p>
+      <p id="menu-base-airport" class="menu-base-airport" hidden></p>
       <div class="menu-actions">
         <button id="new-game" class="primary-button" type="button" aria-controls="menu-setup"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>New game</button>
-        <button id="resume-game" class="secondary-button" type="button" hidden>Resume game</button>
+        <button id="resume-game" class="primary-button" type="button" hidden>Continue</button>
+        <button id="transfer-game" class="secondary-button" type="button" aria-controls="menu-setup" hidden>Transfer airport</button>
+        <button id="profile-button" class="secondary-button" type="button" aria-haspopup="dialog" aria-controls="profile-dialog">Profile</button>
         <button id="about-button" class="secondary-button" type="button" aria-haspopup="dialog">About</button>
         <button id="help-button" class="secondary-button" type="button" aria-haspopup="dialog">Help</button>
         <button id="menu-theme-toggle" class="secondary-button theme-button" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg><span>Dark mode</span></button>
       </div>
+      <p class="menu-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.2 (opens in a new tab)">What’s changed <span class="airport-code">v0.2</span> <span aria-hidden="true">↗</span></a></p>
     </section>
     <div class="menu-scene-label">
       <span class="airport-code">KSFO</span>
@@ -221,7 +229,7 @@
             <label class="search-field"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="airport-search" type="search" placeholder="Search by city, airport name, or code" autocomplete="off" aria-label="Search by city, airport name, or code"></label>
             <p id="airport-results-label" class="airport-results-label" aria-live="polite">Featured airports</p>
             <div id="airport-results" class="airport-results" role="group" aria-label="Airport results"></div>
-            <p id="airport-change-note" class="setup-note" hidden>Starting a new game ends your current session.</p>
+            <p id="airport-change-note" class="setup-note" role="status" hidden></p>
           </section>
           <section id="setup-config" hidden>
             <h3 id="setup-airport-name" class="setup-airport-name" tabindex="-1"></h3>
@@ -309,6 +317,7 @@
           </section>
         </div>
         <footer class="setup-actions">
+          <p id="setup-transfer-note" class="setup-transfer-note" role="status" hidden></p>
           <button id="setup-back" class="secondary-button" type="button">Change airport</button>
           <button id="setup-next" class="primary-button" type="button" disabled>Next</button>
           <button id="start-game" class="primary-button" type="button" disabled>Start game</button>
@@ -339,7 +348,7 @@
       <canvas id="weather-effects" aria-hidden="true"></canvas>
     </section>
 
-    <div class="map-controls">
+    <div id="tutorial-overlay" class="map-controls">
       <div class="compass map-overlay" aria-label="North is up"><span>N</span><span class="compass-needle"></span></div>
       <p id="map-status" class="map-status map-overlay" role="status" hidden></p>
       <div id="radar-paused" class="radar-paused" hidden><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>Simulation paused</div>
@@ -347,6 +356,17 @@
       <button id="emergency-alert" class="emergency-alert" type="button" title="Select the most urgent emergency" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="emergency-alert-text"></span></button>
       <button id="departure-alert" class="pilot-alert" type="button" title="Select aircraft after a rejected takeoff" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="departure-alert-text"></span></button>
       <div id="go-around-alert" class="pilot-alert" role="status" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="go-around-alert-text"></span></div>
+      <aside id="tutorial-guide" class="tutorial-guide" aria-labelledby="tutorial-title" hidden>
+        <div class="tutorial-copy" aria-live="polite" aria-atomic="true">
+          <p id="tutorial-progress" class="tutorial-progress"></p>
+          <h2 id="tutorial-title"></h2>
+          <p id="tutorial-detail" class="tutorial-detail"></p>
+        </div>
+        <div class="tutorial-actions">
+          <button id="tutorial-skip" class="text-button" type="button">Skip tutorial</button>
+          <button id="tutorial-next" class="secondary-button" type="button">Next</button>
+        </div>
+      </aside>
     </div>
 
     <section id="tower-operations" class="tower-operations" aria-label="Tower tools">
@@ -359,6 +379,7 @@
               <label><span><svg class="icon departure-text" aria-hidden="true"><use href="#i-takeoff"/></svg>Departures</span><span class="select-wrap"><select id="departure-runway" aria-label="Active departure runway"></select><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></span></label>
             </div>
             <p id="runway-wind" class="runway-wind" aria-live="polite"></p>
+            <p id="runway-condition-note" class="runway-condition-note" hidden></p>
           </section>
         </details>
         <details id="radio-tool" name="tower-tools" class="tower-tool">
@@ -367,24 +388,41 @@
             <ol class="radio-log" id="radio-log" tabindex="0" aria-label="Latest radio transmissions"></ol>
           </section>
         </details>
+        <button id="finances-tool" class="map-overlay tower-tool-button" type="button" aria-haspopup="dialog" aria-controls="finances-dialog">Finances</button>
+        <button id="airport-tool" class="map-overlay tower-tool-button" type="button" aria-haspopup="dialog" aria-controls="airport-management-dialog">Airport</button>
     </section>
 
-    <details class="map-overlay traffic" id="traffic-panel" open>
-      <summary class="panel-heading traffic-heading">
-        <span id="traffic-title">Traffic</span>
-        <span class="traffic-count" id="active-count">0 active</span>
-        <span id="tower-rating" class="tower-rating" role="img" aria-label="Tower rating 3 out of 5 stars">
-          <span class="rating-stars" aria-hidden="true">
-            <svg class="icon" style="--star-index: 1"><use href="#i-star"/><use class="rating-star-fill" href="#i-star"/></svg>
-            <svg class="icon" style="--star-index: 2"><use href="#i-star"/><use class="rating-star-fill" href="#i-star"/></svg>
-            <svg class="icon" style="--star-index: 3"><use href="#i-star"/><use class="rating-star-fill" href="#i-star"/></svg>
-            <svg class="icon" style="--star-index: 4"><use href="#i-star"/><use class="rating-star-fill" href="#i-star"/></svg>
-            <svg class="icon" style="--star-index: 5"><use href="#i-star"/><use class="rating-star-fill" href="#i-star"/></svg>
-          </span>
-          <strong id="rating-value" class="rating-value">3.0</strong>
-        </span>
-        <svg class="icon collapse-icon" aria-hidden="true"><use href="#i-chevron"/></svg>
-      </summary>
+    <aside id="tower-sidebar" class="tower-sidebar" aria-label="Airport and traffic overview">
+      <details id="airport-stats-panel" class="map-overlay airport-stats" open>
+        <summary class="panel-heading airport-stats-heading">
+          <span>Airport stats</span>
+          <strong id="airport-stats-balance" class="airport-stats-balance" title="Total balance">—</strong>
+          <svg class="icon collapse-icon" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </summary>
+        <div class="airport-stats-body">
+          <div class="airport-stats-reputation-row">
+            <span>Reputation</span>
+            <span id="airport-stats-stars" class="tower-rating" role="img" aria-label="Airport reputation">
+              <span class="rating-stars" aria-hidden="true">
+                <svg class="icon" style="--star-index: 1"><use href="#i-star"/><use class="rating-star-fill" href="#i-star"/></svg>
+                <svg class="icon" style="--star-index: 2"><use href="#i-star"/><use class="rating-star-fill" href="#i-star"/></svg>
+                <svg class="icon" style="--star-index: 3"><use href="#i-star"/><use class="rating-star-fill" href="#i-star"/></svg>
+                <svg class="icon" style="--star-index: 4"><use href="#i-star"/><use class="rating-star-fill" href="#i-star"/></svg>
+                <svg class="icon" style="--star-index: 5"><use href="#i-star"/><use class="rating-star-fill" href="#i-star"/></svg>
+              </span>
+              <strong id="airport-stats-reputation" class="rating-value">—</strong>
+            </span>
+          </div>
+          <ol id="airport-stats-transactions" class="airport-stats-transactions" aria-label="Latest transactions"></ol>
+          <p id="airport-stats-empty" class="airport-stats-empty">No recent transactions</p>
+        </div>
+      </details>
+      <details class="map-overlay traffic" id="traffic-panel" open>
+        <summary class="panel-heading traffic-heading">
+          <span id="traffic-title">Traffic</span>
+          <span class="traffic-count" id="active-count">0 active</span>
+          <svg class="icon collapse-icon" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </summary>
       <div class="traffic-body">
         <div id="traffic-filters" class="traffic-filters segments" role="group" aria-label="Filter traffic">
           <button type="button" data-filter="all" aria-pressed="true">All</button><button type="button" data-filter="arrival" aria-pressed="false">Arrivals</button><button type="button" data-filter="departure" aria-pressed="false">Departures</button>
@@ -397,6 +435,7 @@
             <p id="flight-incident-note"></p>
           </section>
           <p id="clearance-description" tabindex="-1" aria-live="polite">Select an aircraft to issue a clearance.</p>
+          <p id="clearance-ground-timer" class="clearance-ground-timer" hidden></p>
           <div id="approach-options" class="approach-options" hidden>
             <span id="approach-heading" class="approach-heading">Approach path</span>
             <div id="approach-choices" class="approach-choices segments" role="group" aria-labelledby="approach-heading">
@@ -446,7 +485,8 @@
           <span id="session-time" title="Elapsed simulation time">00:00</span>
         </div>
       </div>
-    </details>
+      </details>
+    </aside>
 
     <div id="map-attribution" class="map-attribution" hidden></div>
   </main>
@@ -553,14 +593,220 @@
     </div>
   </dialog>
 
+  <dialog id="profile-dialog" class="dialog economy-dialog profile-dialog" aria-labelledby="profile-title">
+    <header class="dialog-heading">
+      <div>
+        <h2 id="profile-title">Controller profile</h2>
+        <p id="profile-rank" class="profile-rank"></p>
+        <p id="profile-progress-note"></p>
+      </div>
+      <button class="icon-button dialog-close" type="button" data-close="profile-dialog" aria-label="Close profile"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </header>
+    <form id="profile-form" class="profile-form">
+      <label for="profile-name">Display name</label>
+      <div class="profile-form-controls">
+        <input id="profile-name" type="text" name="profile-name" autocomplete="nickname" maxlength="32" required>
+        <button class="primary-button" type="submit">Save</button>
+      </div>
+      <p id="profile-feedback" class="economy-feedback" role="status" hidden></p>
+    </form>
+    <dl class="economy-stats profile-stats">
+      <div><dt>Balance</dt><dd id="profile-balance"></dd></div>
+      <div><dt>Airports managed</dt><dd id="profile-airports"></dd></div>
+      <div><dt>Successful landings</dt><dd id="profile-landings"></dd></div>
+      <div><dt>Takeoffs</dt><dd id="profile-departures"></dd></div>
+      <div><dt>Incursions</dt><dd id="profile-incursions"></dd></div>
+    </dl>
+    <footer class="profile-footer">
+      <p class="profile-storage-note">Your progress is saved in this browser.</p>
+      <button id="delete-profile" class="secondary-button danger-button" type="button" aria-haspopup="dialog" aria-controls="delete-profile-dialog" hidden>Delete profile</button>
+    </footer>
+  </dialog>
+
+  <dialog id="delete-profile-dialog" class="dialog economy-dialog delete-profile-dialog" aria-labelledby="delete-profile-title" aria-describedby="delete-profile-note">
+    <header class="dialog-heading">
+      <div>
+        <h2 id="delete-profile-title">Delete controller profile?</h2>
+        <p id="delete-profile-note">This permanently deletes your balance, airport progress, and career record from this browser.</p>
+      </div>
+    </header>
+    <p id="delete-profile-feedback" class="economy-feedback" data-tone="bad" role="status" hidden></p>
+    <footer class="delete-profile-actions">
+      <button class="secondary-button" type="button" data-close="delete-profile-dialog" autofocus>Cancel</button>
+      <button id="delete-profile-confirm" class="secondary-button danger-button" type="button">Delete profile</button>
+    </footer>
+  </dialog>
+
+  <dialog id="finances-dialog" class="dialog economy-dialog finance-dialog" aria-labelledby="finances-title">
+    <header class="dialog-heading">
+      <div><h2 id="finances-title">Finances</h2><p>Airport income and expenses</p></div>
+      <button class="icon-button dialog-close" type="button" data-close="finances-dialog" aria-label="Close finances"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </header>
+    <dl class="economy-stats finance-stats economy-hero">
+      <div><dt>Total balance</dt><dd id="finance-balance"></dd></div>
+      <div><dt>Total income</dt><dd id="finance-income" class="finance-income"></dd></div>
+      <div><dt>Total expenses</dt><dd id="finance-expenses"></dd></div>
+    </dl>
+    <section class="economy-forecast" aria-labelledby="finance-forecast-title">
+      <div class="economy-section-heading">
+        <div><h3 id="finance-forecast-title">Operating forecast</h3><p id="finance-forecast-airport"></p></div>
+        <button id="finance-airport-button" class="text-button" type="button">Manage airport</button>
+      </div>
+      <div class="economy-forecast-total"><strong id="finance-forecast-net"></strong><span id="finance-forecast-interval"></span></div>
+      <dl class="economy-forecast-breakdown">
+        <div><dt>Gate leases</dt><dd id="finance-forecast-gates"></dd></div>
+        <div><dt>Shops</dt><dd id="finance-forecast-shops"></dd></div>
+        <div><dt>Crew wages</dt><dd id="finance-forecast-wages"></dd></div>
+      </dl>
+      <p class="economy-forecast-assumptions">Excludes movement fees and penalties.</p>
+      <p id="finance-forecast-note" class="panel-note" hidden></p>
+    </section>
+    <div class="finance-activity">
+      <section class="economy-section finance-trend" aria-labelledby="finance-chart-title">
+        <h3 id="finance-chart-title">Income over time</h3>
+        <svg id="finance-chart" class="finance-chart" viewBox="0 0 480 160" role="img" aria-labelledby="finance-chart-title finance-chart-summary"></svg>
+        <p id="finance-chart-summary" class="panel-note"></p>
+      </section>
+      <section class="economy-section" aria-labelledby="finance-transactions-title">
+        <h3 id="finance-transactions-title">Recent transactions</h3>
+        <ol class="finance-transactions" id="finance-transactions"></ol>
+        <p id="finance-empty" class="panel-note" hidden>No transactions yet.</p>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog id="airport-management-dialog" class="dialog economy-dialog airport-management-dialog" aria-labelledby="airport-management-title">
+    <header class="dialog-heading">
+      <div><h2 id="airport-management-title">Airport management</h2><p id="airport-heading"></p></div>
+      <button class="icon-button dialog-close" type="button" data-close="airport-management-dialog" aria-label="Close airport management"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </header>
+    <dl class="economy-stats airport-stats economy-hero">
+      <div><dt>Available balance</dt><dd id="airport-balance"></dd></div>
+      <div>
+        <dt id="airport-reputation-label">Airport reputation</dt>
+        <dd><span id="airport-reputation"></span><meter id="airport-reputation-meter" min="0" max="100" low="35" high="70" optimum="100" aria-labelledby="airport-reputation-label"></meter></dd>
+      </div>
+    </dl>
+    <p id="airport-feedback" class="economy-feedback" role="status" tabindex="-1" hidden></p>
+    <section class="economy-forecast" aria-labelledby="airport-operating-title">
+      <div class="economy-section-heading">
+        <h3 id="airport-operating-title">Operating forecast</h3>
+        <button id="airport-finances-button" class="text-button" type="button">View finances</button>
+      </div>
+      <div class="economy-forecast-total"><strong id="airport-operating-net"></strong><span id="airport-operating-interval"></span></div>
+      <dl class="economy-forecast-breakdown">
+        <div><dt>Gate leases</dt><dd id="airport-operating-gates"></dd></div>
+        <div><dt>Shops</dt><dd id="airport-operating-shops"></dd></div>
+        <div><dt>Crew wages</dt><dd id="airport-operating-wages"></dd></div>
+      </dl>
+      <p class="economy-forecast-assumptions">Excludes movement fees and penalties.</p>
+      <p id="airport-operating-note" class="panel-note" hidden></p>
+    </section>
+    <section class="economy-section" aria-labelledby="airport-contracts-title">
+      <div class="economy-section-heading">
+        <h3 id="airport-contracts-title">Airline contracts</h3>
+        <p id="airport-lease-capacity" class="panel-note"></p>
+        <button id="airport-bids-button" class="text-button" type="button">Browse bids</button>
+      </div>
+      <ul id="airport-contracts" class="economy-items economy-lease-items"></ul>
+    </section>
+    <div class="airport-operations-grid">
+      <section class="economy-section" aria-labelledby="airport-runways-title">
+        <h3 id="airport-runways-title">Runway maintenance</h3>
+        <p>Repair worn pavement before approaches are disrupted or a runway closes.</p>
+        <ul id="airport-runways" class="economy-items"></ul>
+      </section>
+      <section class="economy-section" aria-labelledby="airport-investments-title">
+        <h3 id="airport-investments-title">Investments</h3>
+        <ul id="airport-investments" class="economy-items"></ul>
+      </section>
+    </div>
+    <section class="economy-section" aria-labelledby="airport-offers-title">
+      <h3 id="airport-offers-title" tabindex="-1">Airline bids</h3>
+      <p>Carrier standing is simulated. Airport impact shows the change in reputation when you sign. Cooldowns run during live tower time.</p>
+      <div class="airline-market-frame">
+        <table id="airport-bid-market" class="airline-market" aria-labelledby="airport-offers-title">
+          <thead>
+            <tr>
+              <th scope="col">Airline</th>
+              <th scope="col">Standing</th>
+              <th scope="col">Relationship</th>
+              <th scope="col">Airport impact</th>
+              <th scope="col">Listed rent<small>Per payment</small></th>
+              <th scope="col">Est. net<small>Per term, after fee</small></th>
+              <th scope="col">Negotiation</th>
+            </tr>
+          </thead>
+          <tbody id="airport-offers"></tbody>
+        </table>
+      </div>
+    </section>
+  </dialog>
+
+  <dialog id="negotiation-dialog" class="dialog economy-dialog negotiation-dialog" aria-labelledby="negotiation-title">
+    <header class="dialog-heading">
+      <h2 id="negotiation-title">Airline negotiation</h2>
+      <button id="negotiation-close" class="icon-button dialog-close" type="button" aria-label="Return to airport management"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </header>
+    <div class="negotiation-parties">
+      <strong id="negotiation-airport"></strong>
+      <strong id="negotiation-airline"></strong>
+      <small id="negotiation-reputation"></small>
+    </div>
+    <div class="negotiation-stage">
+      <span id="negotiation-round" class="economy-badge"></span>
+      <p id="negotiation-status" role="status" tabindex="-1"></p>
+      <p id="negotiation-wait" class="negotiation-wait" role="status" hidden><span class="negotiation-dots" aria-hidden="true"><i></i><i></i><i></i></span>Awaiting airline reply</p>
+      <span id="negotiation-risk" class="negotiation-risk" hidden></span>
+    </div>
+    <div class="negotiation-body">
+      <section id="negotiation-terms" class="economy-forecast negotiation-terms" aria-labelledby="negotiation-terms-title">
+        <div class="economy-section-heading"><h3 id="negotiation-terms-title">Proposed terms</h3><p id="negotiation-term"></p></div>
+        <div class="economy-forecast-total"><strong id="negotiation-rent"></strong><span id="negotiation-payment-interval"></span></div>
+        <dl class="economy-forecast-breakdown">
+          <div><dt>Gross</dt><dd id="negotiation-gross"></dd></div>
+          <div><dt>Signing fee</dt><dd id="negotiation-fee"></dd></div>
+          <div><dt>Net</dt><dd id="negotiation-net"></dd></div>
+          <div><dt>Airport impact</dt><dd id="negotiation-impact"></dd></div>
+        </dl>
+        <p class="economy-forecast-assumptions">Estimates assume all rent is collected.</p>
+      </section>
+      <section class="economy-section negotiation-conversation" aria-labelledby="negotiation-conversation-title" hidden>
+        <h3 id="negotiation-conversation-title">Conversation</h3>
+        <ol id="negotiation-history" class="negotiation-history" aria-label="Negotiation messages" tabindex="0"></ol>
+      </section>
+    </div>
+    <footer class="negotiation-footer">
+      <form id="negotiation-form" class="negotiation-form">
+        <label class="economy-bid" for="negotiation-offer">Rent offer (%)</label>
+        <div class="negotiation-offer-controls">
+          <input id="negotiation-offer" name="offer" type="number" min="50" max="100" step="1" required aria-describedby="negotiation-offer-hint">
+          <button id="negotiation-send" class="secondary-button" type="submit">Send counteroffer</button>
+        </div>
+        <p id="negotiation-offer-hint" class="panel-note"></p>
+      </form>
+      <div class="negotiation-actions">
+        <button id="negotiation-withdraw" class="secondary-button" type="button">Walk away</button>
+        <button id="negotiation-accept" class="primary-button" type="button">Sign agreement</button>
+      </div>
+      <section id="negotiation-result" class="negotiation-result" aria-labelledby="negotiation-result-title" hidden>
+        <span class="negotiation-celebration" aria-hidden="true">🤝</span>
+        <div><h3 id="negotiation-result-title">Lease signed</h3><p id="negotiation-result-detail"></p></div>
+        <button id="negotiation-done" class="primary-button" type="button">Back to airport</button>
+      </section>
+    </footer>
+  </dialog>
+
   <dialog id="about-dialog" class="dialog help-dialog" aria-labelledby="about-title">
     <div class="dialog-heading"><div><h2 id="about-title">About Airstry</h2><p>Airstry is an endless tower management game set at real-world airports. Keep traffic moving by clearing aircraft for takeoff, landing, and taxi.</p></div><button class="icon-button dialog-close" type="button" data-close="about-dialog" aria-label="Close about Airstry"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <div class="help-section"><h3>Airports and conditions</h3><p>Airport locations and runways come from OurAirports. The game simulates weather and aircraft movements, with traffic levels set by your chosen difficulty.</p></div>
+    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.2 (opens in a new tab)">What’s changed in 0.2 <span aria-hidden="true">↗</span></a></p>
     <form method="dialog"><button class="primary-button" type="submit">Done</button></form>
   </dialog>
 
   <dialog id="help-dialog" class="dialog help-dialog" aria-labelledby="help-title">
     <div class="dialog-heading"><div><h2 id="help-title">Working the tower</h2><p>Select an aircraft on the radar or in Traffic to issue its next clearance. Focus the radar or a flight in Traffic to cycle aircraft with <kbd>Tab</kbd> and <kbd>Shift+Tab</kbd>. Press <kbd>Esc</kbd> to move to the clearance controls.</p></div><button class="icon-button dialog-close" type="button" data-close="help-dialog" aria-label="Close instructions"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <button id="tutorial-restart" class="secondary-button" type="button" aria-controls="tutorial-guide" hidden>Restart tutorial</button>
     <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-wind"/></svg>Before you start</h3><p>Choose an airport and check its starting weather and suggested runways. Open <strong>Advanced</strong> to change the active runways. Choose your traffic difficulty and collision mode before starting.</p></div>
     <div class="help-section">
       <h3><svg class="icon departure-text" aria-hidden="true"><use href="#i-takeoff"/></svg>Departures</h3>
@@ -583,6 +829,7 @@
     <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg>Emergencies</h3><p>Select the emergency alert to jump to the most urgent aircraft. Give it priority and land it before the countdown ends. A missed deadline counts as one incursion. Set <strong>Incident rate</strong> before starting or in Settings.</p></div>
     <div class="help-section"><h3>Ground traffic</h3><p>Choose <strong>Hold position</strong> to stop a taxiing arrival or departure. Choose <strong>Resume taxi</strong> to continue along its route.</p></div>
     <div class="help-section"><h3>Runway incursions</h3><p>When two or more aircraft occupy the same runway at once, an incursion is recorded in Traffic and the radio log. Incursions lower your rating. Handling flights successfully raises it.</p></div>
+    <div class="help-section"><h3>Airport finances</h3><p>Completed runway movements earn service fees. Incursions and missed commercial ground deadlines incur charges. Open <strong>Finances</strong> to see your balance, forecast, and transactions.</p><p>Use <strong>Airport</strong> to repair runways, invest in shops and staff, and negotiate airline gate leases. Successful movements improve your airport reputation. Incursions and delays lower it. A stronger reputation helps you negotiate higher rent across more rounds.</p></div>
     <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg>Collisions</h3><p>Aircraft flash red if they are about to collide. Hold ground traffic or send an arrival around to keep them separated. In Realistic mode, the first collision ends the game. In Passive mode, play continues after every collision. Switch modes in Settings.</p></div>
     <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>While playing</h3><p>Press <kbd class="keycap">Space</kbd> to issue the selected aircraft’s action marked with that key. Use <strong>Pause</strong> or <kbd class="keycap">Shift+Space</kbd> to pause and resume. Use <kbd>W</kbd>, <kbd>A</kbd>, <kbd>S</kbd> and <kbd>D</kbd> to pan the radar. Check Weather and Traffic difficulty in Settings. Use Runways to adjust to changes in the wind.</p></div>
     <form method="dialog"><button class="primary-button" type="submit">Done</button></form>

@@ -7,13 +7,20 @@ Airstry is a static browser game. `src/index.html` loads the styles and scripts 
 | Location | Responsibility |
 | --- | --- |
 | `src/index.html`, `src/styles.css`, `src/app.js` | Menu and airport setup, game controls, settings, and session state wiring |
+| `src/whats-changed.html`, `src/assets/releases/` | Player-facing release history and screenshots |
 | `src/simulation.js`, `src/menu-demo.js` | Aircraft, weather, clearances, traffic rules, and the autonomous menu and setup previews |
+| `src/progression.js` | Browser-local controller profile, financial ledger, airport assets, runway condition, and airline contracts |
+| `src/tutorial.js` | Guided tower lessons, step completion, and tutorial version |
 | `src/airports.js`, `src/airports-data.js` | Airport lookup and geometry, featured layouts, and the bundled OurAirports data snapshot |
 | `src/airport-map.js`, `src/openmap.js`, `src/street-map.js`, `src/weather-effects.js` | Radar rendering, camera, map selection targets, street-map tiles, and weather overlays |
 | `src/radio-speech.js`, `src/radio-kokoro.js` | Device speech and the optional downloaded Kokoro voice pack |
 | `src/assets/`, `src/vendor/` | Logo, font, and vendored map parser with their license files |
 
 Keep the diagram map and bundled airport data usable without a network connection. Test the street map and Kokoro separately with network access. Browser preferences and downloaded voice assets belong to the browser profile and site origin.
+
+Only live tower sessions advance progression. When testing a new airport, confirm the starting profile, complete a runway movement, and check the ledger. Opening Finances or Airport pauses the live session. After reloading, Continue keeps the profile at its assigned airport with its existing balance and assets. Check that cancelling a transfer preserves that save and that confirming one resets the finances and airport operations. Delete profile in the Profile dialog clears the saved career after confirmation.
+
+The tutorial uses the active session. Verify flight lessons using successful clearances and check that review lessons highlight the controls in Finances, Airport management, and Settings. Completion and skipping are stored separately from the profile under `airstry-tutorial`. Bump `AirstryTutorial.version` when a release should show the tutorial again to players who completed or skipped a previous version.
 
 ## Verify a change
 

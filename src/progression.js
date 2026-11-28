@@ -1,0 +1,696 @@
+(function (root) {
+  "use strict";
+
+  const STARTING_BALANCE = 25000;
+  const PAYMENT_INTERVAL = 120;
+  const CONTRACT_TERM = 1080;
+  const RENEWAL_FEE = 900;
+  const NEGOTIATION_COOLDOWNS = { cancelled: 300, withdrawn: 90, "airline-walked": 150 };
+  const POOR_CONDITION = 55;
+  const CLOSED_CONDITION = 25;
+  const SHOP_INCOME = 740;
+  const STAFF_WAGE = 340;
+  const DELAY_FEE = 425;
+  const INCURSION_FEE = 1800;
+  const STARTING_AIRPORT_REPUTATION = 65;
+  const BID_MINIMUM = 50;
+  const BID_MAXIMUM = 100;
+  const TRANSACTION_LIMIT = 240;
+  const INCOME_BUCKET_LIMIT = 24;
+  const RANKS = [
+    { name: "Tower trainee", target: 0 },
+    { name: "Tower controller", target: 10 },
+    { name: "Senior controller", target: 30 },
+    { name: "Tower supervisor", target: 75 }
+  ];
+  const MOVEMENT_FEES = {
+    commercial: { landing: 360, takeoff: 180 },
+    ga: { landing: 120, takeoff: 80 }
+  };
+  const HOME_AIRLINES = [
+    { region: "EG", prefixes: ["BAW", "DLH"] },
+    { region: "ED", prefixes: ["DLH", "BAW"] },
+    { region: "RJ", prefixes: ["JAL", "UAL"] },
+    { region: "OM", prefixes: ["UAE", "BAW"] },
+    { region: "Y", prefixes: ["QFA", "RXA"] },
+    { region: "C", prefixes: ["ACA", "UAL"] }
+  ];
+  // Game balance values for the contract market, independent of the airport's relationship with the airline.
+  const AIRLINE_STANDINGS = {
+    UAL: 64, DAL: 88, AAL: 62, ASA: 80, SKW: 57, SWA: 61, JBU: 71,
+    ACA: 79, BAW: 87, DLH: 86, UAE: 90, QFA: 83, JAL: 89, RXA: 56
+  };
+
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const number = (value, fallback = 0) => Number.isFinite(value) ? value : fallback;
+  const nonnegative = (value, fallback = 0) => Math.max(0, number(value, fallback));
+  const count = (value, fallback = 0) => Math.floor(nonnegative(value, fallback));
+  const record = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  const normalizeName = name => typeof name === "string" ? name.trim().slice(0, 32) || "Controller" : "Controller";
+  const normalizeAirportCode = code => typeof code === "string" ? code.trim().toUpperCase() : "";
+  const failure = message => ({ ok: false, message });
+  const success = message => ({ ok: true, message });
+  const conditionStatus = condition => condition <= CLOSED_CONDITION ? "closed" : condition <= POOR_CONDITION ? "poor" : "good";
+  const activeContractCount = airport => Object.values(airport.airlines).filter(airline => airline.contract).length;
+  const shopPrice = airport => 6000 + airport.shops * 1600;
+  const staffPrice = airport => 3250 + airport.staff * 950;
+  const cancellationFee = contract => Math.round((contract?.rent || 0) * 1.5);
+  const validOffer = percent => Number.isInteger(percent) && percent >= BID_MINIMUM && percent <= BID_MAXIMUM;
+  const rentFor = (airline, percent) => Math.round(airline.baseRent * percent / 100);
+  const airlineAt = (airport, key) => airport && Object.hasOwn(airport.airlines, key) ? airport.airlines[key] : null;
+  const latestOffer = airline => airline.negotiation?.history.at(-1);
+  const carrierStanding = prefix => Object.hasOwn(AIRLINE_STANDINGS, prefix) ? AIRLINE_STANDINGS[prefix] : 72;
+
+  function leaseReputationImpact(airport, airline) {
+    const standingImpact = clamp(Math.round((carrierStanding(airline.prefix) - 72) / 5), -3, 3);
+    return clamp(airport.reputation + standingImpact, 0, 100) - airport.reputation;
+  }
+
+  function startCooldown(airport, airline, reason) {
+    airline.cooldownUntil = airport.elapsed + NEGOTIATION_COOLDOWNS[reason];
+    airline.cooldownReason = reason;
+  }
+
+  function leaseQuote(airline, percent, kind) {
+    const rent = rentFor(airline, percent);
+    const fee = kind === "renew" ? RENEWAL_FEE : airline.signingFee;
+    const gross = rent * Math.floor(CONTRACT_TERM / PAYMENT_INTERVAL);
+    return { rent, fee, gross, net: gross - fee };
+  }
+
+  function marketTerms(airport, airline) {
+    const trust = airport.reputation * 0.65 + airline.reputation * 0.35;
+    const maxOfferPercent = clamp(Math.floor(48 + trust * 0.52), BID_MINIMUM, BID_MAXIMUM);
+    const initialOfferPercent = Math.max(BID_MINIMUM, maxOfferPercent - Math.round(16 - trust * 0.075));
+    const maxRounds = Math.min(5, 2 + Math.floor(airport.reputation / 25));
+    return {
+      initialOfferPercent, maxOfferPercent, maxRounds,
+      responseDelay: Math.round(900 + (100 - airport.reputation) * 8)
+    };
+  }
+
+  function negotiationOffer(negotiation, playerPercent, round) {
+    const { initialOfferPercent, maxOfferPercent, maxRounds } = negotiation;
+    const concession = Math.round((maxOfferPercent - initialOfferPercent) * (round - 1) / (maxRounds - 1));
+    const airlinePercent = Math.min(playerPercent, initialOfferPercent + concession);
+    const status = airlinePercent === playerPercent ? "agreement" : round === maxRounds ? "final" : "counter";
+    return { round, playerPercent, airlinePercent, status };
+  }
+
+  function walkAwayRisk(airport, round) {
+    return (round - 1) * (0.55 - airport.reputation * 0.004) * 0.36;
+  }
+
+  function walkedOffer(offer) {
+    return { ...offer, airlinePercent: null, status: "walked" };
+  }
+
+  function savedNegotiation(value) {
+    const negotiation = record(value);
+    const { kind, initialOfferPercent, maxOfferPercent, maxRounds, responseDelay, history } = negotiation;
+    if ((kind !== "bid" && kind !== "renew") || !validOffer(initialOfferPercent) || !validOffer(maxOfferPercent)
+      || initialOfferPercent > maxOfferPercent || !Number.isInteger(maxRounds) || maxRounds < 2 || maxRounds > 5
+      || !Array.isArray(history) || !history.length || history.length > maxRounds) return null;
+
+    const terms = { kind, initialOfferPercent, maxOfferPercent, maxRounds, responseDelay: clamp(number(responseDelay, 1200), 900, 1700) };
+    const offers = [];
+    for (const entry of history) {
+      if (!validOffer(entry?.playerPercent)) return null;
+      const offer = negotiationOffer(terms, entry.playerPercent, offers.length + 1);
+      if (entry.status === "walked" && offer.round > 1 && offer.status !== "agreement") {
+        offers.push(walkedOffer(offer));
+        break;
+      }
+      offers.push(offer);
+      if (offer.status !== "counter") break;
+    }
+    return { ...terms, history: offers };
+  }
+
+  function negotiationSnapshot(airport, airline) {
+    const negotiation = airline.negotiation;
+    if (!negotiation) return null;
+    const { kind, maxRounds, responseDelay, history } = negotiation;
+    const offer = history.at(-1);
+    const quote = offer.status === "walked" ? {} : leaseQuote(airline, offer.airlinePercent, kind);
+    return { kind, maxRounds, responseDelay, ...offer, ...quote,
+      nextWalkRisk: offer.status === "counter" ? walkAwayRisk(airport, offer.round + 1) : 0,
+      history: history.map(entry => ({ ...entry })) };
+  }
+
+  function leaseProblem(airport, airline, kind, balance) {
+    if (airline.cooldownUntil > airport.elapsed) {
+      return airline.cooldownReason === "cancelled" ? "This airline is still reviewing its cancelled contract."
+        : "Negotiations with this airline are on cooldown.";
+    }
+    if (kind === "bid") {
+      if (airline.contract) return "This airline already has a contract.";
+    } else {
+      if (airline.status !== "active" && airline.status !== "expired") return "Contract cannot be renewed.";
+      if (airline.contract?.renewal) return "This airline already has a signed renewal.";
+      if (airline.reputation < 36) return `${airline.name} requires at least 36 reputation to renew.`;
+    }
+    const activeContracts = activeContractCount(airport);
+    if (!airline.contract && activeContracts >= airport.leaseCapacity) return "All airline lease slots are occupied.";
+    const fee = kind === "renew" ? RENEWAL_FEE : airline.signingFee;
+    if (activeContracts && balance < fee) return "Insufficient balance for the lease fee.";
+    return "";
+  }
+
+  function maintenancePrice(airport, runway) {
+    const perPoint = airport.leaseCapacity ? 48 : 22;
+    const work = (airport.leaseCapacity ? 1250 : 600) + (100 - runway.condition) * perPoint;
+    return Math.ceil(work * (1 - 0.08 * airport.staff));
+  }
+
+  function savedContract(value, elapsed) {
+    const contract = record(value);
+    const rent = count(contract.rent);
+    if (!Number.isFinite(contract.expiresAt) || contract.expiresAt <= elapsed || !rent) return null;
+    const renewal = record(contract.renewal);
+    const renewalRent = count(renewal.rent);
+    return {
+      rent,
+      expiresAt: contract.expiresAt,
+      nextRentAt: Math.max(elapsed, nonnegative(contract.nextRentAt, elapsed + PAYMENT_INTERVAL)),
+      renewal: renewalRent && Number.isFinite(renewal.expiresAt) && renewal.expiresAt > contract.expiresAt
+        ? { rent: renewalRent, expiresAt: renewal.expiresAt }
+        : null
+    };
+  }
+
+  function newContract(rent, elapsed, term = CONTRACT_TERM) {
+    return { rent, expiresAt: elapsed + term, nextRentAt: elapsed + PAYMENT_INTERVAL, renewal: null };
+  }
+
+  function contractSnapshot(contract, elapsed) {
+    const { rent, expiresAt, nextRentAt, renewal } = contract;
+    const remainingPayments = Math.max(0, Math.floor((expiresAt - nextRentAt) / PAYMENT_INTERVAL) + 1);
+    return {
+      rent, expiresAt,
+      remaining: Math.max(0, expiresAt - elapsed),
+      nextPaymentIn: Math.max(0, nextRentAt - elapsed),
+      remainingRevenue: remainingPayments * rent,
+      renewal: renewal ? {
+        rent: renewal.rent,
+        startsAt: expiresAt,
+        expiresAt: renewal.expiresAt,
+        remainingRevenue: Math.floor((renewal.expiresAt - expiresAt) / PAYMENT_INTERVAL) * renewal.rent
+      } : null
+    };
+  }
+
+  function createAirline(airline, saved, elapsed) {
+    const previous = record(saved);
+    const hasWidebody = airline.types?.some(type => ["B77W", "B789", "A388"].includes(type));
+    const baseRent = 2500 + ((airline.types?.length || 1) - 1) * 650 + (hasWidebody ? 800 : 0);
+    const contract = savedContract(previous.contract, elapsed);
+    const cooldownUntil = previous.cooldownUntil > elapsed ? nonnegative(previous.cooldownUntil) : 0;
+    const cooldownReason = cooldownUntil ? (Object.hasOwn(NEGOTIATION_COOLDOWNS, previous.cooldownReason)
+      ? previous.cooldownReason : "cancelled") : null;
+    const negotiation = savedNegotiation(previous.negotiation);
+    let status = "available";
+    if (contract) status = "active";
+    else if (previous.status === "cancelled") status = "cancelled";
+    else if (previous.status === "expired" || previous.contract) status = "expired";
+    const eligible = negotiation?.kind === "renew"
+      ? (status === "active" || status === "expired") && !contract?.renewal : !contract;
+    const walked = negotiation?.history.at(-1).status === "walked";
+    const resumable = eligible && (walked ? cooldownReason === "airline-walked" : !cooldownUntil);
+    return {
+      key: airline.prefix,
+      prefix: airline.prefix,
+      name: airline.name,
+      baseRent,
+      signingFee: Math.round(baseRent * 0.9),
+      reputation: clamp(count(previous.reputation, 66), 0, 100),
+      status,
+      cooldownUntil,
+      cooldownReason,
+      contract,
+      negotiation: resumable ? negotiation : null
+    };
+  }
+
+  class AirstryProgression {
+    static get startingBalance() { return STARTING_BALANCE; }
+
+    static get startingAirportReputation() { return STARTING_AIRPORT_REPUTATION; }
+
+    constructor(savedProfile, onSave = () => {}, random = Math.random) {
+      const saved = record(savedProfile);
+      const elapsed = nonnegative(saved.elapsed);
+      const transactions = Array.isArray(saved.transactions) ? saved.transactions.filter(entry =>
+        Number.isFinite(entry?.time) && Number.isFinite(entry.amount) && Number.isFinite(entry.balance)
+      ).slice(-TRANSACTION_LIMIT) : [];
+      const airports = Object.fromEntries(Object.entries(record(saved.airports))
+        .map(([code, data]) => [normalizeAirportCode(code), data])
+        .filter(([code, data]) => code && Object.keys(record(data)).length));
+      const latestAirport = transactions.findLast(entry => Object.hasOwn(airports, normalizeAirportCode(entry.airport)));
+      const airportCode = normalizeAirportCode(saved.airportCode)
+        || normalizeAirportCode(latestAirport?.airport) || Object.keys(airports).at(-1) || "";
+      const savedHistory = Array.isArray(saved.managedAirports) ? saved.managedAirports.map(normalizeAirportCode) : [];
+      this.profile = {
+        name: normalizeName(saved.name),
+        airportCode,
+        managedAirports: [...new Set([...savedHistory, ...Object.keys(airports), airportCode].filter(Boolean))],
+        balance: Math.round(number(saved.balance, STARTING_BALANCE)),
+        elapsed,
+        income: count(saved.income),
+        expenses: count(saved.expenses),
+        landings: count(saved.landings),
+        departures: count(saved.departures),
+        incursions: count(saved.incursions),
+        transactions,
+        incomeHistory: Array.isArray(saved.incomeHistory) ? saved.incomeHistory.filter(entry =>
+          Number.isFinite(entry?.time) && entry.amount > 0 && Number.isFinite(entry.amount)
+        ).slice(-INCOME_BUCKET_LIMIT) : [],
+        airports
+      };
+      this.onSave = onSave;
+      this.random = random;
+      this.lastSavedAt = elapsed;
+    }
+
+    save() {
+      this.lastSavedAt = this.profile.elapsed;
+      if (typeof this.onSave === "function") this.onSave(this.profile);
+    }
+
+    flush() {
+      if (this.profile.elapsed > this.lastSavedAt) this.save();
+    }
+
+    setName(name) {
+      this.profile.name = normalizeName(name);
+      this.save();
+    }
+
+    profileProgress() {
+      const completed = this.profile.landings + this.profile.departures;
+      const nextIndex = RANKS.findIndex(level => completed < level.target);
+      const next = RANKS[nextIndex];
+      const rank = next ? RANKS[nextIndex - 1] : RANKS.at(-1);
+      return { rank: rank.name, nextRank: next?.name ?? null, completed, target: next?.target ?? null };
+    }
+
+    airportState(icao) {
+      const code = normalizeAirportCode(icao);
+      return code === this.profile.airportCode ? this.profile.airports[code] ?? null : null;
+    }
+
+    openAirport(airport, airlines = []) {
+      const icao = normalizeAirportCode(airport?.icao);
+      if (!icao) throw new Error("An airport is required.");
+      if (this.profile.airportCode && this.profile.airportCode !== icao) {
+        throw new Error("Transfer the profile before opening another airport.");
+      }
+      const data = this.#createAirportState(airport, icao, airlines, this.airportState(icao));
+      return this.#assignAirport(data);
+    }
+
+    transferTo(airport, airlines = []) {
+      const icao = normalizeAirportCode(airport?.icao);
+      if (!this.profile.airportCode || !icao || this.profile.airportCode === icao) {
+        throw new Error("A transfer requires a new airport.");
+      }
+      const data = this.#createAirportState(airport, icao, airlines);
+      Object.assign(this.profile, {
+        balance: STARTING_BALANCE, elapsed: 0, income: 0, expenses: 0,
+        transactions: [], incomeHistory: [], airports: {}
+      });
+      return this.#assignAirport(data);
+    }
+
+    #createAirportState(airport, icao, airlines, saved) {
+      const { name } = airport;
+      const elapsed = nonnegative(saved?.elapsed);
+      const commercialStands = airport.gates?.filter(gate => gate.kind === "commercial").length ?? 0;
+      const leaseCapacity = airlines.length ? Math.min(airlines.length, clamp(commercialStands, 2, 6)) : 0;
+      const maxShops = clamp(Math.floor((airport.gates?.length ?? 0) / 4), 1, 5);
+      const maxStaff = leaseCapacity ? 3 : 1;
+      const runways = Object.fromEntries(airport.runways.filter(runway => runway.ends.length === 2).map(runway => {
+        const ends = runway.ends.map(end => end.id);
+        const key = [...ends].sort().join("/");
+        const condition = clamp(number(saved?.runways?.[key]?.condition, 100), 0, 100);
+        return [key, { key, label: ends.join(" / "), ends, condition }];
+      }));
+      const data = {
+        icao, name, elapsed, leaseCapacity, maxShops, maxStaff, runways,
+        reputation: clamp(count(saved?.reputation, STARTING_AIRPORT_REPUTATION), 0, 100),
+        shops: clamp(count(saved?.shops), 0, maxShops),
+        staff: clamp(count(saved?.staff), 0, maxStaff),
+        nextOperatingPayment: Math.max(elapsed, nonnegative(saved?.nextOperatingPayment, elapsed + PAYMENT_INTERVAL)),
+        airlines: Object.fromEntries(airlines.map(airline => [airline.prefix,
+          createAirline(airline, saved?.airlines?.[airline.prefix], elapsed)]))
+      };
+      if (!saved && leaseCapacity) {
+        const preferred = HOME_AIRLINES.find(region => icao.startsWith(region.region))?.prefixes ?? ["UAL", "DAL"];
+        const starters = [...new Set([...preferred, ...Object.keys(data.airlines)])]
+          .filter(prefix => Object.hasOwn(data.airlines, prefix)).slice(0, Math.min(2, leaseCapacity));
+        starters.forEach((prefix, index) => {
+          const airline = data.airlines[prefix];
+          airline.reputation = 72;
+          airline.contract = newContract(airline.baseRent, elapsed, 720 + index * 240);
+          airline.status = "active";
+        });
+      }
+      return data;
+    }
+
+    #assignAirport(data) {
+      const { icao } = data;
+      this.profile.airportCode = icao;
+      this.profile.airports[icao] = data;
+      if (!this.profile.managedAirports.includes(icao)) this.profile.managedAirports.push(icao);
+      this.save();
+      return data;
+    }
+
+    runwayAt(airport, end) {
+      return airport && Object.values(airport.runways).find(runway => runway.ends.includes(end));
+    }
+
+    runwayCondition(icao, runwayEnd) {
+      return this.runwayAt(this.airportState(icao), runwayEnd)?.condition ?? 100;
+    }
+
+    runwayStatus(icao, runwayEnd) {
+      return conditionStatus(this.runwayCondition(icao, runwayEnd));
+    }
+
+    snapshot(icao) {
+      const airport = this.airportState(icao);
+      if (!airport) return null;
+      const { name, elapsed, reputation, shops, staff, leaseCapacity, maxShops, maxStaff } = airport;
+      const airlines = Object.values(airport.airlines);
+      return {
+        icao, name, elapsed, reputation, shops, staff, leaseCapacity, maxShops, maxStaff,
+        paymentInterval: PAYMENT_INTERVAL,
+        contractTerm: CONTRACT_TERM,
+        bidMinPercent: BID_MINIMUM,
+        bidMaxPercent: BID_MAXIMUM,
+        poorThreshold: POOR_CONDITION,
+        closedThreshold: CLOSED_CONDITION,
+        shopPrice: shopPrice(airport),
+        staffPrice: staffPrice(airport),
+        shopIncome: shops * SHOP_INCOME,
+        staffWage: staff * STAFF_WAGE,
+        gateRent: airlines.reduce((sum, airline) => sum + (airline.contract?.rent ?? 0), 0),
+        activeContracts: activeContractCount(airport),
+        runways: Object.values(airport.runways).map(runway => ({
+          ...runway,
+          status: conditionStatus(runway.condition),
+          maintenancePrice: maintenancePrice(airport, runway)
+        })),
+        airlines: airlines.map(airline => ({
+          ...airline,
+          ...marketTerms(airport, airline),
+          standing: carrierStanding(airline.prefix),
+          airportImpact: leaseReputationImpact(airport, airline),
+          renewFee: RENEWAL_FEE,
+          cancellationFee: cancellationFee(airline.contract),
+          cooldownRemaining: Math.max(0, airline.cooldownUntil - elapsed),
+          contract: airline.contract ? contractSnapshot(airline.contract, elapsed) : null,
+          negotiation: negotiationSnapshot(airport, airline)
+        }))
+      };
+    }
+
+    activeAirlines(icao) {
+      const airport = this.airportState(icao);
+      return airport ? Object.values(airport.airlines).filter(airline => airline.contract).map(airline => airline.prefix) : [];
+    }
+
+    post(icao, amount, kind, note) {
+      const { profile } = this;
+      profile.balance += amount;
+      if (amount > 0) {
+        profile.income += amount;
+        const time = Math.floor(profile.elapsed / PAYMENT_INTERVAL) * PAYMENT_INTERVAL;
+        const latest = profile.incomeHistory.at(-1);
+        if (latest?.time === time) latest.amount += amount;
+        else profile.incomeHistory.push({ time, amount });
+        profile.incomeHistory = profile.incomeHistory.slice(-INCOME_BUCKET_LIMIT);
+      } else {
+        profile.expenses -= amount;
+      }
+      profile.transactions.push({ time: profile.elapsed, amount, kind, note, balance: profile.balance, airport: icao });
+      if (profile.transactions.length > TRANSACTION_LIMIT) profile.transactions.shift();
+    }
+
+    advance(icao, dt, activeRunways) {
+      const airport = this.airportState(icao);
+      if (!airport || !Number.isFinite(dt) || dt <= 0) return;
+      const runways = new Set([activeRunways?.arrival, activeRunways?.departure]
+        .map(end => this.runwayAt(airport, end)).filter(Boolean));
+      const airlines = Object.values(airport.airlines);
+      const until = airport.elapsed + dt;
+      let changed = false;
+      while (airport.elapsed < until) {
+        let nextPayment = airport.nextOperatingPayment;
+        for (const { contract } of airlines) {
+          if (contract) nextPayment = Math.min(nextPayment, contract.nextRentAt, contract.expiresAt);
+        }
+        const next = Math.min(until, nextPayment);
+        const interval = Math.max(0, next - airport.elapsed);
+        airport.elapsed = next;
+        this.profile.elapsed += interval;
+        for (const runway of runways) {
+          runway.condition = Math.max(0, runway.condition - 0.033 * interval * (1 - 0.17 * airport.staff));
+        }
+        if (next === nextPayment && this.settleAirport(airport, runways, airlines)) changed = true;
+      }
+      for (const airline of airlines) {
+        if (!airline.cooldownUntil || airline.cooldownUntil > airport.elapsed) continue;
+        airline.cooldownUntil = 0;
+        airline.cooldownReason = null;
+        if (latestOffer(airline)?.status === "walked") airline.negotiation = null;
+        changed = true;
+      }
+      if (changed || this.profile.elapsed - this.lastSavedAt >= 15) this.save();
+    }
+
+    settleAirport(airport, runways, airlines) {
+      const operational = runways.size > 0 && [...runways].every(runway => runway.condition > CLOSED_CONDITION);
+      let changed = false;
+      if (airport.nextOperatingPayment <= airport.elapsed) {
+        airport.nextOperatingPayment += PAYMENT_INTERVAL;
+        if (airport.shops && operational) {
+          this.post(airport.icao, airport.shops * SHOP_INCOME, "shops", "Terminal shop income");
+          changed = true;
+        }
+        if (airport.staff) {
+          this.post(airport.icao, -airport.staff * STAFF_WAGE, "wages", "Maintenance crew wages");
+          changed = true;
+        }
+      }
+      for (const airline of airlines) {
+        const { contract } = airline;
+        if (!contract) continue;
+        if (contract.nextRentAt <= airport.elapsed) {
+          contract.nextRentAt += PAYMENT_INTERVAL;
+          if (operational) {
+            this.post(airport.icao, contract.rent, "gate-rent", `${airline.name} gate rent`);
+            changed = true;
+          }
+        }
+        if (contract.expiresAt <= airport.elapsed) {
+          if (contract.renewal) {
+            const { rent, expiresAt } = contract.renewal;
+            airline.contract = newContract(rent, airport.elapsed, expiresAt - airport.elapsed);
+          } else {
+            airline.contract = null;
+            airline.status = "expired";
+          }
+          changed = true;
+        }
+      }
+      return changed;
+    }
+
+    changeReputation(airport, airlineCode, points) {
+      const airline = airlineAt(airport, airlineCode);
+      if (!airline?.contract) return;
+      airline.reputation = clamp(airline.reputation + points, 0, 100);
+      if (airline.reputation > 25) return;
+      this.post(airport.icao, -cancellationFee(airline.contract), "termination", `${airline.name} early termination`);
+      startCooldown(airport, airline, "cancelled");
+      airline.contract = null;
+      airline.negotiation = null;
+      airline.status = "cancelled";
+    }
+
+    recordMovement(icao, flight, movement) {
+      const airport = this.airportState(icao);
+      const runway = this.runwayAt(airport, flight?.runway);
+      if (!runway || (movement !== "landing" && movement !== "takeoff")) return;
+      const commercial = flight.kind === "commercial";
+      if (runway.condition > CLOSED_CONDITION) {
+        const amount = MOVEMENT_FEES[commercial ? "commercial" : "ga"][movement];
+        const label = movement === "landing" ? "Landing" : "Takeoff";
+        this.post(icao, amount, movement, `${label} fee · ${flight.callsign || runway.label}`);
+        airport.reputation = Math.min(100, airport.reputation + 1);
+      }
+      const wear = commercial ? 3.2 : 1.1;
+      runway.condition = Math.max(0, runway.condition - wear * (1 - 0.17 * airport.staff));
+      if (movement === "landing") this.profile.landings++;
+      else this.profile.departures++;
+      if (commercial) this.changeReputation(airport, flight.airlineCode, 2);
+      this.save();
+    }
+
+    recordIncursion(icao, flights = []) {
+      const airport = this.airportState(icao);
+      if (!airport) return;
+      this.profile.incursions++;
+      airport.reputation = Math.max(0, airport.reputation - 8);
+      this.post(icao, -INCURSION_FEE, "incursion", "Runway incursion penalty");
+      const affected = new Set();
+      for (const flight of flights) {
+        if (flight?.kind === "commercial" && flight.airlineCode) affected.add(flight.airlineCode);
+      }
+      for (const prefix of affected) this.changeReputation(airport, prefix, -20);
+      this.save();
+    }
+
+    recordDelay(icao, flight) {
+      const airport = this.airportState(icao);
+      if (!airport || flight?.kind !== "commercial") return;
+      airport.reputation = Math.max(0, airport.reputation - 2);
+      this.post(icao, -DELAY_FEE, "delay", `${flight.callsign || "Commercial flight"} ground delay`);
+      this.changeReputation(airport, flight.airlineCode, -10);
+      this.save();
+    }
+
+    maintainRunway(icao, key) {
+      const airport = this.airportState(icao);
+      const runway = airport && Object.hasOwn(airport.runways, key) ? airport.runways[key] : null;
+      if (!runway) return failure("Runway unavailable.");
+      if (runway.condition >= 100) return failure("This runway is already at full condition.");
+      this.post(icao, -maintenancePrice(airport, runway), "maintenance", `Runway ${runway.label} maintenance`);
+      runway.condition = 100;
+      this.save();
+      return success(`Runway ${runway.label} restored to full condition.`);
+    }
+
+    buyShop(icao) {
+      const airport = this.airportState(icao);
+      if (!airport) return failure("Airport unavailable.");
+      if (airport.shops >= airport.maxShops) return failure("All terminal shop spaces are occupied.");
+      const cost = shopPrice(airport);
+      if (this.profile.balance < cost) return failure("Insufficient balance for a shop.");
+      this.post(icao, -cost, "shop-investment", "Terminal shop investment");
+      airport.shops++;
+      this.save();
+      return success("Terminal shop opened.");
+    }
+
+    hireStaff(icao) {
+      const airport = this.airportState(icao);
+      if (!airport) return failure("Airport unavailable.");
+      if (airport.staff >= airport.maxStaff) return failure("Maintenance crews are fully staffed.");
+      const cost = staffPrice(airport);
+      if (this.profile.balance < cost) return failure("Insufficient balance to hire a crew.");
+      this.post(icao, -cost, "staff-hire", "Maintenance crew hiring cost");
+      airport.staff++;
+      this.save();
+      return success("Maintenance crew hired.");
+    }
+
+    bid(icao, key, offerPercent) {
+      return this.startNegotiation(icao, key, "bid", offerPercent);
+    }
+
+    quoteLease(icao, key, percent, kind) {
+      const airline = airlineAt(this.airportState(icao), key);
+      return airline && validOffer(percent) ? leaseQuote(airline, percent, kind) : null;
+    }
+
+    renew(icao, key, offerPercent) {
+      return this.startNegotiation(icao, key, "renew", offerPercent);
+    }
+
+    startNegotiation(icao, key, kind, offerPercent) {
+      const airport = this.airportState(icao);
+      const airline = airlineAt(airport, key);
+      if (!airline) return failure("Airline unavailable.");
+      const problem = leaseProblem(airport, airline, kind, this.profile.balance);
+      if (problem) return failure(problem);
+      if (airline.negotiation) return failure("Negotiations with this airline are already in progress.");
+
+      const terms = { kind, ...marketTerms(airport, airline) };
+      const currentRate = airline.contract
+        ? clamp(Math.round(airline.contract.rent / airline.baseRent * 100), BID_MINIMUM, BID_MAXIMUM)
+        : terms.maxOfferPercent;
+      const ask = kind === "renew" && offerPercent === undefined ? currentRate : offerPercent;
+      if (!validOffer(ask)) return failure("Choose a gate rent offer between 50% and 100%.");
+      airline.negotiation = { ...terms, history: [negotiationOffer(terms, ask, 1)] };
+      this.save();
+      return success(`${airline.name} responded to your offer.`);
+    }
+
+    counterOffer(icao, key, offerPercent) {
+      const airport = this.airportState(icao);
+      const airline = airlineAt(airport, key);
+      const negotiation = airline?.negotiation;
+      if (!negotiation) return failure("There is no negotiation in progress.");
+      const { status } = latestOffer(airline);
+      if (status === "walked") return failure(`${airline.name} ended these talks.`);
+      if (status !== "counter") return failure("Sign the terms on offer or end the negotiation.");
+      if (!validOffer(offerPercent)) return failure("Choose a gate rent offer between 50% and 100%.");
+      const offer = negotiationOffer(negotiation, offerPercent, negotiation.history.length + 1);
+      const walked = offer.status !== "agreement" && this.random() < walkAwayRisk(airport, offer.round);
+      if (walked) {
+        negotiation.history.push(walkedOffer(offer));
+        startCooldown(airport, airline, "airline-walked");
+      } else {
+        negotiation.history.push(offer);
+      }
+      this.save();
+      return success(walked ? `${airline.name} walked away from negotiations.` : `${airline.name} responded to your counteroffer.`);
+    }
+
+    acceptOffer(icao, key) {
+      const airport = this.airportState(icao);
+      const airline = airlineAt(airport, key);
+      if (!airline?.negotiation) return failure("There are no terms to sign.");
+      if (latestOffer(airline).status === "walked") return failure(`${airline.name} ended these talks.`);
+      const { kind, fee, rent } = negotiationSnapshot(airport, airline);
+      const problem = leaseProblem(airport, airline, kind, this.profile.balance);
+      if (problem) return failure(problem);
+
+      const renewal = kind === "renew";
+      this.post(icao, -fee, renewal ? "contract-renewal" : "contract-signing",
+        `${airline.name} contract ${renewal ? "renewal" : "signing"}`);
+      if (airline.contract) {
+        airline.contract.renewal = { rent, expiresAt: airline.contract.expiresAt + CONTRACT_TERM };
+      } else {
+        airline.contract = newContract(rent, airport.elapsed);
+      }
+      if (!renewal) airline.reputation = Math.max(airline.reputation, 45);
+      airline.cooldownUntil = 0;
+      airline.cooldownReason = null;
+      airline.status = "active";
+      airline.negotiation = null;
+      const airportImpact = leaseReputationImpact(airport, airline);
+      airport.reputation += airportImpact;
+      this.save();
+      return { ...success(renewal ? `Renewal signed with ${airline.name}.` : `Lease signed with ${airline.name}.`), airportImpact };
+    }
+
+    withdrawBid(icao, key) {
+      const airport = this.airportState(icao);
+      const airline = airlineAt(airport, key);
+      if (!airline?.negotiation) return failure("There is no negotiation in progress.");
+      if (latestOffer(airline).status === "walked") return failure(`${airline.name} ended these talks.`);
+      airline.negotiation = null;
+      startCooldown(airport, airline, "withdrawn");
+      this.save();
+      return success(`Negotiations with ${airline.name} ended.`);
+    }
+  }
+
+  root.AirstryProgression = AirstryProgression;
+  if (typeof module !== "undefined") module.exports = AirstryProgression;
+})(globalThis);
