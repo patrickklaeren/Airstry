@@ -50,6 +50,15 @@
       description: "Place near a terminal or taxiway to shorten drone and wildlife holds."
     }
   });
+  const simpleAirfield = [
+    ["terminal", { x: 320, y: 220 }],
+    ["tower", { x: 440, y: 200 }],
+    ["gate", { x: 260, y: 280 }],
+    ["gate", { x: 320, y: 280 }],
+    ["gate", { x: 380, y: 280 }],
+    ["taxiway", { x: 200, y: 320 }, { x: 560, y: 320 }],
+    ["runway", { x: 560, y: 320 }, { x: 920, y: 320 }]
+  ];
 
   const success = (cost, note, message, item) => ({ ok: true, cost, note, message, item });
   const failure = (message, cost = 0, length = 0) => ({ ok: false, message, cost, length });
@@ -60,12 +69,21 @@
   const typeInfo = type => Object.hasOwn(catalog, type) ? catalog[type] : null;
   const nameOf = value => String(value ?? "").trim().slice(0, 48) || defaultName;
   const canAfford = (balance, cost) => Number.isFinite(balance) && balance >= cost;
+  const normalizeRotation = degrees => Number.isInteger(degrees) && degrees % 90 === 0 ? (degrees % 360 + 360) % 360 : 0;
+  const placementCost = (spec, length) => spec.length ? Math.ceil(length * spec.rate) : spec.cost;
 
-  function rectangle(type, point, margin = 0) {
-    const { width, height } = catalog[type];
+  function dimensions(type, rotation = 0) {
+    const spec = typeInfo(type);
+    if (!spec) return null;
+    const { width, height } = spec;
+    return normalizeRotation(rotation) % 180 ? { width: height, height: width } : { width, height };
+  }
+
+  function rectangle({ type, start, rotation }, margin = 0) {
+    const { width, height } = dimensions(type, rotation);
     return {
-      left: point.x - width / 2 - margin, right: point.x + width / 2 + margin,
-      top: point.y - height / 2 - margin, bottom: point.y + height / 2 + margin
+      left: start.x - width / 2 - margin, right: start.x + width / 2 + margin,
+      top: start.y - height / 2 - margin, bottom: start.y + height / 2 + margin
     };
   }
 
@@ -154,6 +172,12 @@
     static catalog = catalog;
     static airportCode = airportCode;
     static startingBalance = 100000;
+    static quickBuildCost = simpleAirfield.reduce((sum, [type, start, end]) =>
+      sum + placementCost(catalog[type], end ? distance(start, end) / worldPerMeter : 0), 0);
+
+    static dimensions(type, rotation = 0) {
+      return dimensions(type, rotation);
+    }
 
     constructor(saved = {}) {
       const unlocked = Array.isArray(saved?.unlocked) ? saved.unlocked.filter(type => typeInfo(type)) : [];
@@ -162,12 +186,13 @@
         const spec = typeInfo(item?.type);
         if (!spec || !this.design.unlocked.includes(item.type) || !Number.isSafeInteger(item.id) || item.id < 1
           || this.design.items.some(other => other.id === item.id)) continue;
-        const quote = this.quotePlacement(item.type, item.start, item.end);
+        const quote = this.quotePlacement(item.type, item.start, item.end, item.rotation);
         if (!quote.ok) continue;
         const entry = { id: item.id, type: item.type, start: quote.start,
           level: Math.max(1, Math.min((spec.upgrades?.length ?? 0) + 1, Math.round(Number(item.level) || 1))),
           constructionCost: Math.min(quote.cost, Math.max(0, Math.round(Number(item.constructionCost) || quote.cost))) };
         if (quote.end) entry.end = quote.end;
+        if (quote.rotation) entry.rotation = quote.rotation;
         if (item.type === "runway") {
           const runways = this.design.items.filter(candidate => candidate.type === "runway");
           const used = new Set(runways.flatMap(runway => runway.endIds));
@@ -200,27 +225,32 @@
       return success(spec.unlockCost, `Unlock ${spec.label}`, `${spec.label} unlocked.`);
     }
 
-    quotePlacement(type, first, last) {
+    quotePlacement(type, first, last, rotation = 0) {
+      return this.#quotePlacement(type, first, last, rotation);
+    }
+
+    #quotePlacement(type, first, last, rotation, ignore) {
       const spec = typeInfo(type);
       if (!spec || !this.design.unlocked.includes(type)) return failure("Unlock this building before construction.");
       const start = this.snap(first);
       const end = spec.length ? this.snap(last) : null;
       if (!start) return failure("Choose a position on the map.");
       if (spec.length && !end) return failure("Choose the other end on the map.");
+      rotation = spec.length ? 0 : normalizeRotation(rotation);
       const length = end ? distance(start, end) / worldPerMeter : 0;
-      const cost = end ? Math.ceil(length * spec.rate) : spec.cost;
+      const cost = placementCost(spec, length);
       if (end && length < (type === "runway" ? 700 : grid / worldPerMeter)) {
         return failure(type === "runway" ? "Runways must be at least 700 m long." : "Choose two different points.", cost, length);
       }
-      const site = end ? [start, end] : corners(rectangle(type, start));
+      const piece = { type, start, end, rotation };
+      const site = end ? [start, end] : corners(rectangle(piece));
       const inset = end ? spec.width / 2 : 0;
       if (site.some(point => !pointInBox(point, { left: bounds.minX + inset, right: bounds.maxX - inset,
         top: bounds.minY + inset, bottom: bounds.maxY - inset }))) return failure("Place the entire piece inside the site.", cost, length);
 
-      const piece = { type, start, end };
-      const obstruction = this.design.items.find(item => this.placementOverlaps(piece, item));
+      const obstruction = this.design.items.find(item => item !== ignore && this.placementOverlaps(piece, item));
       if (obstruction) return failure(`Overlaps a placed ${catalog[obstruction.type].label.toLowerCase()}.`, cost, length);
-      return { ok: true, cost, length, start, end };
+      return { ok: true, cost, length, start, end, rotation };
     }
 
     placementOverlaps(piece, existing) {
@@ -232,22 +262,58 @@
       }
       if (piece.end || existing.end) {
         const [line, fixed] = piece.end ? [piece, existing] : [existing, piece];
-        return intersectsBox(line.start, line.end, rectangle(fixed.type, fixed.start, catalog[line.type].width / 2));
+        return intersectsBox(line.start, line.end, rectangle(fixed, catalog[line.type].width / 2));
       }
-      return boxesOverlap(rectangle(piece.type, piece.start), rectangle(existing.type, existing.start));
+      return boxesOverlap(rectangle(piece), rectangle(existing));
     }
 
-    place(type, first, last, balance) {
-      const quote = this.quotePlacement(type, first, last);
+    place(type, first, last, balance, rotation = 0) {
+      const quote = this.quotePlacement(type, first, last, rotation);
       if (!quote.ok) return quote;
       if (!canAfford(balance, quote.cost)) return failure("Insufficient funds for construction.", quote.cost, quote.length);
       const { start, end, cost } = quote;
       const item = { id: this.design.nextId++, type, start, level: 1, constructionCost: cost };
       if (end) item.end = end;
+      if (quote.rotation) item.rotation = quote.rotation;
       if (type === "runway") item.endIds = runwayEndIds(start, end, this.design.items.filter(other => other.type === "runway"));
       this.design.items.push(item);
       const label = catalog[type].label;
       return success(cost, `Construct ${label}`, `${label} placed.`, item);
+    }
+
+    rotate(id) {
+      const item = this.design.items.find(candidate => candidate.id === Number(id));
+      if (!item) return failure("Select a piece to rotate.");
+      const { type, start, end } = item;
+      const turnedEnd = end && { x: start.x - (end.y - start.y), y: start.y + (end.x - start.x) };
+      const quote = this.#quotePlacement(type, start, turnedEnd, (item.rotation ?? 0) + 90, item);
+      if (!quote.ok) return failure(quote.message);
+      if (turnedEnd) item.end = quote.end;
+      if (quote.rotation) item.rotation = quote.rotation;
+      else delete item.rotation;
+      if (type === "runway") {
+        const others = this.design.items.filter(other => other !== item && other.type === "runway");
+        item.endIds = runwayEndIds(start, item.end, others);
+      }
+      const label = catalog[type].label;
+      return success(0, `Rotate ${label}`, `${label} rotated.`, item);
+    }
+
+    quickBuild(balance) {
+      if (this.design.items.length) return failure("Quick build requires an empty site.");
+      const cost = AirstryAirportBuilder.quickBuildCost;
+      if (!canAfford(balance, cost)) return failure("Insufficient funds to quick build an airfield.", cost);
+      const draft = new AirstryAirportBuilder(this.design);
+      let remaining = balance;
+      for (const [type, start, end] of simpleAirfield) {
+        const result = draft.place(type, start, end, remaining);
+        if (!result.ok) return result;
+        remaining -= result.cost;
+      }
+      const [issue] = draft.validate();
+      if (issue) return failure(issue);
+      this.design = draft.design;
+      return success(cost, "Quick build simple airfield", "Simple airfield built.");
     }
 
     quoteUpgrade(id) {
@@ -289,30 +355,44 @@
           const point = project(item.start, taxiway.start, taxiway.end);
           const length = distance(point, item.start);
           if (length > limit || (best && length >= best.length)) continue;
-          if (fixed.some(other => other !== item && intersectsBox(item.start, point, rectangle(other.type, other.start)))
+          if (fixed.some(other => other !== item && intersectsBox(item.start, point, rectangle(other)))
             || runways.some(runway => segmentDistance(item.start, point, runway.start, runway.end) <= catalog.runway.width / 2)) continue;
           best = { point, length };
         }
         return best?.point;
       };
       const issues = [];
-      if (!terminals.length) issues.push("Build a terminal.");
-      if (!items.some(item => item.type === "tower")) issues.push("Build a control tower.");
-      if (gates.length < 3) issues.push(`Build ${3 - gates.length} more ${gates.length === 2 ? "gate" : "gates"}.`);
-      if (!runways.length) issues.push("Build a runway.");
-      if (!taxiways.length) issues.push("Build a taxiway.");
+      const requirements = [];
+      const addIssue = (details, message) => {
+        details.push(message);
+        issues.push(message);
+      };
+      const requirement = (label, ready, message) => {
+        const details = [];
+        requirements.push({ label, ready: Boolean(ready), details });
+        if (!ready && message) addIssue(details, message);
+        return details;
+      };
+      requirement("Terminal", terminals.length, "Build a terminal.");
+      requirement("Control tower", items.some(item => item.type === "tower"), "Build a control tower.");
+      requirement("Three gates", gates.length >= 3, `Build ${3 - gates.length} more ${gates.length === 2 ? "gate" : "gates"}.`);
+      requirement("Runway", runways.length, "Build a runway.");
+      const networkDetails = requirement("Taxiway network", taxiways.length, "Build a taxiway.");
+      const gateTaxiDetails = requirement("Connect gates to taxiways", gates.length && taxiways.length);
+      const gateTerminalDetails = requirement("Gates beside terminals", gates.length && terminals.length);
+      const runwayTaxiDetails = requirement("Connect runways to taxiways", runways.length && taxiways.length);
 
       for (const [index, gate] of gates.entries()) {
         const entry = findEntry(gate, maxGateTaxiDistance);
-        if (!entry) issues.push(`Connect gate ${index + 1} to a taxiway.`);
+        if (!entry) addIssue(gateTaxiDetails, `Connect gate ${index + 1} to a taxiway.`);
         else entries.set(gate.id, entry);
-        if (!terminals.some(terminal => distanceToBox(gate.start, rectangle(terminal.type, terminal.start)) <= maxGateTerminalDistance)) {
-          issues.push(`Place gate ${index + 1} near a terminal.`);
+        if (!terminals.some(terminal => distanceToBox(gate.start, rectangle(terminal)) <= maxGateTerminalDistance)) {
+          addIssue(gateTerminalDetails, `Place gate ${index + 1} near a terminal.`);
         }
       }
       for (const [index, terminal] of terminals.entries()) {
-        if (!gates.some(gate => distanceToBox(gate.start, rectangle(terminal.type, terminal.start)) <= maxGateTerminalDistance)) {
-          issues.push(`Place a gate near terminal ${index + 1}.`);
+        if (!gates.some(gate => distanceToBox(gate.start, rectangle(terminal)) <= maxGateTerminalDistance)) {
+          addIssue(gateTerminalDetails, `Place a gate near terminal ${index + 1}.`);
         }
       }
 
@@ -326,7 +406,7 @@
             pending.push(next);
           }
         }
-        if (connected.size !== taxiways.length) issues.push("Join all taxiways into one connected network.");
+        if (connected.size !== taxiways.length) addIssue(networkDetails, "Join all taxiways into one connected network.");
       }
 
       const departureEnds = [];
@@ -334,18 +414,21 @@
         const ends = [runway.start, runway.end];
         const connections = runway.endIds.filter((_, index) => taxiways.some(taxiway =>
           segmentContains(taxiway.start, taxiway.end, ends[index])));
-        if (!connections.length) issues.push(`Connect a taxiway to either end of runway ${runway.endIds.join(" / ")}.`);
+        if (!connections.length) addIssue(runwayTaxiDetails, `Connect a taxiway to either end of runway ${runway.endIds.join(" / ")}.`);
         departureEnds.push(...connections);
       }
-      for (const facility of fixed.filter(item => serviceTypes.includes(item.type))) {
+      const facilities = fixed.filter(item => serviceTypes.includes(item.type));
+      const facilityDetails = facilities.length && requirement("Connect airport services", true);
+      for (const facility of facilities) {
         const entry = findEntry(facility, maxFacilityTaxiDistance);
         if (entry) entries.set(facility.id, entry);
         const landside = facility.type === "police" && terminals.some(terminal =>
-          distanceToBox(facility.start, rectangle(terminal.type, terminal.start)) <= maxFacilityTaxiDistance);
-        if (!entry && !landside) issues.push(`Connect the ${catalog[facility.type].label.toLowerCase()} to a taxiway.`);
+          distanceToBox(facility.start, rectangle(terminal)) <= maxFacilityTaxiDistance);
+        if (!entry && !landside) addIssue(facilityDetails, `Connect the ${catalog[facility.type].label.toLowerCase()} to a taxiway.`);
       }
 
-      return { issues, gates, taxiways, runways, entries, departureEnds };
+      return { issues, gates, taxiways, runways, entries, departureEnds,
+        requirements: requirements.map(({ label, ready, details }) => ({ label, complete: ready && !details.length, details })) };
     }
 
     validate() {
@@ -383,7 +466,7 @@
         icao: airportCode, name: this.design.name, city: "Custom airport", country: "", timezone: "UTC", custom: true,
         bounds: { ...bounds }, geo: { x: 0, y: 0, worldPerMeter },
         runways: pavedRunways, gates: stands, taxiways: [...pavement, ...apron],
-        terminals: structures.map(item => ({ id: `B${item.id}`, type: item.type, points: corners(rectangle(item.type, item.start)) })),
+        terminals: structures.map(item => ({ id: `B${item.id}`, type: item.type, points: corners(rectangle(item)) })),
         customDepartureEnds: departureEnds, services, serviceAccess
       };
     }

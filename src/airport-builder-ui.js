@@ -8,7 +8,6 @@
     Services: { hangar: "build", operations: "settings", fire: "warning", police: "shield" }
   };
   const planLabels = { terminal: "Terminal", tower: "Tower", hangar: "Hangar", operations: "Operations", fire: "Fire", police: "Police" };
-  const zoomStep = 1.5;
 
   function element(tag, className, content) {
     const node = document.createElement(tag);
@@ -40,22 +39,28 @@
       this.onStart = onStart;
       this.onReset = onReset;
       this.catalog = model.constructor.catalog;
+      this.dimensions = model.constructor.dimensions;
+      this.quickBuildCost = model.constructor.quickBuildCost;
       this.bounds = model.constructor.bounds;
       this.grid = model.constructor.grid;
       this.tool = "terminal";
       this.cursor = null;
       this.anchor = null;
+      this.placementRotation = 0;
       this.selectedId = null;
       this.confirmRemoval = false;
       this.screen = document.getElementById("airport-builder");
       this.heading = document.getElementById("airport-builder-title");
       this.ui = {};
-      for (const id of ["balance", "start", "name", "catalog", "catalog-panel", "catalog-jump", "select", "cancel", "zoom-in", "zoom-out",
-        "instruction", "status", "inspector", "selection", "selection-detail", "unlock", "upgrade", "remove", "readiness-title", "issues", "reset", "reset-dialog"]) {
+      for (const id of ["balance", "start", "name", "catalog", "catalog-panel", "catalog-jump", "select", "cancel", "rotate",
+        "instruction", "status", "inspector", "selection", "selection-detail", "unlock", "upgrade", "remove",
+        "readiness", "issues", "quick-build", "quick-build-cost", "reset", "reset-dialog"]) {
         this.ui[id] = document.getElementById(`builder-${id}`);
       }
       this.mobile = window.matchMedia("(max-width: 760px)");
       this.tools = this.renderCatalog();
+      this.ui["quick-build-cost"].textContent = money.format(this.quickBuildCost);
+      this.ui["quick-build"].addEventListener("click", () => this.quickBuild());
       this.ui.name.value = this.model.design.name;
       this.ui.name.addEventListener("change", () => {
         const previous = this.model.design.name;
@@ -76,9 +81,8 @@
         if (this.ui["reset-dialog"].returnValue === "reset") this.onReset();
       });
       this.ui.select.addEventListener("click", () => this.selectTool(null));
-      this.ui.cancel.addEventListener("click", () => this.selectTool(null));
-      this.ui["zoom-in"].addEventListener("click", () => this.map.zoomBy(zoomStep));
-      this.ui["zoom-out"].addEventListener("click", () => this.map.zoomBy(1 / zoomStep));
+      this.ui.cancel.addEventListener("click", () => this.cancelPlacement());
+      this.ui.rotate.addEventListener("click", () => this.rotate());
       this.ui.unlock.addEventListener("click", () => {
         if (this.apply(this.model.unlock(this.tool, this.getBalance()))) this.canvas.focus({ preventScroll: true });
       });
@@ -88,12 +92,32 @@
       this.screen.addEventListener("keydown", event => {
         if (event.key === "Escape") this.handleEscape(event);
       });
+      document.addEventListener("keydown", event => {
+        if (this.screen.hidden || this.ui["reset-dialog"].open || event.defaultPrevented || event.repeat
+          || event.altKey || event.ctrlKey || event.metaKey
+          || event.target.closest?.("dialog, input, textarea, select, [contenteditable]")) return;
+        if (event.key === "Delete" && this.selectedId !== null) {
+          event.preventDefault();
+          if (!this.confirmRemoval) this.removeSelected();
+          this.canvas.focus({ preventScroll: true });
+        } else if (event.key.toLowerCase() === "r" && !this.ui.rotate.disabled) {
+          event.preventDefault();
+          this.rotate();
+        }
+      });
+      const cancelFromMenu = event => {
+        if (this.screen.hidden || this.ui["reset-dialog"].open || event.target.closest("input, textarea, [contenteditable]")) return;
+        event.preventDefault();
+        this.cancelPlacement();
+      };
+      this.canvas.addEventListener("contextmenu", cancelFromMenu);
+      this.screen.addEventListener("contextmenu", cancelFromMenu);
     }
 
     show() {
       this.screen.hidden = false;
-      this.canvas.setAttribute("aria-label", "Airport radar construction. Use the arrow keys to move the build cursor, Enter to place or select, and Escape to cancel.");
-      this.canvas.setAttribute("aria-keyshortcuts", "ArrowUp ArrowDown ArrowLeft ArrowRight Enter Escape");
+      this.canvas.setAttribute("aria-label", "Airport building radar. Use the arrow keys to move the build cursor and Enter to place or select. Press R to rotate, Delete then Enter to remove, or Escape to cancel.");
+      this.canvas.setAttribute("aria-keyshortcuts", "ArrowUp ArrowDown ArrowLeft ArrowRight Enter R Delete Escape");
       this.render();
       this.heading.focus({ preventScroll: true });
     }
@@ -103,8 +127,13 @@
       this.screen.hidden = true;
       this.canvas.setAttribute("aria-label", this.radarLabel);
       this.canvas.setAttribute("aria-keyshortcuts", this.radarShortcuts);
+      if (this.confirmRemoval) {
+        this.confirmRemoval = false;
+        this.setStatus();
+      }
       this.anchor = null;
       this.cursor = null;
+      this.placementRotation = 0;
     }
 
     setCatalogOpen(open) {
@@ -162,9 +191,10 @@
       this.ui.reset.hidden = !this.onReset;
       if (document.activeElement !== this.ui.name) this.ui.name.value = this.model.design.name;
       this.items = this.model.design.items;
+      this.ui["quick-build"].disabled = Boolean(this.items.length) || balance < this.quickBuildCost;
       this.structures = this.items
         .filter(item => planLabels[item.type])
-        .map(item => ({ point: item.start, label: planLabels[item.type], depth: this.catalog[item.type].height }));
+        .map(item => ({ point: item.start, label: planLabels[item.type], depth: this.dimensions(item.type, item.rotation).height }));
       const counts = new Map();
       for (const item of this.items) counts.set(item.type, (counts.get(item.type) || 0) + 1);
       for (const [type, { button, price, status }] of this.tools) {
@@ -183,12 +213,21 @@
         }
         if (locked || !count) status.removeAttribute("aria-label");
       }
-      const issues = this.model.layoutConnections().issues;
+      const { issues, requirements } = this.model.layoutConnections();
       const ready = !issues.length;
       this.ui.start.disabled = !ready;
-      this.ui["readiness-title"].textContent = ready ? "Ready to open tower" : "Required before opening";
-      this.ui.issues.parentElement.dataset.ready = String(ready);
-      this.ui.issues.replaceChildren(...issues.map(issue => element("li", "", issue)));
+      this.ui.readiness.hidden = ready;
+      this.ui.issues.replaceChildren(...requirements.map(({ label, complete, details }) => {
+        const row = element("li", "builder-requirement");
+        const check = element("span", "builder-requirement-check");
+        check.setAttribute("aria-hidden", "true");
+        row.dataset.complete = String(complete);
+        row.setAttribute("aria-description", complete ? "Complete" : ["Incomplete", ...(details ?? [])].join(". "));
+        if (complete) check.append(icon("check"));
+        if (details?.length) row.title = details.join("\n");
+        row.append(check, element("span", "builder-requirement-label", label));
+        return row;
+      }));
       this.ui.select.setAttribute("aria-pressed", String(this.tool === null));
       this.ui.cancel.disabled = this.tool === null;
       this.renderInspector(balance);
@@ -215,6 +254,7 @@
         this.ui.selection.textContent = details.upgrades ? `${label} · Level ${item.level}` : label;
         this.ui["selection-detail"].textContent = `${details.description} Removing it refunds ${money.format(Math.floor(item.constructionCost / 2))}.`;
         this.ui.remove.textContent = this.confirmRemoval ? "Confirm removal" : "Remove";
+        this.ui.remove.setAttribute("aria-keyshortcuts", this.confirmRemoval ? "Enter" : "Delete");
         this.ui.upgrade.hidden = !upgrade.ok;
         this.ui.upgrade.disabled = upgrade.ok && balance < upgrade.cost;
         if (upgrade.ok) this.ui.upgrade.textContent = `Upgrade · ${money.format(upgrade.cost)}`;
@@ -231,10 +271,42 @@
     selectTool(type) {
       this.tool = type;
       this.anchor = null;
+      this.placementRotation = 0;
       this.selectedId = null;
       this.confirmRemoval = false;
       this.setStatus();
       this.render();
+    }
+
+    cancelPlacement() {
+      this.setCatalogOpen(false);
+      this.selectTool(null);
+    }
+
+    quickBuild() {
+      const result = this.model.quickBuild(this.getBalance());
+      if (result.ok) this.selectTool(null);
+      if (this.apply(result)) {
+        this.setCatalogOpen(false);
+        this.canvas.focus({ preventScroll: true });
+      }
+    }
+
+    rotate() {
+      if (this.selectedId) {
+        this.apply(this.model.rotate(this.selectedId));
+      } else {
+        this.placementRotation = (this.placementRotation + 90) % 360;
+        this.renderPreview();
+      }
+    }
+
+    placementPoint(point) {
+      if (!this.anchor || !point || !this.placementRotation) return point;
+      let x = point.x - this.anchor.x;
+      let y = point.y - this.anchor.y;
+      for (let degrees = this.placementRotation; degrees > 0; degrees -= 90) [x, y] = [-y, x];
+      return { x: this.anchor.x + x, y: this.anchor.y + y };
     }
 
     apply(result) {
@@ -253,7 +325,7 @@
       if (!this.confirmRemoval) {
         this.confirmRemoval = true;
         this.renderInspector(this.getBalance());
-        this.setStatus("Removing this piece may disconnect part of the airport.");
+        this.setStatus("Press Enter to confirm removal. This may disconnect part of the airport.");
         return;
       }
       const result = this.model.remove(this.selectedId);
@@ -291,12 +363,12 @@
       const selected = this.items.find(item => item.id === this.selectedId);
       const withSize = piece => {
         if (!piece) return undefined;
-        const { width, height } = this.catalog[piece.type];
+        const { width, height } = this.dimensions(piece.type, piece.rotation);
         return { ...piece, width, height };
       };
       return {
         anchor: this.anchor,
-        cursor: this.tool === null || this.model.design.unlocked.includes(this.tool) ? this.cursor : null,
+        cursor: this.tool === null || this.model.design.unlocked.includes(this.tool) ? this.placementPoint(this.cursor) : null,
         preview: withSize(this.preview), selected: withSize(selected), structures: this.structures
       };
     }
@@ -307,7 +379,7 @@
         this.setCatalogOpen(false);
         this.ui["catalog-jump"].focus();
       } else if (this.tool || this.selectedId) {
-        this.selectTool(null);
+        this.cancelPlacement();
       } else {
         return;
       }
@@ -318,6 +390,11 @@
       if (this.screen.hidden || event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.key === "Escape") {
         this.handleEscape(event);
+        return;
+      }
+      if (event.key === "Enter" && this.confirmRemoval) {
+        event.preventDefault();
+        if (!event.repeat) this.removeSelected();
         return;
       }
       if (event.key === "Enter" || event.key === " ") {
@@ -338,13 +415,13 @@
         x: Math.min(maxX, Math.max(minX, point.x + direction[0] * this.grid)),
         y: Math.min(maxY, Math.max(minY, point.y + direction[1] * this.grid))
       };
-      this.map.revealConstructionPoint(this.cursor);
+      this.map.revealConstructionPoint(this.placementPoint(this.cursor));
       this.renderPreview();
     }
 
     choosePoint(point) {
       if (!this.tool) {
-        const item = this.map.constructionItemAt(point, this.items, this.catalog);
+        const item = this.map.constructionItemAt(point, this.items, this.dimensions);
         this.selectedId = item?.id ?? null;
         this.confirmRemoval = false;
         this.setStatus();
@@ -360,34 +437,41 @@
         this.renderPreview();
         return;
       }
-      const result = this.model.place(this.tool, this.anchor ?? snapped, this.anchor && snapped, this.getBalance());
-      if (result.ok) this.anchor = null;
+      const result = this.model.place(this.tool, this.anchor ?? snapped, this.anchor && this.placementPoint(snapped),
+        this.getBalance(), this.placementRotation);
+      if (result.ok && this.anchor) {
+        this.anchor = null;
+        this.placementRotation = 0;
+      }
       this.apply(result);
     }
 
     renderPreview() {
       let preview;
       if (!this.tool) {
-        this.ui.instruction.textContent = "Select a piece on the radar to upgrade or remove it.";
+        this.ui.rotate.disabled = !this.selectedId;
+        this.ui.instruction.textContent = "Select a piece on the radar to rotate, upgrade or remove it.";
       } else {
         const details = this.catalog[this.tool];
         const locked = !this.model.design.unlocked.includes(this.tool);
+        const point = this.placementPoint(this.cursor);
+        this.ui.rotate.disabled = locked || Boolean(details.length && !this.anchor);
         const description = this.tool === "gate" ? "Place each gate beside the terminal and close to a taxiway." : details.description;
         if (locked) {
           this.ui.instruction.textContent = `Unlock ${details.label.toLowerCase()} to build it.`;
         } else if (details.length && this.anchor) {
-          const quote = this.cursor && this.model.quotePlacement(this.tool, this.anchor, this.cursor);
+          const quote = point && (point.x !== this.anchor.x || point.y !== this.anchor.y) && this.model.quotePlacement(this.tool, this.anchor, point);
           const price = quote?.length ? `${metres.format(quote.length)} m · ${money.format(quote.cost)}` : "Choose the other endpoint";
-          const reason = quote?.length && (!quote.ok ? quote.message : quote.cost > this.getBalance() ? "Insufficient funds." : "");
+          const reason = quote && (!quote.ok ? quote.message : quote.cost > this.getBalance() ? "Insufficient funds." : "");
           this.ui.instruction.textContent = reason ? `${price} · ${reason}` : price;
-          if (quote?.length) preview = { type: this.tool, start: this.anchor, end: this.cursor, valid: quote.ok && quote.cost <= this.getBalance() };
+          if (quote) preview = { type: this.tool, start: this.anchor, end: point, valid: quote.ok && quote.cost <= this.getBalance() };
         } else {
           this.ui.instruction.textContent = description;
           if (!details.length && this.cursor) {
             const existing = this.items.some(item => item.type === this.tool && item.start.x === this.cursor.x && item.start.y === this.cursor.y);
             if (!existing) {
-              const quote = this.model.quotePlacement(this.tool, this.cursor);
-              preview = { type: this.tool, start: this.cursor, valid: quote.ok && quote.cost <= this.getBalance() };
+              const quote = this.model.quotePlacement(this.tool, this.cursor, null, this.placementRotation);
+              preview = { type: this.tool, start: this.cursor, rotation: this.placementRotation, valid: quote.ok && quote.cost <= this.getBalance() };
             }
           }
         }

@@ -75,9 +75,11 @@
       this.supported = this.browserSupported || this.kokoroSupported;
       this.enabled = false;
       this.voiceMode = 'device';
+      this.volume = 0.85;
       this.radioEffects = true;
       this.audioContext = null;
       this.radioInput = null;
+      this.radioGain = null;
       this.queue = [];
       this.kokoroClips = new Map();
       this.current = null;
@@ -106,6 +108,14 @@
       this.radioEffects = Boolean(enabled);
     }
 
+    setVolume(value) {
+      if (!Number.isFinite(value)) return;
+      this.volume = Math.max(0, Math.min(1, value));
+      if (this.radioGain) this.radioGain.gain.value = this.volume;
+      if (this.volume === 0) this.stop();
+      else this.current?.setVolume(this.volume);
+    }
+
     async unlockAudio() {
       const AudioContext = global.AudioContext || global.webkitAudioContext;
       if (!this.enabled || !this.radioEffects || !this.kokoroSupported || !AudioContext) return false;
@@ -126,10 +136,14 @@
           compressor.ratio.value = 3;
           compressor.attack.value = 0.004;
           compressor.release.value = 0.12;
+          const gain = context.createGain();
+          gain.gain.value = this.volume;
           highPass.connect(lowPass);
           lowPass.connect(compressor);
-          compressor.connect(context.destination);
+          compressor.connect(gain);
+          gain.connect(context.destination);
           this.radioInput = highPass;
+          this.radioGain = gain;
         }
         if (context.state !== 'running') await context.resume();
         return context.state === 'running';
@@ -161,7 +175,7 @@
       if (newest === this.latestEntry) return;
       const previousIndex = entriesNewestFirst.indexOf(this.latestEntry);
       this.latestEntry = newest;
-      if (!this.enabled) return;
+      if (!this.enabled || this.volume === 0) return;
 
       const newCount = previousIndex === -1 ? entriesNewestFirst.length : previousIndex;
       this.queue.push(...entriesNewestFirst.slice(0, newCount).reverse());
@@ -253,6 +267,9 @@
       let url;
       const playback = {
         entry,
+        setVolume(volume) {
+          if (audio && !source) audio.volume = volume;
+        },
         stop() {
           if (audio) {
             audio.onplaying = null;
@@ -290,7 +307,7 @@
             audio = new global.Audio(url);
           }
         }
-        audio.volume = 0.85;
+        playback.setVolume(this.volume);
         audio.preservesPitch = true;
         audio.playbackRate = kokoroPlaybackRate;
         audio.onplaying = () => {
@@ -326,8 +343,12 @@
       utterance.lang = voice?.lang || 'en';
       utterance.pitch = pilot ? 0.96 + (hash % 5) * 0.07 : 0.85;
       utterance.rate = pilot ? 1.08 + (hash % 4) * 0.03 : 1.12;
-      utterance.volume = 0.85;
-      const playback = { entry, stop: () => this.synthesis.cancel() };
+      utterance.volume = this.volume;
+      const playback = {
+        entry,
+        setVolume: volume => { utterance.volume = volume; },
+        stop: () => this.synthesis.cancel()
+      };
       this.current = playback;
 
       let started = false;

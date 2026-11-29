@@ -103,7 +103,7 @@
         <div class="masthead-divider clock-divider"></div>
         <div class="tower-clock" title="Local simulation time"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><time id="clock">--:--</time><span id="clock-zone">LOCAL</span></div>
         <button id="pause-button" class="pause-button" type="button" aria-keyshortcuts="Shift+Space" title="Pause or resume (Shift+Space)"><svg class="icon" aria-hidden="true"><use id="pause-icon" href="#i-pause"/></svg><span id="pause-label">Pause</span></button>
-        <button id="music-button" class="icon-button" type="button" popovertarget="music-player" aria-label="Music" title="Music"><svg class="icon" aria-hidden="true"><use href="#i-music"/></svg></button>
+        <button id="music-button" class="icon-button" type="button" popovertarget="music-player" aria-label="Sound options" title="Sound options"><svg class="icon" aria-hidden="true"><use href="#i-music"/></svg></button>
         <button id="settings-toggle" class="icon-button settings-toggle" type="button" popovertarget="tower-settings" aria-label="Settings" title="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
       </div>
     </div>
@@ -154,36 +154,6 @@
       <div class="settings-section">
         <button id="advanced-gameplay" class="secondary-button" type="button" aria-haspopup="dialog" aria-controls="advanced-gameplay-dialog">Advanced gameplay</button>
       </div>
-      <section class="settings-section" aria-labelledby="radio-speech-label">
-        <label class="settings-row radio-speech-setting">
-          <span id="radio-speech-label">Spoken radio</span>
-          <input id="radio-speech" type="checkbox" aria-describedby="radio-speech-note">
-        </label>
-        <p id="radio-speech-note" class="panel-note">Hear tower and pilot calls aloud.</p>
-        <label class="settings-row radio-voice-setting">
-          <span>Voice quality</span>
-          <span class="select-wrap radio-voice-select">
-            <select id="radio-voice-mode" aria-describedby="radio-voice-mode-note">
-              <option value="device" selected>Device voices</option>
-              <option value="natural">Natural voices</option>
-              <option id="radio-kokoro-option" value="kokoro" disabled>Kokoro (offline)</option>
-            </select>
-            <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>
-          </span>
-        </label>
-        <p id="radio-voice-mode-note" class="panel-note">Natural voices can use online speech. Airstry falls back to device voices when needed.</p>
-        <label class="settings-row radio-speech-setting">
-          <span>Radio effect</span>
-          <input id="radio-effects" type="checkbox" aria-describedby="radio-effects-note" checked>
-        </label>
-        <p id="radio-effects-note" class="panel-note">Applies a radio filter to Kokoro voices.</p>
-        <div class="radio-kokoro">
-          <button id="radio-kokoro-download" class="secondary-button" type="button" aria-describedby="radio-kokoro-status">Download Kokoro</button>
-          <button id="radio-kokoro-remove" class="secondary-button" type="button" aria-describedby="radio-kokoro-status" hidden>Remove download</button>
-          <p id="radio-kokoro-status" class="panel-note" role="status">Uses about 120 MB of browser storage. Runs locally after download.</p>
-          <progress id="radio-kokoro-progress" max="1" value="0" aria-label="Kokoro download progress" hidden></progress>
-        </div>
-      </section>
       <div class="settings-section settings-actions">
         <button id="theme-toggle" class="secondary-button theme-button" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg><span>Dark mode</span></button>
         <button id="tower-help-button" class="secondary-button help-button" type="button" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>How to play</span></button>
@@ -191,12 +161,13 @@
     </section>
   </header>
 
-  <section id="music-player" class="music-player" popover="auto" aria-labelledby="music-title">
+  <section id="music-player" class="music-player" popover="auto" aria-labelledby="sound-options-title">
     <div class="settings-heading">
-      <h2 id="music-title">Music</h2>
-      <button class="icon-button" type="button" popovertarget="music-player" popovertargetaction="hide" aria-label="Close music"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      <h2 id="sound-options-title">Sound options</h2>
+      <button class="icon-button" type="button" popovertarget="music-player" popovertargetaction="hide" aria-label="Close sound options"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
-    <div class="settings-section">
+    <section class="settings-section" aria-labelledby="music-title">
+      <h3 id="music-title">Music</h3>
       <fieldset id="music-tracks" class="setup-choice-group music-track-options">
         <legend>Track</legend>
         <div class="setup-tile-grid">
@@ -223,12 +194,47 @@
         <label class="music-loop"><input id="music-loop" type="checkbox" checked> Loop track</label>
       </div>
       <div class="settings-row">
-        <label for="music-volume">Volume</label>
+        <label for="music-volume">Music volume</label>
         <output id="music-volume-value" for="music-volume" aria-live="off">35%</output>
       </div>
       <input id="music-volume" type="range" min="0" max="100" value="35">
       <p id="music-status" class="panel-note" role="status" hidden></p>
-    </div>
+    </section>
+    <section class="settings-section" aria-labelledby="radio-speech-label">
+      <label class="settings-row radio-speech-setting">
+        <span id="radio-speech-label">Spoken radio</span>
+        <input id="radio-speech" type="checkbox" aria-describedby="radio-speech-note">
+      </label>
+      <p id="radio-speech-note" class="panel-note">Hear tower and pilot calls aloud.</p>
+      <div class="settings-row">
+        <label for="radio-volume">Radio volume</label>
+        <output id="radio-volume-value" for="radio-volume" aria-live="off">85%</output>
+      </div>
+      <input id="radio-volume" type="range" min="0" max="100" value="85">
+      <label class="settings-row radio-voice-setting">
+        <span>Voice quality</span>
+        <span class="select-wrap radio-voice-select">
+          <select id="radio-voice-mode" aria-describedby="radio-voice-mode-note">
+            <option value="device" selected>Device voices</option>
+            <option value="natural">Natural voices</option>
+            <option id="radio-kokoro-option" value="kokoro" disabled>Kokoro (offline)</option>
+          </select>
+          <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </span>
+      </label>
+      <p id="radio-voice-mode-note" class="panel-note">Natural voices can use online speech. Airstry falls back to device voices when needed.</p>
+      <label class="settings-row radio-speech-setting">
+        <span>Radio effect</span>
+        <input id="radio-effects" type="checkbox" aria-describedby="radio-effects-note" checked>
+      </label>
+      <p id="radio-effects-note" class="panel-note">Applies a radio filter to Kokoro voices.</p>
+      <div class="radio-kokoro">
+        <button id="radio-kokoro-download" class="secondary-button" type="button" aria-describedby="radio-kokoro-status">Download Kokoro</button>
+        <button id="radio-kokoro-remove" class="secondary-button" type="button" aria-describedby="radio-kokoro-status" hidden>Remove download</button>
+        <p id="radio-kokoro-status" class="panel-note" role="status">Uses about 120 MB of browser storage. Runs locally after download.</p>
+        <progress id="radio-kokoro-progress" max="1" value="0" aria-label="Kokoro download progress" hidden></progress>
+      </div>
+    </section>
   </section>
   <audio id="music-audio" preload="none" loop></audio>
 
@@ -249,14 +255,14 @@
         </div>
         <div class="menu-options">
           <button id="profile-button" class="secondary-button menu-action" type="button" aria-haspopup="dialog" aria-controls="profile-dialog"><svg class="icon" aria-hidden="true"><use href="#i-profile"/></svg>Profile</button>
-          <button id="menu-music-button" class="secondary-button menu-action" type="button" popovertarget="music-player"><svg class="icon" aria-hidden="true"><use href="#i-music"/></svg>Music</button>
+          <button id="menu-music-button" class="secondary-button menu-action" type="button" popovertarget="music-player"><svg class="icon" aria-hidden="true"><use href="#i-music"/></svg>Sound options</button>
           <button id="help-button" class="secondary-button menu-action" type="button" aria-haspopup="dialog" aria-controls="help-dialog"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>How to play</button>
           <button id="about-button" class="secondary-button menu-action" type="button" aria-haspopup="dialog" aria-controls="about-dialog"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>About</button>
           <button id="menu-theme-toggle" class="secondary-button theme-button menu-action" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg><span>Dark mode</span></button>
         </div>
       </div>
       <nav class="menu-project-links" aria-label="Airstry project">
-        <a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.7 (opens in a new tab)">What’s changed <span class="airport-code">v0.7</span> <span aria-hidden="true">↗</span></a>
+        <a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.8 (opens in a new tab)">What’s changed <span class="airport-code">v0.8</span> <span aria-hidden="true">↗</span></a>
         <a id="source-link" href="https://github.com/patrickklaeren/Airstry" target="_blank" rel="noopener" aria-label="Open source on GitHub (opens in a new tab)">Open source on GitHub <span aria-hidden="true">↗</span></a>
       </nav>
     </section>
@@ -371,12 +377,8 @@
                   </div>
                   <p id="setup-touch-and-go-note" class="panel-note">Allows general aviation aircraft to request practice circuits.</p>
                 </fieldset>
-                <div class="setup-spoken-radio">
-                  <label class="settings-row radio-speech-setting">
-                    <span>Spoken radio</span>
-                    <input id="setup-radio-speech" type="checkbox" aria-describedby="setup-radio-speech-note">
-                  </label>
-                  <p id="setup-radio-speech-note" class="panel-note">Hear tower and pilot calls aloud. Change voice quality in Settings during play.</p>
+                <div class="setup-sound-options">
+                  <button class="secondary-button" type="button" popovertarget="music-player"><svg class="icon" aria-hidden="true"><use href="#i-music"/></svg>Sound options</button>
                 </div>
               </div>
             </section>
@@ -419,7 +421,15 @@
       <p id="map-status" class="map-status map-overlay" role="status" hidden></p>
       <div id="radar-paused" class="radar-paused" hidden><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>Simulation paused</div>
       <div id="collision-alert" class="collision-alert" role="status" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="collision-alert-text"></span></div>
-      <div id="airport-incident-alert" class="pilot-alert airport-incident-alert" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="airport-incident-alert-text"></span><span id="airport-incident-countdown"></span></div>
+      <div id="airport-incident-alert" class="pilot-alert airport-incident-alert" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg>
+        <div class="airport-incident-copy">
+          <span id="airport-incident-alert-text"></span>
+          <p id="airport-incident-detail" hidden></p>
+          <button id="airport-incident-focus" class="text-button" type="button" hidden>Show on radar</button>
+        </div>
+        <span id="airport-incident-countdown"></span>
+      </div>
       <div id="airport-incident-announcement" class="tower-alert-announcement" role="status"></div>
       <button id="emergency-alert" class="emergency-alert" type="button" title="Select the most urgent emergency" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="emergency-alert-text"></span></button>
       <button id="runway-response-alert" class="emergency-alert" type="button" title="Select the aircraft receiving emergency services" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="runway-response-alert-text"></span></button>
@@ -606,51 +616,49 @@
 
     <div id="map-attribution" class="map-attribution" hidden></div>
 
-    <section id="airport-builder" class="airport-builder" aria-labelledby="airport-builder-title" hidden>
+    <section id="airport-builder" class="airport-builder" aria-label="Build airport" hidden>
       <div class="builder-overlays">
         <header class="builder-toolbar">
-          <div class="builder-heading map-overlay">
-            <h2 id="airport-builder-title" tabindex="-1">Construction</h2>
+          <div id="airport-builder-title" class="builder-heading map-overlay" role="group" aria-label="Building budget" tabindex="-1">
             <span class="builder-balance"><span>Available funds</span><strong id="builder-balance">$100,000</strong></span>
-            <button id="builder-start" class="primary-button" type="button" aria-describedby="builder-readiness-title" disabled>Open tower</button>
+            <button id="builder-start" class="primary-button" type="button" disabled>Finish building</button>
           </div>
           <div class="builder-site-controls">
             <button id="builder-catalog-jump" class="secondary-button map-overlay" type="button" aria-expanded="false" aria-controls="builder-catalog-panel">Build tools</button>
             <button id="builder-select" class="secondary-button map-overlay" type="button" aria-pressed="false">Select</button>
             <button id="builder-cancel" class="secondary-button map-overlay" type="button" disabled>Cancel placement</button>
-            <div class="builder-zoom map-overlay" role="group" aria-label="Radar zoom">
-              <button id="builder-zoom-out" class="icon-button" type="button" aria-label="Zoom out" title="Zoom out"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
-              <button id="builder-zoom-in" class="icon-button" type="button" aria-label="Zoom in" title="Zoom in"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
-            </div>
+            <button id="builder-rotate" class="secondary-button map-overlay" type="button" aria-keyshortcuts="R" disabled>Rotate<kbd class="keycap" aria-hidden="true">R</kbd></button>
           </div>
         </header>
+        <aside id="builder-readiness" class="builder-readiness map-overlay" aria-labelledby="builder-readiness-title">
+          <h3 id="builder-readiness-title">Opening checklist</h3>
+          <ul id="builder-issues" role="list"></ul>
+        </aside>
         <aside id="builder-catalog-panel" class="builder-catalog map-overlay" aria-labelledby="builder-catalog-title">
           <h3 id="builder-catalog-title">Build tools</h3>
           <label class="builder-name">Airport name<input id="builder-name" type="text" maxlength="48" autocomplete="off"></label>
+          <button id="builder-quick-build" class="builder-tool builder-quick-build" type="button">
+            <span class="builder-tool-glyph"><svg class="icon" aria-hidden="true"><use href="#i-runway"/></svg></span>
+            <span class="builder-tool-detail"><strong>Quick build simple airfield</strong><small>Empty site · <span id="builder-quick-build-cost"></span></small></span>
+          </button>
           <div id="builder-catalog" class="builder-catalog-list"></div>
           <button id="builder-reset" class="text-button builder-reset" type="button" aria-haspopup="dialog" aria-controls="builder-reset-dialog" hidden>Reset airport</button>
         </aside>
         <div class="builder-map-viewport" aria-hidden="true"></div>
-        <div class="builder-bottom-widgets">
-          <div class="builder-feedback map-overlay">
-            <p id="builder-instruction"></p>
-            <p id="builder-status" class="panel-note" role="status"></p>
-            <div id="builder-inspector" class="builder-inspector" hidden>
-              <div>
-                <h3 id="builder-selection"></h3>
-                <p id="builder-selection-detail" class="panel-note"></p>
-              </div>
-              <div class="builder-inspector-actions">
-                <button id="builder-unlock" class="primary-button" type="button" hidden>Unlock</button>
-                <button id="builder-upgrade" class="primary-button" type="button" hidden>Upgrade</button>
-                <button id="builder-remove" class="secondary-button" type="button" hidden>Remove</button>
-              </div>
+        <div class="builder-feedback map-overlay">
+          <p id="builder-instruction"></p>
+          <p id="builder-status" class="panel-note" role="status"></p>
+          <div id="builder-inspector" class="builder-inspector" hidden>
+            <div>
+              <h3 id="builder-selection"></h3>
+              <p id="builder-selection-detail" class="panel-note"></p>
+            </div>
+            <div class="builder-inspector-actions">
+              <button id="builder-unlock" class="primary-button" type="button" hidden>Unlock</button>
+              <button id="builder-upgrade" class="primary-button" type="button" hidden>Upgrade</button>
+              <button id="builder-remove" class="secondary-button" type="button" hidden>Remove</button>
             </div>
           </div>
-          <details class="builder-readiness map-overlay">
-            <summary id="builder-readiness-title">Required before opening</summary>
-            <ul id="builder-issues"></ul>
-          </details>
         </div>
       </div>
       <dialog id="builder-reset-dialog" class="dialog" aria-labelledby="builder-reset-title" aria-describedby="builder-reset-note">
@@ -988,6 +996,21 @@
     </section>
   </dialog>
 
+  <dialog id="airline-relationship-dialog" class="dialog economy-dialog" aria-labelledby="airline-relationship-title" aria-describedby="airline-relationship-name">
+    <header class="dialog-heading">
+      <div><h2 id="airline-relationship-title">Relationship history</h2><p id="airline-relationship-name"></p></div>
+      <button class="icon-button dialog-close" type="button" data-close="airline-relationship-dialog" aria-label="Close relationship history"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </header>
+    <dl class="economy-stats">
+      <div><dt>Current relationship</dt><dd id="airline-relationship-score"></dd></div>
+    </dl>
+    <section class="economy-section" aria-labelledby="airline-relationship-changes-title">
+      <h3 id="airline-relationship-changes-title">Recent changes</h3>
+      <p id="airline-relationship-empty" class="panel-note" hidden>No changes recorded yet. Relationship scores from older saves carry over.</p>
+      <ol id="airline-relationship-history" class="finance-transactions"></ol>
+    </section>
+  </dialog>
+
   <dialog id="negotiation-dialog" class="dialog economy-dialog negotiation-dialog" aria-labelledby="negotiation-title">
     <header class="dialog-heading">
       <h2 id="negotiation-title">Airline negotiation</h2>
@@ -1055,14 +1078,14 @@
         <li><strong>Lo-fi.</strong> Music by <a href="https://pixabay.com/users/osynthw-50380892/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=641460">Osynthw</a> from <a href="https://pixabay.com/music//?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=641460">Pixabay</a></li>
       </ul>
     </section>
-    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.7 (opens in a new tab)">What’s changed in 0.7 <span aria-hidden="true">↗</span></a></p>
+    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.8 (opens in a new tab)">What’s changed in 0.8 <span aria-hidden="true">↗</span></a></p>
     <form method="dialog"><button class="primary-button" type="submit">Done</button></form>
   </dialog>
 
   <dialog id="help-dialog" class="dialog help-dialog" aria-labelledby="help-title">
     <div class="dialog-heading"><div><h2 id="help-title">Run your airport</h2><p>Select an aircraft on the radar or in Traffic to issue its next clearance. Focus the radar or a flight in Traffic to cycle aircraft with <kbd>Tab</kbd> and <kbd>Shift+Tab</kbd>. Press <kbd>Esc</kbd> to move to the clearance controls.</p></div><button class="icon-button dialog-close" type="button" data-close="help-dialog" aria-label="Close instructions"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <button id="tutorial-restart" class="secondary-button" type="button" aria-controls="tutorial-guide" hidden>Restart tutorial</button>
-    <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-build"/></svg>Build an airport</h3><p>Use your $100,000 starting budget to place a terminal, control tower, and at least three gates. Draw a taxiway network from the gates to a runway threshold. Check the readiness panel, then select <strong>Open tower</strong>.</p><p>Select <strong>Build</strong> to pause traffic and edit on the same radar. Unlock, build, and upgrade facilities to add services. Your custom airport has its own save and finances.</p></div>
+    <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-build"/></svg>Build an airport</h3><p>Use your $100,000 starting budget to place a terminal, control tower, and at least three gates. Draw a taxiway network from the gates to a runway threshold. On an empty site, <strong>Quick build simple airfield</strong> places a connected layout you can edit. Once the checklist is complete, select <strong>Finish building</strong>.</p><p>Select <strong>Build</strong> to pause traffic and edit on the same radar. Press <kbd>R</kbd> to rotate a selected piece, or right-click to cancel placement. Press <kbd>Delete</kbd> then <kbd>Enter</kbd> to remove a selected piece. Unlock, build, and upgrade facilities to add services. Your custom airport has its own save and finances.</p></div>
     <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-wind"/></svg>Start at a real-world airport</h3><p>Choose an airport and check its starting weather and suggested runways. Open <strong>Advanced</strong> to select one or more runways for arrivals and departures. Choose your traffic difficulty and collision mode before starting.</p></div>
     <div class="help-section">
       <h3><svg class="icon departure-text" aria-hidden="true"><use href="#i-takeoff"/></svg>Departures</h3>
@@ -1093,12 +1116,12 @@
       <p>After landing, the emergency aircraft stops on the runway for up to 120 simulated seconds. Fire and medical vehicles respond, then escort it off the runway to a stand. The airport pays for the response and cleanup. Ground delay penalties still apply.</p>
       <p>While the runway is occupied, use another runway, hold arrivals, or send an aircraft around. You can still clear an aircraft to land on the occupied runway. A touchdown there while the emergency aircraft is on the runway causes a collision.</p>
     </div>
-    <div class="help-section"><h3>Airport incidents</h3><p>Drone sightings, bird activity, disabled vehicles, and other hazards can halt taxiing, takeoffs, and landings for up to 30 simulated seconds. Use the countdown to plan approaches or assign holding to arriving traffic.</p><p>Debris closes the affected runway until a crew removes it. Open <strong>Operations → Runway debris</strong> and pay to dispatch a cleanup vehicle. Use an open runway while the crew works. Set the frequency or turn airport incidents off in Advanced gameplay.</p></div>
+    <div class="help-section"><h3>Airport incidents</h3><p>Drone sightings, bird activity, disabled vehicles, and other hazards can halt taxiing, takeoffs, and landings for up to 30 simulated seconds. The radar zooms in on a disabled vehicle and the incident alert shows its location and hold countdown. Use the countdown to plan approaches or assign holding to arriving traffic.</p><p>Debris closes the affected runway until a crew removes it. Open <strong>Operations → Runway debris</strong> and pay to dispatch a cleanup vehicle. Use an open runway while the crew works. Set the frequency or turn airport incidents off in Advanced gameplay.</p></div>
     <div class="help-section"><h3>Snow plowing</h3><p>Snow builds up on runways until they close. Open <strong>Operations</strong> to check each runway and pay for plowing. The crew closes one runway at a time for up to 60 simulated seconds. Use open runways or hold arrivals until a runway reopens.</p><p>At a custom airport, build an <strong>Airport operations center</strong> and connect it to the taxiway network to send out plows and debris crews.</p></div>
-    <div class="help-section"><h3>Ground traffic</h3><p>Taxiing aircraft slow down and queue behind traffic on their route. They follow automatically when the traffic ahead moves. Use <strong>Return to stand</strong> to send a departure back to a reachable, free stand.</p></div>
+    <div class="help-section"><h3>Ground traffic</h3><p>On taxiways, aircraft slow down behind traffic and wait for blocked routes or junctions to clear. They continue automatically once there is room. Use <strong>Return to stand</strong> to send a departure back to a reachable, free stand.</p></div>
     <div class="help-section"><h3>Runway incursions</h3><p>When two or more aircraft occupy the same runway at once, an incursion is recorded in Traffic and the radio log. Incursions lower your rating. Handling flights successfully raises it.</p></div>
-    <div class="help-section"><h3>Airport finances</h3><p>Completed runway movements earn service fees. Incursions, missed arrival slots, and missed commercial departure deadlines incur charges. In the <strong>Airport</strong> panel, choose <strong>Finances</strong> to see your balance, forecast, and transactions.</p><p>Choose <strong>Manage airport</strong> to repair runways, invest in shops and staff, and negotiate airline gate leases. Successful movements improve your airport reputation. Incursions and delays lower it. A stronger reputation helps you negotiate higher rent across more rounds.</p></div>
-    <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg>Collisions</h3><p>Aircraft flash red if they are about to collide. Hold ground traffic or send an arrival around to keep them separated. In Realistic mode, the first collision ends the game. In Passive mode, play continues after every collision. Switch modes in Advanced gameplay.</p></div>
+    <div class="help-section"><h3>Airport finances</h3><p>Completed runway movements earn service fees. Incursions, missed arrival slots, and missed commercial departure deadlines incur charges. In the <strong>Airport</strong> panel, choose <strong>Finances</strong> to see your balance, forecast, and transactions.</p><p>Choose <strong>Manage airport</strong> to repair runways, invest in shops and staff, and negotiate airline gate leases. Successful movements improve your airport reputation. Incursions and delays lower it. A stronger reputation helps you negotiate higher rent across more rounds.</p><p>Open <strong>Relationship history</strong> on an active lease or select an airline’s score in <strong>Airline bids</strong> to see what changed it.</p></div>
+    <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg>Collisions</h3><p>Aircraft can collide on runways and in the air. They flash red if they are about to collide. Hold traffic short of the runway or send an arrival around to keep them separated. In Realistic mode, the first collision ends the game. In Passive mode, play continues after every collision. Switch modes in Advanced gameplay.</p></div>
     <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>While playing</h3><p>Press <kbd class="keycap">Space</kbd> to issue the selected aircraft’s action marked with that key. Use <strong>Pause</strong> or <kbd class="keycap">Shift+Space</kbd> to pause and resume. Use <kbd>W</kbd>, <kbd>A</kbd>, <kbd>S</kbd> and <kbd>D</kbd> to pan the radar. Open Advanced gameplay from Settings to adjust traffic difficulty. Use Runways to adjust to changes in the wind.</p></div>
     <form method="dialog"><button class="primary-button" type="submit">Done</button></form>
   </dialog>

@@ -6,7 +6,7 @@
   const byId = id => document.getElementById(id);
   const controls = Object.fromEntries([
     "main-menu", "menu-map", "menu-panel", "new-game", "resume-game", "resume-game-label", "transfer-game", "menu-base-airport",
-    "custom-airport-button", "custom-airport-label", "edit-custom-airport", "builder-start", "builder-reset-dialog",
+    "custom-airport-button", "custom-airport-label", "edit-custom-airport", "builder-reset-dialog",
     "menu-button", "session-nav", "session-controls", "tower",
     "theme-toggle", "menu-theme-toggle", "airport-info", "settings-toggle", "tower-settings",
     "music-player", "music-audio", "music-tracks", "music-play", "music-volume", "music-volume-value", "music-loop", "music-status",
@@ -17,7 +17,7 @@
     "setup-weather-condition", "setup-weather-wind", "setup-weather-visibility", "setup-weather-temperature",
     "setup-arrival-runway", "setup-departure-runway", "setup-arrival-active", "setup-departure-active",
     "setup-runway-advanced", "setup-runway-wind", "setup-use-wind", "setup-difficulty",
-    "setup-collision-mode", "setup-collision-mode-note", "setup-incident-rate", "setup-radio-speech", "setup-radio-speech-note",
+    "setup-collision-mode", "setup-collision-mode-note", "setup-incident-rate",
     "setup-airport-incident-rate", "setup-touch-and-go",
     "setup-airport-preview", "setup-street-preview", "setup-preview-status", "setup-preview-attribution", "setup-map-display",
     "setup-preview-title", "setup-preview-code", "setup-weather-preview",
@@ -35,6 +35,7 @@
     "airport-stats-panel", "airport-stats-balance", "airport-stats-contracts", "airport-stats-stars", "airport-stats-reputation", "airport-stats-transactions", "airport-stats-empty",
     "incursion-count", "incident-rate", "emergency-alert", "emergency-alert-text",
     "airport-incident-rate", "touch-and-go", "airport-incident-alert", "airport-incident-alert-text", "airport-incident-countdown", "airport-incident-announcement",
+    "airport-incident-detail", "airport-incident-focus",
     "operations-tool", "operations-summary", "snow-plow-order", "snow-plow-status", "snow-plow-error", "runway-snow-list",
     "snow-runway-alert", "snow-runway-alert-text", "snow-runway-countdown", "snow-runway-announcement",
     "runway-debris-list", "runway-debris-empty", "debris-cleanup-error", "debris-runway-alert", "debris-runway-alert-text", "debris-runway-announcement",
@@ -48,7 +49,7 @@
     "session-time", "weather-icon", "weather-condition", "weather-temperature", "weather-wind",
     "weather-visibility", "arrival-runway", "departure-runway", "runway-wind", "use-wind", "radio-log",
     "radio-speech", "radio-speech-note", "radio-voice-mode", "radio-voice-mode-note",
-    "radio-effects",
+    "radio-effects", "radio-volume", "radio-volume-value",
     "radio-kokoro-download", "radio-kokoro-remove", "radio-kokoro-status", "radio-kokoro-progress",
     "weather-settings", "setup-weather-settings", "weather-dialog", "weather-page-source", "weather-page-condition",
     "weather-wind-rose", "weather-apply", "weather-randomize", "weather-effects", "weather-panel-mode", "setup-weather-mode",
@@ -64,6 +65,8 @@
     "airport-tool", "airport-management-dialog", "airport-heading", "airport-balance", "airport-runways", "airport-investments",
     "airport-contracts", "airport-offers", "airport-feedback", "airport-lease-capacity", "clearance-ground-timer", "runway-condition-note",
     "airport-reputation", "airport-reputation-meter", "airport-finances-button", "airport-bids-button", "airport-offers-title",
+    "airline-relationship-dialog", "airline-relationship-name", "airline-relationship-score", "airline-relationship-history",
+    "airline-relationship-empty",
     "finance-airport-button", "finance-forecast-airport",
     ...["airport-operating", "finance-forecast"].flatMap(prefix => ["net", "interval", "gates", "shops", "wages", "note"]
       .map(metric => `${prefix}-${metric}`)),
@@ -151,6 +154,7 @@
   const radioSpeechStorageKey = "airstry-radio-speech";
   const radioVoiceModeStorageKey = "airstry-radio-voice-mode";
   const radioEffectsStorageKey = "airstry-radio-effects";
+  const radioVolumeStorageKey = "airstry-radio-volume";
   const runwayRoles = ["arrival", "departure"];
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const localNumbers = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
@@ -160,7 +164,7 @@
   const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
   const signedMoney = amount => `${amount > 0 ? "+" : ""}${money.format(amount)}`;
   const towerDialogs = ["profile-dialog", "achievements-dialog", "delete-profile-dialog", "finances-dialog", "airport-management-dialog",
-    "negotiation-dialog", "help-dialog", "weather-dialog", "advanced-gameplay-dialog"];
+    "airline-relationship-dialog", "negotiation-dialog", "help-dialog", "weather-dialog", "advanced-gameplay-dialog"];
   const profileStorageKey = "airstry-profile-v1";
   const customAirportStorageKey = "airstry-custom-airport-v1";
   const tutorialStorageKey = "airstry-tutorial";
@@ -190,6 +194,7 @@
   let clockFormat;
   let slotClockFormat;
   let lastRadioMessage;
+  let lastAirportIncident;
   let lastWeather;
   let lastRunways;
   let lastStatsAirport;
@@ -250,9 +255,11 @@
       const guide = controls["tutorial-guide"];
       const guideBottom = !guide.hidden && guide.parentElement === controls["tutorial-overlay"]
         ? Math.ceil(guide.getBoundingClientRect().bottom + 6) : 0;
+      const incidentBottom = controls["airport-incident-detail"].hidden ? 0
+        : Math.ceil(controls["tutorial-overlay"].getBoundingClientRect().bottom + 6);
       const lowerOverlay = getComputedStyle(sidebar).visibility === "hidden" ? controls["tower-operations"] : sidebar;
       const sidebarRoom = height - lowerOverlay.offsetTop + 8;
-      return { top: Math.max(guideBottom, Math.min(top, height * 0.38)), right: 12, bottom: sidebarRoom, left: 12 };
+      return { top: Math.max(guideBottom, incidentBottom, Math.min(top, height * 0.38)), right: 12, bottom: sidebarRoom, left: 12 };
     }
     return { top, right: sidebar.offsetWidth + 30, bottom: 62, left: 50 };
   }
@@ -619,7 +626,7 @@
     }
   }
 
-  function startAirport(airport, options, { spokenRadio, mapDisplay }) {
+  function startAirport(airport, options, mapDisplay) {
     const saveTransfer = options.transferProfile && hasSavedProfile;
     const nextProgression = saveTransfer ? new window.AirstryProgression(progression.profile, saveProfile) : progression;
     const nextSimulation = new window.AirstrySimulation(airport, { ...options, progression: nextProgression });
@@ -635,9 +642,6 @@
     saveIncidentRate(state.incidentRate);
     saveIncidentRate(state.airportIncidentRate, airportIncidentRateStorageKey);
     saveTouchAndGoEnabled(state.touchAndGoEnabled);
-    controls["radio-speech"].checked = spokenRadio;
-    renderKokoroDownload();
-    saveRadioSpeech();
     setMapDisplay(mapDisplay);
     startingTime = Date.now();
     showTower();
@@ -701,6 +705,7 @@
   function showTower() {
     if (mountedSimulation !== simulation) mountTower();
     const state = simulation.getState();
+    syncMusicPause(state.paused);
     radioSpeech.reset(state.log);
     radioSpeech.unlockAudio();
     if (state.weather.preset === "chaos") weatherEffects.unlockAudio();
@@ -724,6 +729,7 @@
     dismissTowerSettings();
     hideTutorialGuide();
     controls.tower.hidden = true;
+    syncMusicPause(false);
     controls["session-nav"].hidden = true;
     controls["session-controls"].hidden = true;
     controls["airport-info"].hidden = true;
@@ -747,24 +753,19 @@
   function setTowerBuilding(enabled) {
     if (isBuilding() === enabled) return;
     controls.tower.toggleAttribute("data-building", enabled);
-    for (const id of ["tower-sidebar", "tutorial-overlay"]) {
+    for (const id of ["tower-sidebar", "tutorial-overlay", "tower-operations"]) {
       controls[id].hidden = enabled;
     }
-    for (const id of ["pause-button", "settings-toggle", "tower-profile-button", "tower-achievements-button"]) {
+    for (const id of ["pause-button", "settings-toggle"]) {
       controls[id].disabled = enabled;
     }
-    const operations = controls["tower-operations"];
-    for (const tool of operations.children) tool.inert = enabled;
     if (enabled) {
-      operations.setAttribute("aria-disabled", "true");
-      for (const detail of operations.querySelectorAll("details[open]")) detail.open = false;
       map.setConstruction({
         onPoint: point => customBuilderUI.pointAt(point),
         onHover: point => customBuilderUI.hoverAt(point)
       });
       customBuilderUI.show();
     } else {
-      operations.removeAttribute("aria-disabled");
       customBuilderUI.hide();
       map.setConstruction(null);
       constructionAirport = undefined;
@@ -801,7 +802,6 @@
     controls["pause-button"].setAttribute("aria-label", "Simulation paused during construction");
     controls["pause-icon"].setAttribute("href", "#i-pause");
     setText("pause-label", "Paused");
-    setText("builder-start", current && !current.gameOver ? "Return to tower" : "Open tower");
     renderTowerClock(current, localClock("UTC"));
     setTowerBuilding(true);
     document.title = "Airstry · Construction";
@@ -829,7 +829,7 @@
       incidentRate: previous?.incidentRate ?? savedIncidentRate(),
       airportIncidentRate: previous?.airportIncidentRate ?? savedIncidentRate(airportIncidentRateStorageKey),
       touchAndGoEnabled: previous?.touchAndGoEnabled ?? savedTouchAndGoEnabled()
-    }, { spokenRadio: controls["radio-speech"].checked, mapDisplay: "diagram" });
+    }, "diagram");
   }
 
   function resetCustomAirport() {
@@ -845,7 +845,6 @@
     saveCustomAirport();
     renderCustomTowerHeading();
     renderTowerClock(undefined, localClock("UTC"));
-    setText("builder-start", "Open tower");
     customBuilderUI.reset();
     if (customStorageUnavailable) customBuilderUI.setStatus("This browser could not save your airport.", true);
   }
@@ -1203,7 +1202,7 @@
     if (flight.emergency?.status === "expired") return "Emergency overdue";
     if (flight.emergency) return "Emergency";
     if (flight.missedApproachReason) return "Missed approach";
-    if (flight.taxiFollowing) return "Taxi queue";
+    if (flight.taxiFollowing) return flight.speed === 0 ? "Waiting for traffic" : "Taxi queue";
     if (flight.touchAndGoActive) return "Touch-and-go";
     if (flight.status === "approaching") {
       if (flight.touchAndGoesRemaining > 0) return flight.landingCleared ? "Touch-and-go cleared" : `Training · ${flight.touchAndGoesRemaining} to go`;
@@ -1365,9 +1364,13 @@
     if (flight.response) return "Emergency services are managing this aircraft.";
     if (flight.taxiFollowing) {
       const leader = state.flights.find(other => other.id === flight.taxiFollowing);
-      const traffic = leader ? ` behind ${leader.callsign}` : " behind traffic";
+      const traffic = leader?.callsign ?? "traffic";
       const cleared = flight.takeoffCleared || flight.status === "taking-off";
-      return `Taxiing in queue${traffic}.${cleared ? " Takeoff clearance remains in effect." : ""}`;
+      const description = flight.taxiWaitingFor === "crossing" ? `Yielding to ${traffic} at a taxiway junction.`
+        : flight.taxiWaitingFor === "opposite" ? `Waiting for ${leader?.callsign ?? "oncoming traffic"} to clear the taxiway.`
+        : flight.speed === 0 ? `Waiting for ${traffic} to clear the taxi route.`
+        : `Taxiing in queue behind ${traffic}.`;
+      return cleared ? `${description} Takeoff clearance remains in effect.` : description;
     }
     const runway = flight.runway;
     if (flight.touchAndGoActive) return `Touch-and-go in progress on runway ${runway}.`;
@@ -1730,7 +1733,7 @@
     overlayOptions.landingRunways = flight?.direction === "arrival" && approachStatuses.has(flight.status)
       ? state.activeRunways.arrival.filter(runway => simulation.canClearLanding(flight.id, runway)) : undefined;
     updateTaxiPreview();
-    const blocked = actions.find(action => action.reason);
+    const blocked = flight?.taxiFollowing ? undefined : actions.find(action => action.reason);
     const noTaxiRoute = canTaxi && !taxiPlan && !progressiveDestinations.size;
     const description = blocked?.reason || (noTaxiRoute ? "No connected taxi route is available from this position." : flight
       ? clearanceDescription(flight, state)
@@ -1812,10 +1815,13 @@
       const savedMode = localStorage.getItem(radioVoiceModeStorageKey);
       if (savedMode === "natural" || savedMode === "kokoro") preferredRadioVoiceMode = savedMode;
       controls["radio-effects"].checked = localStorage.getItem(radioEffectsStorageKey) !== "off";
+      const volume = localStorage.getItem(radioVolumeStorageKey);
+      if (volume !== null && Number.isFinite(Number(volume))) controls["radio-volume"].value = volume;
     } catch {
       // Use the defaults when preferences are unavailable.
     }
     radioSpeech.setRadioEffects(controls["radio-effects"].checked);
+    updateRadioVolume();
     renderKokoroDownload();
   }
 
@@ -1824,6 +1830,7 @@
       localStorage.setItem(radioSpeechStorageKey, controls["radio-speech"].checked ? "on" : "off");
       localStorage.setItem(radioVoiceModeStorageKey, preferredRadioVoiceMode);
       localStorage.setItem(radioEffectsStorageKey, controls["radio-effects"].checked ? "on" : "off");
+      localStorage.setItem(radioVolumeStorageKey, controls["radio-volume"].value);
     } catch {
       // The preference still applies for this page.
     }
@@ -1841,6 +1848,12 @@
     radioSpeech.setRadioEffects(controls["radio-effects"].checked);
     radioSpeech.unlockAudio();
     saveRadioSpeech();
+  }
+
+  function updateRadioVolume() {
+    const volume = controls["radio-volume"];
+    radioSpeech.setVolume(volume.valueAsNumber / 100);
+    setText("radio-volume-value", `${volume.value}%`);
   }
 
   function renderKokoroDownload() {
@@ -1868,7 +1881,6 @@
     }
     voiceMode.disabled = !browserVoices && !installed;
     speechOption.disabled = voiceMode.disabled;
-    controls["setup-radio-speech"].disabled = speechOption.disabled;
 
     let mode = preferredRadioVoiceMode;
     if (installed && !browserVoices) mode = "kokoro";
@@ -1880,7 +1892,6 @@
       ? status === "unsupported" ? "Spoken radio is unavailable in this browser." : "Download Kokoro to enable spoken radio."
       : "Hear tower and pilot calls aloud.";
     setText("radio-speech-note", speechNote);
-    setText("setup-radio-speech-note", speechOption.disabled ? speechNote : `${speechNote} Change the voice in Settings.`);
     setText("radio-voice-mode-note", mode === "kokoro"
       ? "Kokoro generates tower and pilot voices on this device."
       : "Natural voices can use online speech. Airstry falls back to device voices when needed.");
@@ -1996,10 +2007,30 @@
 
   function renderAirportIncident(state) {
     const incident = state.airportIncident;
+    const vehicle = incident?.vehicle;
     controls["airport-incident-alert"].hidden = !incident;
+    controls["airport-incident-detail"].hidden = !vehicle;
+    controls["airport-incident-focus"].hidden = !vehicle;
     setText("airport-incident-alert-text", incident ? `Movement hold · ${incident.title}` : "");
+    setText("airport-incident-detail", vehicle ? `${vehicle.location} · Recovery crew responding` : "");
     setText("airport-incident-countdown", incident ? `${Math.max(0, Math.ceil(incident.endsAt - state.elapsed))}s` : "");
-    setText("airport-incident-announcement", incident ? `${incident.title}. Taxiing, takeoffs and landings are on hold.` : "");
+    const location = vehicle ? ` ${vehicle.location}. Recovery crew responding.` : "";
+    setText("airport-incident-announcement", incident
+      ? `${incident.title}.${location} Taxiing, takeoffs and landings are on hold.` : "");
+    if (vehicle && incident !== lastAirportIncident && !state.gameOver) focusAirportIncident(incident);
+    lastAirportIncident = incident;
+  }
+
+  function focusAirportIncident(incident) {
+    if (window.innerWidth <= 760) {
+      const overlayBottom = controls["tutorial-overlay"].getBoundingClientRect().bottom;
+      const sidebarTop = controls["tower-sidebar"].getBoundingClientRect().top;
+      if (sidebarTop - overlayBottom < 90) {
+        controls["traffic-panel"].open = false;
+        controls["airport-stats-panel"].open = false;
+      }
+    }
+    map.focusIncident(incident);
   }
 
   function mountSnowRunwayRows(airport) {
@@ -2358,6 +2389,35 @@
     return button;
   }
 
+  function airlineRelationshipButton(airline, label) {
+    const button = economyButton(label, "relationship", airline.key);
+    button.setAttribute("aria-label", `Relationship history for ${airline.name}, ${airline.reputation} out of 100`);
+    button.setAttribute("aria-haspopup", "dialog");
+    button.setAttribute("aria-controls", "airline-relationship-dialog");
+    return button;
+  }
+
+  function showAirlineRelationship(icao, key) {
+    const airline = progression.snapshot(icao)?.airlines.find(item => item.key === key);
+    if (!airline) return;
+    setText("airline-relationship-name", `${airline.name} · ${airline.prefix}`);
+    setText("airline-relationship-score", `${airline.reputation} / 100`);
+    const changes = [...(airline.relationshipHistory ?? [])].reverse();
+    controls["airline-relationship-empty"].hidden = Boolean(changes.length);
+    controls["airline-relationship-history"].replaceChildren(...changes.map(({ time, before, after, reason }) => {
+      const points = after - before;
+      const row = makeElement("li", "");
+      const copy = makeElement("span", "finance-transaction-copy");
+      copy.append(makeElement("span", "", reason), makeElement("small", "", `${formatElapsed(time)} airport time · ${before} → ${after}`));
+      row.dataset.tone = impactTone(points);
+      row.append(copy, makeElement("strong", "", `${points > 0 ? "+" : "−"}${Math.abs(points)} pts`));
+      return row;
+    }));
+    const dialog = controls["airline-relationship-dialog"];
+    dialog.showModal();
+    dialog.scrollTop = 0;
+  }
+
   function airlineCooldownLabel(airline) {
     return { withdrawn: "You walked away", "airline-walked": "Airline walked away", cancelled: "Contract cancelled" }[airline.cooldownReason] || "Cooldown";
   }
@@ -2395,7 +2455,11 @@
         actions.append(airlineAction(airline, "Negotiate renewal", "renew", leasesFull || cannotAffordLease(airline.renewFee)));
       }
     }
-    row.append(carrier, metric("Standing", `${airline.standing} / 100`), metric("Relationship", `${airline.reputation} / 100`),
+    const relationship = metric("Relationship", "");
+    const relationshipButton = airlineRelationshipButton(airline, `${airline.reputation} / 100`);
+    relationshipButton.className = "text-button airline-market-relationship";
+    relationship.append(relationshipButton);
+    row.append(carrier, metric("Standing", `${airline.standing} / 100`), relationship,
       metric("Airport impact", reputationImpact(airline.airportImpact), impactTone(airline.airportImpact)),
       metric(`Rent / ${snapshot.paymentInterval / 60} min`, money.format(quote.rent)), metric("Net per term", money.format(quote.net)), actions);
     return row;
@@ -2462,6 +2526,7 @@
       } else {
         actions.append(airlineAction(airline, continuing ? "Continue talks" : "Negotiate renewal", "renew", !continuing && balance < airline.renewFee));
       }
+      actions.append(airlineRelationshipButton(airline, "Relationship history"));
       contracts.push(item);
     }
     controls["airport-contracts"].replaceChildren(...(contracts.length ? contracts : [makeElement("li", "economy-empty", "No active gate leases.")]));
@@ -2979,11 +3044,10 @@
     const incidentRate = selectedTile("setup-incident-rate");
     const airportIncidentRate = selectedTile("setup-airport-incident-rate");
     const touchAndGoEnabled = selectedTile("setup-touch-and-go") === "on";
-    const spokenRadio = controls["setup-radio-speech"].checked;
     const mapDisplay = selectedTile("setup-map-display");
     startAirport(airport, {
       weather, weatherMode, difficulty, activeRunways, collisionMode, incidentRate, airportIncidentRate, touchAndGoEnabled, transferProfile
-    }, { spokenRadio, mapDisplay });
+    }, mapDisplay);
   }
 
   function continueAirport() {
@@ -3013,7 +3077,6 @@
     const touchAndGoEnabled = simulation?.getState().touchAndGoEnabled ?? savedTouchAndGoEnabled();
     selectTile("setup-touch-and-go", touchAndGoEnabled ? "on" : "off");
     selectTile("setup-map-display", controls["geography-layer"].value);
-    controls["setup-radio-speech"].checked = controls["radio-speech"].checked;
     controls["start-game"].disabled = true;
     controls["airport-search"].value = "";
     controls["airport-change-note"].classList.remove("is-warning");
@@ -3132,6 +3195,7 @@
     const state = simulation.getState();
     if (state.gameOver) return;
     simulation.setPaused(!state.paused);
+    syncMusicPause(state.paused);
     renderHud(state);
   }
 
@@ -3303,6 +3367,10 @@
       if (!button) return;
       const airport = simulation.getState().airport.icao;
       const { economyAction, key } = button.dataset;
+      if (economyAction === "relationship") {
+        showAirlineRelationship(airport, key);
+        return;
+      }
       if (economyAction === "bid" || economyAction === "renew") {
         openNegotiation(key, economyAction);
         return;
@@ -3342,7 +3410,10 @@
     const loop = controls["music-loop"];
     const storageKey = "airstry-music";
     const trackError = "This track could not be played. Try another track.";
+    const pendingMessage = "Music resumes when the game resumes.";
     let playAttempt = 0;
+    let wantsPlayback = false;
+    let gamePaused = false;
 
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -3372,7 +3443,12 @@
     }
 
     function updatePlayButton() {
-      setText("music-play", audio.paused ? "Play" : "Pause");
+      setText("music-play", wantsPlayback ? "Pause" : "Play");
+    }
+
+    function pausePlayback() {
+      playAttempt++;
+      audio.pause();
     }
 
     async function playSelectedTrack() {
@@ -3387,6 +3463,7 @@
         await playback;
       } catch (error) {
         if (attempt === playAttempt && error?.name !== "AbortError") {
+          wantsPlayback = false;
           showStatus(error?.name === "NotAllowedError" ? "Select Play to allow music playback." : trackError);
         }
       } finally {
@@ -3397,26 +3474,33 @@
     updateVolume();
     updatePlayButton();
     audio.loop = loop.checked;
-    for (const event of ["play", "pause", "ended", "emptied"]) audio.addEventListener(event, updatePlayButton);
-    audio.addEventListener("error", () => {
-      if (audio.error && audio.hasAttribute("src")) showStatus(trackError);
+    audio.addEventListener("ended", () => {
+      wantsPlayback = false;
       updatePlayButton();
     });
-    controls["music-play"].addEventListener("click", () => {
-      if (audio.paused) playSelectedTrack();
-      else {
-        playAttempt++;
-        audio.pause();
+    audio.addEventListener("error", () => {
+      if (audio.error && audio.hasAttribute("src")) {
+        wantsPlayback = false;
+        showStatus(trackError);
         updatePlayButton();
       }
     });
+    controls["music-play"].addEventListener("click", () => {
+      wantsPlayback = !wantsPlayback;
+      if (wantsPlayback && !gamePaused) playSelectedTrack();
+      else {
+        pausePlayback();
+        showStatus(wantsPlayback ? pendingMessage : "");
+      }
+      updatePlayButton();
+    });
     tracks.addEventListener("change", () => {
       savePreferences();
-      if (!audio.paused) {
+      if (wantsPlayback && !gamePaused) {
         playSelectedTrack();
       } else {
         playAttempt++;
-        showStatus("");
+        showStatus(wantsPlayback ? pendingMessage : "");
         if (audio.hasAttribute("src")) {
           audio.removeAttribute("src");
           audio.load();
@@ -3429,12 +3513,27 @@
       audio.loop = loop.checked;
       savePreferences();
     });
+
+    return paused => {
+      if (paused === gamePaused) return;
+      gamePaused = paused;
+      if (!wantsPlayback) return;
+      if (paused) {
+        pausePlayback();
+        showStatus(pendingMessage);
+      } else {
+        playSelectedTrack();
+      }
+    };
   }
 
   function bindControls() {
+    controls["airport-incident-focus"].addEventListener("click", () => {
+      const incident = simulation?.getState().airportIncident;
+      if (incident?.vehicle) focusAirportIncident(incident);
+    });
     bindProgressionControls();
     bindTutorialControls();
-    bindMusicControls();
     for (const [id, title] of [["snow-runway-alert", "snow-operations-title"], ["debris-runway-alert", "debris-operations-title"]]) {
       controls[id].addEventListener("click", () => {
         controls["operations-tool"].open = true;
@@ -3495,6 +3594,8 @@
     controls["radio-speech"].addEventListener("change", changeRadioSpeech);
     controls["radio-voice-mode"].addEventListener("change", changeRadioSpeech);
     controls["radio-effects"].addEventListener("change", changeRadioEffects);
+    controls["radio-volume"].addEventListener("input", updateRadioVolume);
+    controls["radio-volume"].addEventListener("change", saveRadioSpeech);
     controls["radio-kokoro-download"].addEventListener("click", downloadKokoro);
     controls["radio-kokoro-remove"].addEventListener("click", removeKokoro);
     controls["weather-settings"].addEventListener("click", () => {
@@ -3532,7 +3633,7 @@
     controls["setup-cancel"].addEventListener("click", cancelNewGameSetup);
     document.addEventListener("keydown", event => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing
-        || controls["menu-setup"].hidden || controls["weather-dialog"].open) return;
+        || controls["menu-setup"].hidden || controls["weather-dialog"].open || controls["music-player"].matches(":popover-open")) return;
       event.preventDefault();
       cancelNewGameSetup();
     });
@@ -3796,6 +3897,7 @@
     onReset: resetCustomAirport
   });
 
+  const syncMusicPause = bindMusicControls();
   bindControls();
   renderProfileMenu();
   applyTheme(savedTheme());

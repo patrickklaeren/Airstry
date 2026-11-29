@@ -19,17 +19,19 @@
 
 ## Play
 
-Open [`src/index.html`](src/index.html) in a recent browser. Start a custom airport from a blank site or take over a real-world airport. The main menu’s **What’s changed** link opens the [Airstry 0.7 release notes](src/whats-changed.html).
+Open [`src/index.html`](src/index.html) in a recent browser. Start a custom airport from a blank site or take over a real-world airport. The main menu’s **What’s changed** link opens the [Airstry 0.8 release notes](src/whats-changed.html).
 
 ### Build an airport
 
 Choose **Build an airport** to start with **$100,000**. Name your airport and place a terminal, a control tower, at least three gates, a connected taxiway network, and a runway at least 700 m long. Place the gates beside a terminal and close enough to connect to a taxiway. Connect a taxiway to at least one end of each runway.
 
-Runways cost **$20 per metre** and taxiways cost **$11 per metre**. Pick two endpoints to see the price as you plan. Use **Select** to inspect a building, pay for an upgrade, or remove a piece for half its original construction cost. Choose **Open tower** once the layout meets the requirements.
+Runways cost **$20 per metre** and taxiways cost **$11 per metre**. Pick two endpoints to see the price as you plan. Press **R** to rotate a selected piece, or right-click to cancel placement. Use **Select** to inspect a building, pay for an upgrade, or remove a piece for half its original construction cost. The requirements checklist tracks what’s left before you can choose **Finish building**.
 
-**Build** pauses a running custom tower and opens construction tools on the same radar at the current pan and zoom. **Return to tower** resumes traffic if the layout is unchanged. Applying a layout change starts fresh traffic and carries over your finances. Custom airports show terminals with skylights and glazed façades alongside tapered control towers with octagonal cabs.
+On an empty site, **Quick build simple airfield** creates a connected starter layout from your construction budget. You can edit it or choose **Finish building** to start playing.
 
-[![Building Maple Point on the shared radar with a terminal, tower, three linked gates and runway, with the construction budget visible](src/assets/releases/0.7/airport-construction.png)](src/assets/releases/0.7/airport-construction.png)
+**Build** pauses a running custom tower and opens construction tools on the same radar at the current pan and zoom. **Finish building** resumes traffic if the layout is unchanged. Applying a layout change starts fresh traffic and carries over your finances. Custom airports show terminals with skylights and glazed façades alongside tapered control towers with octagonal cabs.
+
+[![A custom airfield under construction, with the budget, Build tools, and opening checklist visible](src/assets/releases/0.8/builder-controls.png)](src/assets/releases/0.8/builder-controls.png)
 
 ### Run a real-world airport
 
@@ -41,17 +43,17 @@ The interactive tutorial uses your live tower and highlights the controls as you
 
 ### Work the tower
 
-- **Departures** start at a stand. Clear pushback, route the aircraft along taxiways, then issue takeoff clearance. Aircraft queue behind traffic on their route. Hand off a departure within 30 simulated seconds of liftoff to avoid a delay fee.
+- **Departures** start at a stand. Clear pushback, route the aircraft along taxiways, then issue takeoff clearance. Aircraft queue behind traffic and yield at taxiway junctions. They continue once the route clears. Hand off a departure within 30 simulated seconds of liftoff to avoid a delay fee.
 - **Standard arrivals** receive a stand slot on first contact. Click an aircraft flying inbound or holding to aim a heading. Assign a speed and approach as needed, then clear it to land and taxi to a stand. Aircraft bank into turns and divert after a third go-around. Hand a diversion off to the next controller.
 - **GA training** flights request one to three touch-and-goes. Clear each pass separately. The pilot stays in your circuit and requests a full-stop landing after the last pass.
 - **Traffic** includes general aviation and commercial flights, from piston singles and twins to turboprops and widebody jets. Radar silhouettes distinguish aircraft families. Weather, runway condition, and traffic separation affect how smoothly flights can operate.
 - **Aircraft incidents** include random arrival emergencies and takeoff configuration warnings. Emergency landings occupy the runway while response crews attend and escort the aircraft. After a rejected takeoff, clear the pilot to vacate using the farthest available exit in their takeoff direction.
-- **Airport incidents** such as drone sightings and bird activity can suspend movements for up to 30 simulated seconds. A debris report closes the affected runway until a paid cleanup vehicle collects the debris and exits.
+- **Airport incidents** such as drone sightings and bird activity can suspend movements for up to 30 simulated seconds. The radar focuses on disabled vehicles and the incident alert gives their location and hold countdown. A debris report closes the affected runway until a paid cleanup vehicle collects the debris and exits.
 - **Winter operations** include snow buildup that can close a runway. Track snow levels and order plowing in **Operations**. The crew clears one runway at a time.
 
-### Music
+### Sound options
 
-Open **Music** from the main menu or the tower header and pick a tile for hip-hop, funk, house, or lo-fi. Press **Play** to start. The player saves your selected track, volume, and loop setting in your browser. See the [music credits](#music-from-pixabay) below.
+Open **Sound options** from the main menu or the tower header. Choose a music track, set separate music and spoken radio volumes, and manage your voice and Kokoro settings. The game saves your sound preferences in your browser. Music that was playing pauses and resumes with the game. See the [music credits](#music-from-pixabay) below.
 
 ### Keyboard controls
 
@@ -64,7 +66,9 @@ Open **Music** from the main menu or the tower header and pick a tile for hip-ho
 | `1`, `2`, `3`, `4` | Clear direct to land, assign base, assign downwind, or assign holding |
 | `F` | Hold a taxiing aircraft or send an arrival around |
 | `G` | Start assigning a heading |
-| `Esc` | Cancel heading selection |
+| `Esc` | Cancel heading selection or building placement |
+| `R` | Rotate a selected piece in Build mode |
+| `Delete`, then `Enter` | Remove a selected piece in Build mode |
 | Arrow keys, `Enter` | Move the build cursor, then place or select a piece while focused on the radar in Build mode |
 
 ## Airport management
@@ -72,6 +76,8 @@ Open **Music** from the main menu or the tower header and pick a tile for hip-ho
 Takeoffs and landings earn fees. Incursions and flight delays cost money and can hurt airport reputation. Gate leases provide recurring rent, and airlines consider their relationship with your airport when negotiating or renewing a contract. A real-world assignment begins with **$25,000**. At a custom airport, construction and operations draw from one balance.
 
 The **Airport** panel shows your active airline contract count alongside your balance. Expand it to open **Finances** or **Manage airport** and review your transactions, forecast, maintenance crews, terminal shops, and leases.
+
+Open **Relationship history** on a contract or select an airline’s relationship score in **Airline bids** to see which flights and other events changed its score.
 
 Worn runway surfaces can cause missed approaches. The tower alerts you at **35%** runway condition and links directly to maintenance. At **25%** or below, the runway closes and can interrupt traffic and recurring income. In **Runway maintenance**, choose the condition you want to restore and check the price before paying. A partial repair can reopen a runway when your budget is tight.
 

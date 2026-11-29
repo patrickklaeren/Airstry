@@ -209,6 +209,7 @@
   const handoffFadeDuration = 1000;
   const collisionEffectDuration = 1250;
   const cameraEdgeMargin = 48;
+  const incidentZoom = 2.3;
   const vectorMinimumLength = 12;
   const controlTowerLean = 0.38;
   const radians = Math.PI / 180;
@@ -380,7 +381,7 @@
 
     resetView() {
       this.cancelVector();
-      this.flightFocus = null;
+      this.clearCameraFocus();
       this.center = this.airportCenter;
       this.zoom = 1;
       this.heldFitScale = undefined;
@@ -390,8 +391,15 @@
 
     focusFlight(flight) {
       if (!hasPosition(flight)) return;
-      this.holdCameraFit();
+      this.clearCameraFocus();
       this.flightFocus = { id: flight.id };
+    }
+
+    focusIncident(incident) {
+      if (!hasPosition(incident?.vehicle)) return;
+      this.cancelVector();
+      this.clearCameraFocus();
+      this.incidentFocus = { incident, zoom: Math.max(this.zoom, incidentZoom) };
     }
 
     updateFlightFocus(flight, delta, reducedMotion) {
@@ -402,29 +410,45 @@
         return;
       }
       if (this.cursor || (this.vectorAim && !this.vectorAim.waitingForCamera)) return;
+      if (!focus.travel && this.visibleFlightPosition(flight, cameraEdgeMargin)) return;
+      this.advanceCamera(focus, flight, this.zoom, delta, reducedMotion);
+    }
 
+    updateIncidentFocus(incident, delta, reducedMotion) {
+      const focus = this.incidentFocus;
+      if (!focus) return;
+      if (focus.incident !== incident) {
+        this.clearCameraFocus();
+        return;
+      }
+      if (!this.cursor && this.advanceCamera(focus, incident.vehicle, focus.zoom, delta, reducedMotion)) {
+        this.incidentFocus = null;
+      }
+    }
+
+    advanceCamera(focus, point, zoom, delta, reducedMotion) {
       const centerOffsetX = this.width / 2 - this.screenCenter.x;
       const centerOffsetY = this.height / 2 - this.screenCenter.y;
-      const targetScale = this.layoutFitScale * this.zoom;
-      const targetX = flight.x + centerOffsetX / targetScale;
-      const targetY = flight.y + centerOffsetY / targetScale;
+      const targetScale = this.layoutFitScale * zoom;
+      const targetX = point.x + centerOffsetX / targetScale;
+      const targetY = point.y + centerOffsetY / targetScale;
       if (focus.travel) {
         focus.travel.elapsed += delta;
       } else {
-        if (this.visibleFlightPosition(flight, cameraEdgeMargin)) return;
         const origin = this.getView();
         const panPixels = Math.hypot(origin.centerX - targetX, origin.centerY - targetY) * origin.scale;
         const fitPixels = Math.abs(Math.log(targetScale / origin.scale)) * 160;
         const pixels = Math.max(panPixels, fitPixels);
         const duration = pixels <= 0.5 ? 0 : Math.min(760, 260 + 165 * Math.log1p(pixels / 180));
-        focus.travel = { origin, elapsed: 0, duration };
+        focus.travel = { origin, startZoom: this.zoom, elapsed: 0, duration };
         this.heldFitScale = undefined;
         this.offset = { x: 0, y: 0 };
       }
 
-      const { origin, elapsed, duration } = focus.travel;
+      const { origin, startZoom, elapsed, duration } = focus.travel;
       const progress = reducedMotion || !duration ? 1 : Math.min(1, elapsed / duration);
       const eased = progress * progress * (3 - 2 * progress);
+      this.zoom = startZoom + (zoom - startZoom) * eased;
       this.scale = origin.scale + (targetScale - origin.scale) * eased;
       this.fitScale = this.scale / this.zoom;
       const x = origin.centerX + (targetX - origin.centerX) * eased - centerOffsetX / this.scale;
@@ -434,10 +458,17 @@
         this.center = { x, y };
         this.invalidateView();
       }
+      return progress === 1;
     }
 
-    holdCameraFit() {
-      if (this.flightFocus?.travel && this.fitScale !== this.layoutFitScale) this.heldFitScale = this.fitScale;
+    get cameraInTransit() {
+      return Boolean(this.flightFocus?.travel || this.incidentFocus?.travel);
+    }
+
+    clearCameraFocus() {
+      if (this.cameraInTransit && this.fitScale !== this.layoutFitScale) this.heldFitScale = this.fitScale;
+      this.flightFocus = null;
+      this.incidentFocus = null;
     }
 
     visibleFlightPosition(flight, margin) {
@@ -480,8 +511,7 @@
       const next = clamp(this.zoom * factor, 0.2, 5);
       const ratio = next / this.zoom;
       if (ratio === 1) return;
-      this.holdCameraFit();
-      this.flightFocus = null;
+      this.clearCameraFocus();
       const { x: centerX, y: centerY } = this.screenCenter || { x: 0, y: 0 };
       this.offset.x = point.x - centerX - (point.x - centerX - this.offset.x) * ratio;
       this.offset.y = point.y - centerY - (point.y - centerY - this.offset.y) * ratio;
@@ -492,8 +522,7 @@
 
     panBy(x, y) {
       if (this.vectorAim) return;
-      this.holdCameraFit();
-      this.flightFocus = null;
+      this.clearCameraFocus();
       const previousX = this.offset.x;
       const previousY = this.offset.y;
       this.offset.x += x;
@@ -517,7 +546,7 @@
     setConstruction(input) {
       if (this.constructionInput === input) return;
       this.cancelVector();
-      this.flightFocus = null;
+      this.clearCameraFocus();
       this.heldFitScale = this.fitScale;
       this.constructionViewPending = true;
       this.constructionInput = input;
@@ -525,10 +554,10 @@
       this.cancelDrag();
     }
 
-    constructionItemAt(point, items, catalog) {
+    constructionItemAt(point, items, dimensions) {
       const tolerance = 8 / this.scale;
       return items.findLast(item => {
-        const { width, height } = catalog[item.type];
+        const { width, height } = dimensions(item.type, item.rotation);
         if (item.end) return distanceToSegment(point, item.start, item.end) <= Math.max(width / 2, tolerance);
         if (item.type === 'tower') {
           const rise = this.controlTowerRise(width, height);
@@ -708,7 +737,7 @@
       this.constructionViewPending = false;
       if (previous && previous.left === left && previous.top === top && previous.right === right && previous.bottom === bottom) return;
       const center = { x: (left + right) / 2, y: (top + bottom) / 2 };
-      if ((keepConstructionView || firstAimFrame) && previous && this.fitScale && !this.flightFocus?.travel) {
+      if ((keepConstructionView || firstAimFrame) && previous && this.fitScale && !this.cameraInTransit) {
         // Changing the panels can change the usable area while the map stays in place.
         this.heldFitScale = this.fitScale;
         this.offset.x += this.screenCenter.x - center.x;
@@ -766,7 +795,7 @@
       const previousScale = this.scale;
       this.layoutFitScale = Math.min(horizontalRoom / Math.max(this.fit.width, 1),
         verticalRoom / Math.max(this.fit.height, 1));
-      if (!this.flightFocus?.travel) this.fitScale = this.heldFitScale ?? this.layoutFitScale;
+      if (!this.cameraInTransit) this.fitScale = this.heldFitScale ?? this.layoutFitScale;
       this.scale = this.fitScale * this.zoom;
       this.clampOffset();
       const flights = state.flights.filter(flight => !completedStatuses.has(flight.status));
@@ -777,7 +806,10 @@
           if (!this.cursor && !this.visibleFlightPosition(selected, cameraEdgeMargin)) this.vectorAim.waitingForCamera = true;
         } else this.cancelVector();
       }
-      if (!this.constructionInput) this.updateFlightFocus(selected, delta, reducedMotion);
+      if (!this.constructionInput) {
+        this.updateFlightFocus(selected, delta, reducedMotion);
+        this.updateIncidentFocus(state.airportIncident, delta, reducedMotion);
+      }
       if (this.scale !== previousScale) this.terrainKey = null;
       if (this.vectorAim?.waitingForCamera && !this.flightFocus?.travel
         && this.visibleFlightPosition(selected, cameraEdgeMargin)) {
@@ -830,6 +862,7 @@
       const passingTraffic = this.paintPassingTraffic(context, state.passingTraffic ?? [], reducedMotion);
       const now = frameTime;
       this.paintEmergencyResponse(context, flights, now, reducedMotion);
+      if (!construction && state.airportIncident?.vehicle) this.paintDisabledVehicle(context, state.airportIncident.vehicle);
       if (plow?.vehicle) this.paintSnowPlow(context, plow.vehicle);
       for (const debris of Object.values(runwayDebris)) {
         if (!debris) continue;
@@ -1595,6 +1628,19 @@
       context.fillStyle = '#fff4d6';
       context.fillRect(-1.3, -2, 2.6, 1.1);
       context.restore();
+    }
+
+    paintDisabledVehicle(context, vehicle) {
+      const { x, y } = this.project(vehicle);
+      context.save();
+      context.strokeStyle = this.colors.waiting;
+      context.lineWidth = 2;
+      context.setLineDash([4, 3]);
+      context.beginPath();
+      context.arc(x, y, 15, 0, Math.PI * 2);
+      context.stroke();
+      context.restore();
+      this.paintDebrisCleanupVehicle(context, vehicle);
     }
 
     paintRunway(context, runway, active, { cover = 0, closure = '', cleared = 0 } = {}) {
