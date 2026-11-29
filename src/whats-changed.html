@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#00a8ff">
-  <meta name="description" content="See what changed in Airstry 0.6, including multiple active runways, snow plowing, debris removal, and an updated main menu and tower setup.">
-  <title>What’s changed in Airstry 0.6</title>
+  <meta name="description" content="See what changed in Airstry 0.7. Build a custom airport, fund airfield services, and run flight operations on the same radar.">
+  <title>What’s changed in Airstry 0.7</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="stylesheet" href="styles.css">
   <script>
@@ -25,27 +25,26 @@
   </header>
 
   <main class="release-shell">
-    <header class="release-hero" id="version-0-6">
+    <header class="release-hero" id="version-0-7">
       <div>
-        <p class="release-version">Version 0.6</p>
+        <p class="release-version">Version 0.7</p>
         <h1>What’s changed</h1>
-        <p class="release-intro">Run arrivals and departures across multiple runways. When snow closes a runway or debris is reported, dispatch a ground crew and reroute traffic around the closure.</p>
+        <p class="release-intro">Design your own airfield or take charge of a real-world airport. Keep traffic moving, fund ground services, and manage the finances that keep the airport open.</p>
       </div>
       <figure class="release-figure">
-        <a href="assets/releases/0.6/snow-operations.png" aria-label="View the snow operations screenshot at full size">
-          <img src="assets/releases/0.6/snow-operations.png" width="1440" height="900" alt="Heathrow radar during snowfall with a plow sweeping one runway and the Operations panel showing snow buildup on both runways">
+        <a href="assets/releases/0.7/airport-construction.png" aria-label="View the airport construction screenshot at full size">
+          <img src="assets/releases/0.7/airport-construction.png" width="1440" height="900" alt="Build tools and remaining budget beside a custom terminal, control tower, and three stands connected to a runway on the radar">
         </a>
-        <figcaption>A plow sweeps one runway while the tower tracks snow buildup and the closure countdown.</figcaption>
+        <figcaption>Build a terminal, tower, and taxi network before opening the airport.</figcaption>
       </figure>
     </header>
 
     <div class="release-layout">
       <nav class="release-nav" aria-label="On this page">
-        <a href="#menu-and-setup">Menu and tower setup</a>
-        <a href="#multiple-runways">Multiple active runways</a>
-        <a href="#snow-clearing">Snow plowing</a>
-        <a href="#debris-cleanup">Runway debris</a>
-        <a href="#deployment-fix">Music after updates</a>
+        <a href="#custom-airport">Custom airports</a>
+        <a href="#airfield-services">Airfield services</a>
+        <a href="#shared-radar">Construction and operations</a>
+        <a href="#version-0-6">Version 0.6</a>
         <a href="#version-0-5">Version 0.5</a>
         <a href="#version-0-4">Version 0.4</a>
         <a href="#version-0-3">Version 0.3</a>
@@ -54,6 +53,51 @@
       </nav>
 
       <article class="release-notes" aria-label="Airstry release notes">
+        <section id="custom-airport" aria-labelledby="custom-airport-title">
+          <h2 id="custom-airport-title">Build a custom airport</h2>
+          <p>Choose <strong>Build an airport</strong> and start with <strong>$100,000</strong>. Build a terminal, a control tower, and at least three gates. Connect the gates to a taxiway network that reaches a runway threshold. The construction tools show what your layout still needs before you can open the tower.</p>
+          <ul>
+            <li>Draw taxiways at <strong>$11 per metre</strong> and runways at <strong>$20 per metre</strong>. Check the length and cost before placing the second endpoint. Runways must be at least 700 metres long, and longer runways can serve larger aircraft.</li>
+            <li>Review construction charges and refunds in the airport ledger. Removing a piece refunds half its construction cost.</li>
+            <li>Your custom layout and finances save separately from your real-world airport career in the same browser.</li>
+          </ul>
+        </section>
+
+        <section id="airfield-services" aria-labelledby="airfield-services-title">
+          <h2 id="airfield-services-title">Invest in airfield services</h2>
+          <p>Unlock new facilities, then pay to build them. Place service buildings within reach of a taxiway. A police station can also be placed near the terminal.</p>
+          <ul>
+            <li><strong>Airport operations center.</strong> Dispatch snow plows and debris crews on custom runways. Upgrades shorten plowing and cleanup travel times.</li>
+            <li><strong>Fire and police stations.</strong> On-site fire crews reach emergencies sooner, and police stations shorten holds for drone reports and wildlife.</li>
+            <li><strong>Hangars.</strong> Speed up general aviation pushback.</li>
+            <li><strong>Terminal and tower upgrades.</strong> Give commercial departures more time before delay fees and get earlier collision warnings.</li>
+          </ul>
+        </section>
+
+        <section id="shared-radar" aria-labelledby="shared-radar-title">
+          <h2 id="shared-radar-title">Build and operate on the same radar</h2>
+          <p>Choose <strong>Open tower</strong> to manage traffic, finances, and leases at your custom airport. Reopen <strong>Build</strong> to pause traffic and plan improvements with the same radar, camera position, and zoom. Applying a changed layout starts a fresh traffic session and keeps your finances.</p>
+          <p>Terminals have raised skylights, ribbed roofs, and glass façades. Control towers have tapered shafts, glazed octagonal cabs, and antennas. In Build mode you can select a tower by clicking its raised cab.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.7/custom-airport-operations.png" aria-label="View the custom airport operations screenshot at full size">
+              <img src="assets/releases/0.7/custom-airport-operations.png" width="1440" height="900" loading="lazy" alt="Custom airport in dark mode with a glazed terminal, raised tower, two departures at their stands, and the airport and traffic panels open">
+            </a>
+            <figcaption>Manage departures and review construction charges and airline leases from your completed airfield.</figcaption>
+          </figure>
+        </section>
+
+        <section id="version-0-6" aria-labelledby="runway-operations-release-title">
+          <p class="release-version">Version 0.6</p>
+          <h2 id="runway-operations-release-title">Runway capacity and ground crews</h2>
+          <p>Run arrivals and departures across multiple runways. When snow closes a runway or debris is reported, dispatch a ground crew and reroute traffic around the closure.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.6/snow-operations.png" aria-label="View the snow operations screenshot at full size">
+              <img src="assets/releases/0.6/snow-operations.png" width="1440" height="900" loading="lazy" alt="Heathrow radar during snowfall with a plow sweeping one runway and the Operations panel showing snow buildup on both runways">
+            </a>
+            <figcaption>A plow sweeps one runway while the tower tracks snow buildup and the closure countdown.</figcaption>
+          </figure>
+        </section>
+
         <section id="menu-and-setup" aria-labelledby="menu-and-setup-title">
           <h2 id="menu-and-setup-title">Menu and tower setup</h2>
           <p>The redesigned main menu puts <strong>New game</strong> or <strong>Continue</strong> at the top of a single column. The live airport preview sits beside the menu on wide screens and above it on mobile. In tower setup, options have their own rows with side-by-side tiles. Scroll through the settings while keeping the airport preview and <strong>Start game</strong> button in view.</p>

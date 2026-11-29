@@ -6,6 +6,7 @@
   const byId = id => document.getElementById(id);
   const controls = Object.fromEntries([
     "main-menu", "menu-map", "menu-panel", "new-game", "resume-game", "resume-game-label", "transfer-game", "menu-base-airport",
+    "custom-airport-button", "custom-airport-label", "edit-custom-airport", "builder-start", "builder-reset-dialog",
     "menu-button", "session-nav", "session-controls", "tower",
     "theme-toggle", "menu-theme-toggle", "airport-info", "settings-toggle", "tower-settings",
     "music-player", "music-audio", "music-tracks", "music-play", "music-volume", "music-volume-value", "music-loop", "music-status",
@@ -161,11 +162,20 @@
   const towerDialogs = ["profile-dialog", "achievements-dialog", "delete-profile-dialog", "finances-dialog", "airport-management-dialog",
     "negotiation-dialog", "help-dialog", "weather-dialog", "advanced-gameplay-dialog"];
   const profileStorageKey = "airstry-profile-v1";
+  const customAirportStorageKey = "airstry-custom-airport-v1";
   const tutorialStorageKey = "airstry-tutorial";
   let profileStorageUnavailable = false;
   let hasSavedProfile = false;
   let savedAirportCode;
   let progression = new window.AirstryProgression(loadProfile(), saveProfile);
+  const customSave = loadCustomAirport();
+  const customAirport = new window.AirstryAirportBuilder(customSave?.design);
+  let customProgression = createCustomProgression(customSave?.profile);
+  const towerSessions = { real: {}, custom: { progression: customProgression, mapDisplay: "diagram" } };
+  let towerMode = "real";
+  let mountedSimulation;
+  let customStorageUnavailable = false;
+  let constructionAirport;
   let simulation;
   let tutorial;
   let tutorialDismissed = false;
@@ -227,8 +237,13 @@
   const kokoro = new window.AirstryKokoro({ onChange: () => queueMicrotask(renderKokoroDownload) });
   const radioSpeech = new window.AirstryRadioSpeech(kokoro);
   const masthead = document.querySelector(".masthead");
+  const constructionViewport = document.querySelector(".builder-map-viewport");
 
   function mapInsets(width, height) {
+    if (isBuilding()) {
+      const area = constructionViewport.getBoundingClientRect();
+      return { top: area.top, left: area.left, right: width - area.right, bottom: height - area.bottom };
+    }
     const sidebar = controls["tower-sidebar"];
     const top = Math.ceil(masthead.getBoundingClientRect().bottom + 26);
     if (width <= 760) {
@@ -371,12 +386,15 @@
     basemap.setLayer(layer);
   }
 
-  function renderGameMap(state, delta = 0, suspended = false) {
+  function renderGameMap(state, delta = 0, suspended = false, construction = null) {
     overlayOptions.reducedMotion = reducedMotion.matches;
-    overlayOptions.snowCover = weatherEffects.render(state, delta, {
+    overlayOptions.snowCover = state.weather ? weatherEffects.render(state, delta, {
       reducedMotion: overlayOptions.reducedMotion, theme: overlayOptions.theme, suspended
-    });
-    renderMapLayers(map, basemap, state, selectedFlightId, overlayOptions);
+    }) : 0;
+    const options = construction
+      ? { ...overlayOptions, basemap: "diagram", construction: { ...construction, airport: constructionAirport } }
+      : overlayOptions;
+    renderMapLayers(map, basemap, state, selectedFlightId, options);
   }
 
   function scheduleSetupPreview() {
@@ -467,6 +485,38 @@
     }
   }
 
+  function loadCustomAirport() {
+    try {
+      return JSON.parse(localStorage.getItem(customAirportStorageKey));
+    } catch {
+      return undefined;
+    }
+  }
+
+  function createCustomProgression(profile) {
+    return new window.AirstryProgression({
+      balance: window.AirstryAirportBuilder.startingBalance, ...profile
+    }, saveCustomAirport);
+  }
+
+  function saveCustomAirport(profile = customProgression.profile) {
+    try {
+      localStorage.setItem(customAirportStorageKey, JSON.stringify({ design: customAirport.design, profile }));
+      customStorageUnavailable = false;
+    } catch {
+      customStorageUnavailable = true;
+    }
+  }
+
+  function switchTowerMode(mode) {
+    if (towerMode === mode) return;
+    towerSessions[towerMode] = { progression, simulation, tutorial, startingTime, mapDisplay: controls["geography-layer"].value };
+    towerMode = mode;
+    const session = towerSessions[mode];
+    ({ progression, simulation, tutorial, startingTime } = session);
+    setMapDisplay(session.mapDisplay);
+  }
+
   function refreshInactiveProfile() {
     const wasSaved = hasSavedProfile;
     const saved = loadProfile();
@@ -485,6 +535,7 @@
     controls["resume-game"].hidden = !airportCode;
     controls["transfer-game"].hidden = !airportCode;
     controls["menu-base-airport"].hidden = !airportCode;
+    setText("custom-airport-label", customAirport.design.items.length ? "Continue building" : "Build an airport");
     if (!airportCode) return;
     const name = progression.airportState(airportCode)?.name;
     const airport = name && name !== airportCode ? `${name} · ${airportCode}` : airportCode;
@@ -493,6 +544,7 @@
   }
 
   function deleteProfile() {
+    if (towerMode === "custom") return;
     try {
       if (!matchesProfileAssignment(readProfile())) {
         controls["delete-profile-feedback"].hidden = false;
@@ -515,6 +567,7 @@
   }
 
   function handleProfileAssignmentChange(event) {
+    if (towerMode === "custom") return;
     if (event.key !== profileStorageKey && event.key !== null) return;
     try {
       if (matchesProfileAssignment(readProfile())) return;
@@ -549,8 +602,10 @@
   }
 
   function renderRunwayTiles(airport, group, forecast) {
+    const connectedEnds = group === "departure-runway" ? airport.customDepartureEnds : undefined;
     controls[group].replaceChildren(...airport.runways.flatMap(runway =>
-      runway.ends.map(end => makeRunwayTile(group, runway, end, forecast))));
+      runway.ends.filter(end => !connectedEnds || connectedEnds.includes(end.id))
+        .map(end => makeRunwayTile(group, runway, end, forecast))));
   }
 
   function checkedRunways(group) {
@@ -585,6 +640,13 @@
     saveRadioSpeech();
     setMapDisplay(mapDisplay);
     startingTime = Date.now();
+    showTower();
+  }
+
+  function mountTower() {
+    const state = simulation.getState();
+    const { airport } = state;
+    mountedSimulation = simulation;
     clockFormat = localClock(airport.timezone);
     slotClockFormat = localClock(airport.timezone, true);
     filter = "all";
@@ -605,12 +667,7 @@
     controls["flight-list"].replaceChildren();
     controls["traffic-panel"].open = window.innerWidth > 760;
     controls["airport-stats-panel"].open = window.innerWidth > 760 || window.innerHeight > 460;
-    setText("airport-title", airport.name);
-    controls["airport-title"].title = airport.name;
-    const location = airportLocation(airport);
-    setText("airport-location", location);
-    controls["airport-location"].title = location;
-    setText("airport-code", airport.icao);
+    controls["geography-layer"].disabled = Boolean(airport.custom);
 
     for (const role of runwayRoles) renderRunwayTiles(airport, `${role}-runway`);
     mountSnowRunwayRows(airport);
@@ -621,21 +678,35 @@
     setText("debris-cleanup-error", "");
     lastDebrisOperations = undefined;
 
-    map.setAirport(airport);
-    map.resetView();
-    showTower();
+    if (map.airport === airport) map.resetView();
+    else map.setAirport(airport, { preserveView: map.airport?.custom && airport.custom });
   }
 
-  function showTower() {
-    const state = simulation.getState();
-    radioSpeech.reset(state.log);
-    radioSpeech.unlockAudio();
-    if (state.weather.preset === "chaos") weatherEffects.unlockAudio();
+  function renderTowerHeading(name, code, location) {
+    setText("airport-title", name);
+    controls["airport-title"].title = name;
+    setText("airport-code", code);
+    setText("airport-location", location);
+    controls["airport-location"].title = location;
+  }
+
+  function showTowerWindow() {
     controls["main-menu"].hidden = true;
     controls.tower.hidden = false;
     controls["session-nav"].hidden = false;
     controls["session-controls"].hidden = false;
     controls["airport-info"].hidden = false;
+  }
+
+  function showTower() {
+    if (mountedSimulation !== simulation) mountTower();
+    const state = simulation.getState();
+    radioSpeech.reset(state.log);
+    radioSpeech.unlockAudio();
+    if (state.weather.preset === "chaos") weatherEffects.unlockAudio();
+    showTowerWindow();
+    renderTowerHeading(state.airport.name, state.airport.icao, airportLocation(state.airport));
+    controls["edit-custom-airport"].hidden = !state.airport.custom;
     document.title = `Airstry · ${state.airport.icao} Tower`;
     if (!tutorial && !hasSeenTutorial()) tutorial = new window.AirstryTutorial();
     renderHud(state);
@@ -656,12 +727,127 @@
     controls["session-nav"].hidden = true;
     controls["session-controls"].hidden = true;
     controls["airport-info"].hidden = true;
+    setTowerBuilding(false);
+    if (towerMode === "custom") {
+      switchTowerMode("real");
+      refreshInactiveProfile();
+    }
     controls["main-menu"].hidden = false;
     renderProfileMenu();
     document.title = "Airstry";
     renderMenuMap();
     controls[controls["resume-game"].hidden ? "new-game" : "resume-game"].focus({ preventScroll: true });
     window.scrollTo(0, 0);
+  }
+
+  function isBuilding() {
+    return controls.tower.hasAttribute("data-building");
+  }
+
+  function setTowerBuilding(enabled) {
+    if (isBuilding() === enabled) return;
+    controls.tower.toggleAttribute("data-building", enabled);
+    for (const id of ["tower-sidebar", "tutorial-overlay"]) {
+      controls[id].hidden = enabled;
+    }
+    for (const id of ["pause-button", "settings-toggle", "tower-profile-button", "tower-achievements-button"]) {
+      controls[id].disabled = enabled;
+    }
+    const operations = controls["tower-operations"];
+    for (const tool of operations.children) tool.inert = enabled;
+    if (enabled) {
+      operations.setAttribute("aria-disabled", "true");
+      for (const detail of operations.querySelectorAll("details[open]")) detail.open = false;
+      map.setConstruction({
+        onPoint: point => customBuilderUI.pointAt(point),
+        onHover: point => customBuilderUI.hoverAt(point)
+      });
+      customBuilderUI.show();
+    } else {
+      operations.removeAttribute("aria-disabled");
+      customBuilderUI.hide();
+      map.setConstruction(null);
+      constructionAirport = undefined;
+    }
+  }
+
+  function renderCustomTowerHeading() {
+    renderTowerHeading(customAirport.design.name, window.AirstryAirportBuilder.airportCode, "Custom airport");
+  }
+
+  function refreshConstructionAirport() {
+    const draft = customAirport.toAirport({ allowIncomplete: true });
+    const current = simulation?.getState().airport;
+    constructionAirport = current && JSON.stringify(current) === JSON.stringify(draft) ? current : draft;
+  }
+
+  function openCustomBuilder() {
+    switchTowerMode("custom");
+    progression.flush();
+    cameraKeys.clear();
+    map.cancelVector();
+    dismissTowerSettings();
+    hideTutorialGuide();
+    weatherEffects.silenceThunder();
+    const current = simulation?.getState();
+    if (!current) weatherEffects.reset();
+    refreshConstructionAirport();
+    radioSpeech.suspend(current?.log ?? []);
+    showTowerWindow();
+    renderCustomTowerHeading();
+    controls["edit-custom-airport"].hidden = true;
+    controls["pause-button"].hidden = false;
+    controls["pause-button"].setAttribute("aria-pressed", "true");
+    controls["pause-button"].setAttribute("aria-label", "Simulation paused during construction");
+    controls["pause-icon"].setAttribute("href", "#i-pause");
+    setText("pause-label", "Paused");
+    setText("builder-start", current && !current.gameOver ? "Return to tower" : "Open tower");
+    renderTowerClock(current, localClock("UTC"));
+    setTowerBuilding(true);
+    document.title = "Airstry · Construction";
+    if (customStorageUnavailable) {
+      customBuilderUI.setStatus("This browser could not save your airport.", true);
+    } else if (current && !current.gameOver) {
+      customBuilderUI.setStatus("Applying a changed layout starts a fresh traffic session. Your finances carry over.");
+    }
+  }
+
+  function startCustomTower() {
+    const airport = customAirport.toAirport();
+    if (!airport) return;
+    setTowerBuilding(false);
+    const previous = simulation?.getState();
+    if (previous && !previous.gameOver && JSON.stringify(previous.airport) === JSON.stringify(airport)) {
+      showTower();
+      return;
+    }
+    startAirport(airport, {
+      weather: previous?.weather,
+      weatherMode: previous?.weatherMode,
+      difficulty: previous?.difficulty ?? 35,
+      collisionMode: previous?.collisionMode ?? savedCollisionMode(),
+      incidentRate: previous?.incidentRate ?? savedIncidentRate(),
+      airportIncidentRate: previous?.airportIncidentRate ?? savedIncidentRate(airportIncidentRateStorageKey),
+      touchAndGoEnabled: previous?.touchAndGoEnabled ?? savedTouchAndGoEnabled()
+    }, { spokenRadio: controls["radio-speech"].checked, mapDisplay: "diagram" });
+  }
+
+  function resetCustomAirport() {
+    customAirport.design = new window.AirstryAirportBuilder().design;
+    customProgression = createCustomProgression();
+    progression = customProgression;
+    simulation = undefined;
+    tutorial = undefined;
+    startingTime = undefined;
+    weatherEffects.reset();
+    refreshConstructionAirport();
+    map.setAirport(constructionAirport);
+    saveCustomAirport();
+    renderCustomTowerHeading();
+    renderTowerClock(undefined, localClock("UTC"));
+    setText("builder-start", "Open tower");
+    customBuilderUI.reset();
+    if (customStorageUnavailable) customBuilderUI.setStatus("This browser could not save your airport.", true);
   }
 
   function hasSeenTutorial() {
@@ -788,6 +974,13 @@
     });
   }
 
+  function renderTowerClock(state, format = clockFormat) {
+    const parts = state ? Object.fromEntries(format.formatToParts(startingTime + state.elapsed * 1000)
+      .map(part => [part.type, part.value])) : {};
+    setText("clock", state ? `${parts.hour}:${parts.minute}` : "--:--");
+    setText("clock-zone", parts.timeZoneName || (state ? "LOCAL" : "UTC"));
+  }
+
   function renderTransport(state) {
     controls["pause-button"].disabled = state.gameOver;
     controls["pause-button"].hidden = state.gameOver;
@@ -802,10 +995,7 @@
       button.setAttribute("aria-pressed", Number(button.dataset.speed) === state.speed);
     }
 
-    const parts = Object.fromEntries(clockFormat.formatToParts(startingTime + state.elapsed * 1000)
-      .map(part => [part.type, part.value]));
-    setText("clock", `${parts.hour}:${parts.minute}`);
-    setText("clock-zone", parts.timeZoneName || "LOCAL");
+    renderTowerClock(state);
     setText("session-time", formatElapsed(state.elapsed));
     setText("handled-count", state.stats.handled);
     setText("collision-count", state.stats.collisions);
@@ -2011,7 +2201,7 @@
     setText("profile-departures", profile.departures);
     setText("profile-incursions", profile.incursions);
     setText("profile-airports", profile.managedAirports.length);
-    controls["delete-profile"].hidden = !hasSavedProfile;
+    controls["delete-profile"].hidden = towerMode === "custom" || !hasSavedProfile;
   }
 
   function renderProfileAchievements() {
@@ -2333,8 +2523,9 @@
     if (id === "profile-dialog") {
       if (controls.tower.hidden) refreshInactiveProfile();
       controls["profile-name"].value = progression.profile.name;
-      setText("profile-feedback", profileStorageUnavailable ? "Progress cannot be saved in this browser." : "");
-      controls["profile-feedback"].hidden = !profileStorageUnavailable;
+      const unavailable = towerMode === "custom" ? customStorageUnavailable : profileStorageUnavailable;
+      setText("profile-feedback", unavailable ? "Progress cannot be saved in this browser." : "");
+      controls["profile-feedback"].hidden = !unavailable;
       renderProfile();
     } else if (id === "achievements-dialog") {
       renderProfileAchievements();
@@ -2952,7 +3143,7 @@
   }
 
   function isTowerSuspended() {
-    return controls["tower-settings"].matches(":popover-open") || towerDialogs.some(id => controls[id].open);
+    return isBuilding() || controls["tower-settings"].matches(":popover-open") || towerDialogs.some(id => controls[id].open);
   }
 
   function handleSpaceShortcut(event) {
@@ -2986,8 +3177,10 @@
   function handleCameraKeyDown(event) {
     const key = event.key.toLowerCase();
     if (!cameraDirections.has(key) || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey
-      || controls.tower.hidden || isTowerSuspended() || vectorFlightId || simulation.getState().gameOver
+      || controls.tower.hidden
       || event.target?.closest?.("input, select, textarea, [contenteditable], #music-player, [popovertarget=music-player]")) return;
+    if (isBuilding() ? controls["builder-reset-dialog"].open
+      : isTowerSuspended() || vectorFlightId || simulation.getState().gameOver) return;
     event.preventDefault();
     if (event.repeat || cameraKeys.has(key)) return;
     cameraKeys.add(key);
@@ -3032,6 +3225,7 @@
 
   function handleFlightCommandShortcut(event) {
     if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey || event.ctrlKey || event.metaKey
+      || isBuilding()
       || event.target?.closest?.("input:not([type=range]), select, textarea, [contenteditable], #music-player, [popovertarget=music-player]")) return;
     const key = event.key.toLowerCase();
     // The number row can produce symbols depending on the keyboard layout or Shift state.
@@ -3095,7 +3289,8 @@
       controls["profile-name"].value = progression.profile.name;
       renderProfile();
       controls["profile-feedback"].hidden = false;
-      setText("profile-feedback", name ? (profileStorageUnavailable ? "Progress cannot be saved in this browser." : "Profile saved.")
+      const unavailable = towerMode === "custom" ? customStorageUnavailable : profileStorageUnavailable;
+      setText("profile-feedback", name ? (unavailable ? "Progress cannot be saved in this browser." : "Profile saved.")
         : "Enter a display name.");
     });
     controls["delete-profile"].addEventListener("click", () => {
@@ -3273,7 +3468,7 @@
       });
     }
     controls["tower-settings"].addEventListener("toggle", () => {
-      if (controls.tower.hidden) return;
+      if (controls.tower.hidden || isBuilding()) return;
       const state = simulation.getState();
       renderTransport(state);
       renderRadio(state);
@@ -3284,7 +3479,7 @@
       renderHud(simulation.getState());
     });
     controls["advanced-gameplay-dialog"].addEventListener("close", () => {
-      if (simulation && !controls.tower.hidden) renderHud(simulation.getState());
+      if (simulation && !controls.tower.hidden && !isBuilding()) renderHud(simulation.getState());
     });
     controls["schedule-priority"].addEventListener("click", event => {
       const priority = event.target.closest("button")?.dataset.schedulePriority;
@@ -3331,6 +3526,8 @@
     for (const id of weatherInputs) controls[id].addEventListener("input", editWeatherFields);
 
     controls["new-game"].addEventListener("click", () => openNewGameSetup("new"));
+    controls["custom-airport-button"].addEventListener("click", openCustomBuilder);
+    controls["edit-custom-airport"].addEventListener("click", openCustomBuilder);
     controls["transfer-game"].addEventListener("click", () => openNewGameSetup("transfer"));
     controls["setup-cancel"].addEventListener("click", cancelNewGameSetup);
     document.addEventListener("keydown", event => {
@@ -3344,9 +3541,13 @@
     controls["game-over-dialog"].addEventListener("cancel", event => event.preventDefault());
     for (const id of ["game-over-menu", "game-over-new"]) {
       controls[id].addEventListener("click", () => {
+        const custom = towerMode === "custom";
         controls["game-over-dialog"].close();
         showMenu();
-        if (id === "game-over-new") continueAirport();
+        if (id === "game-over-new") {
+          if (custom) openCustomBuilder();
+          else continueAirport();
+        }
       });
     }
     controls["setup-next"].addEventListener("click", showTowerSetup);
@@ -3552,7 +3753,11 @@
     const delta = lastFrame ? Math.min((now - lastFrame) / 1000, 0.15) : 0;
     lastFrame = now;
     if (controls.tower.hidden) {
-      if (!reducedMotion.matches) renderMenuMap(delta);
+      if (!controls["main-menu"].hidden && !reducedMotion.matches) renderMenuMap(delta);
+    } else if (isBuilding()) {
+      if (controls["builder-reset-dialog"].open) cameraKeys.clear();
+      else if (cameraKeys.size && delta > 0) panCamera(delta);
+      renderGameMap(simulation?.getState() ?? { airport: constructionAirport, flights: [] }, 0, true, customBuilderUI.radarOverlay);
     } else {
       const suspended = isTowerSuspended();
       const state = suspended ? simulation.getState() : simulation.step(delta);
@@ -3573,6 +3778,23 @@
     }
     requestAnimationFrame(animate);
   }
+
+  const customBuilderUI = new window.AirstryAirportBuilderUI({
+    map,
+    model: customAirport,
+    getBalance: () => customProgression.profile.balance,
+    onSpend({ cost, note }) {
+      customProgression.post(window.AirstryAirportBuilder.airportCode, -cost,
+        cost < 0 ? "construction-refund" : "construction", note);
+    },
+    onChange() {
+      refreshConstructionAirport();
+      saveCustomAirport();
+      renderCustomTowerHeading();
+    },
+    onStart: startCustomTower,
+    onReset: resetCustomAirport
+  });
 
   bindControls();
   renderProfileMenu();

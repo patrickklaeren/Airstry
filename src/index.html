@@ -5,26 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#00a8ff">
   <meta name="application-name" content="Airstry">
-  <meta name="description" content="Play Airstry, an endless air traffic control game. Run a real-world airport, clear arrivals and departures, and adapt to changing weather.">
+  <meta name="description" content="Airstry is an open-source airport operations management game. Build or run an airport, coordinate aircraft, dispatch ground crews, and manage your budget.">
   <meta name="robots" content="max-image-preview:large">
-  <title>Airstry | Air Traffic Control Game</title>
+  <title>Airstry | Airport Operations Management Game</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
   <!-- AIRSTRY_CANONICAL -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Airstry">
-  <meta property="og:title" content="Airstry | Air Traffic Control Game">
-  <meta property="og:description" content="Take the tower at a real-world airport. Clear aircraft to taxi, take off, and land as the traffic and weather change.">
+  <meta property="og:title" content="Airstry | Airport Operations Management Game">
+  <meta property="og:description" content="Build your own airport or take charge of a real one. Coordinate traffic, dispatch crews, and keep your airport running.">
   <!-- AIRSTRY_OPEN_GRAPH_URL -->
   <meta property="og:image" content="assets/airstry-social.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="The Airstry title beside San Francisco airport radar showing aircraft and a simulated runway collision.">
+  <meta property="og:image:alt" content="Airstry airport operations management title beside San Francisco airport radar with aircraft and a simulated runway collision.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Airstry | Air Traffic Control Game">
-  <meta name="twitter:description" content="Take the tower at a real-world airport. Clear aircraft to taxi, take off, and land as the traffic and weather change.">
+  <meta name="twitter:title" content="Airstry | Airport Operations Management Game">
+  <meta name="twitter:description" content="Build your own airport or take charge of a real one. Coordinate traffic, dispatch crews, and keep your airport running.">
   <meta name="twitter:image" content="assets/airstry-social.png">
-  <meta name="twitter:image:alt" content="The Airstry title beside San Francisco airport radar showing aircraft and a simulated runway collision.">
+  <meta name="twitter:image:alt" content="Airstry airport operations management title beside San Francisco airport radar with aircraft and a simulated runway collision.">
   <link rel="stylesheet" href="styles.css">
   <script defer src="airports-data.js"></script>
   <script defer src="airports.js"></script>
@@ -39,6 +39,8 @@
   <script defer src="radio-kokoro.js"></script>
   <script defer src="radio-speech.js"></script>
   <script defer src="tutorial.js"></script>
+  <script defer src="airport-builder.js"></script>
+  <script defer src="airport-builder-ui.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -73,6 +75,12 @@
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 11v5m0-8v.1"/></symbol>
     <symbol id="i-profile" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></symbol>
     <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-build" viewBox="0 0 24 24"><path d="M4 19h16M6 19V9h12v10M4 9l8-5 8 5M10 19v-5h4v5"/></symbol>
+    <symbol id="i-tower" viewBox="0 0 24 24"><path d="M6 7h12l-2 5H8L6 7Zm4 5v7m4-7v7M8 19h8M12 7V4"/></symbol>
+    <symbol id="i-runway" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M12 6v2m0 3v2m0 3v2"/></symbol>
+    <symbol id="i-taxiway" viewBox="0 0 24 24"><path d="M5 19v-6a3 3 0 0 1 3-3h8a3 3 0 0 0 3-3V5M5 5v2m14 10v2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="6" y="10" width="12" height="10" rx="2"/><path d="M9 10V7a3 3 0 0 1 6 0v3m-3 4v2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 7 3v5c0 4-2.5 7.5-7 10-4.5-2.5-7-6-7-10V6l7-3Zm-3 9 2 2 4-4"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><path d="m10 3-.7 2.3-1.8 1-2.3-.5-2 3.4 1.6 1.8v2l-1.6 1.8 2 3.4 2.3-.5 1.8 1 .7 2.3h4l.7-2.3 1.8-1 2.3.5 2-3.4-1.6-1.8v-2l1.6-1.8-2-3.4-2.3.5-1.8-1L14 3Z"/><circle cx="12" cy="12" r="3"/></symbol>
   </svg>
 
@@ -82,6 +90,7 @@
       <div id="session-nav" class="session-nav" hidden>
         <div class="masthead-divider"></div>
         <button id="menu-button" class="menu-button" type="button">Main menu</button>
+        <button id="edit-custom-airport" class="menu-button" type="button" aria-controls="airport-builder" hidden><svg class="icon" aria-hidden="true"><use href="#i-build"/></svg><span>Build</span></button>
       </div>
       <div id="airport-info" class="location-heading" hidden>
         <h1 id="airport-title" tabindex="-1"></h1>
@@ -228,7 +237,7 @@
     <section id="menu-panel" class="menu-content" aria-labelledby="menu-title">
       <header class="menu-brand">
         <h1 id="menu-title"><img src="assets/airstry-logo.svg" alt="Airstry" width="250" height="75"></h1>
-        <p>Take control of arrivals, departures, and ground traffic at real-world airports.</p>
+        <p>Build your own airport or take charge of a real one. Coordinate traffic, dispatch crews, and manage your budget.</p>
       </header>
       <div class="menu-actions">
         <div class="menu-session-actions">
@@ -236,6 +245,7 @@
           <button id="new-game" class="primary-button menu-action" type="button" aria-controls="menu-setup"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>New game<svg class="icon menu-action-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
           <button id="resume-game" class="primary-button menu-action" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span id="resume-game-label">Continue</span><svg class="icon menu-action-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
           <button id="transfer-game" class="secondary-button menu-action" type="button" aria-controls="menu-setup" hidden><svg class="icon" aria-hidden="true"><use href="#i-takeoff"/></svg>Transfer airport</button>
+          <button id="custom-airport-button" class="secondary-button menu-action" type="button" aria-controls="airport-builder"><svg class="icon" aria-hidden="true"><use href="#i-build"/></svg><span id="custom-airport-label">Build an airport</span><svg class="icon menu-action-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
         </div>
         <div class="menu-options">
           <button id="profile-button" class="secondary-button menu-action" type="button" aria-haspopup="dialog" aria-controls="profile-dialog"><svg class="icon" aria-hidden="true"><use href="#i-profile"/></svg>Profile</button>
@@ -246,7 +256,7 @@
         </div>
       </div>
       <nav class="menu-project-links" aria-label="Airstry project">
-        <a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.6 (opens in a new tab)">What’s changed <span class="airport-code">v0.6</span> <span aria-hidden="true">↗</span></a>
+        <a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.7 (opens in a new tab)">What’s changed <span class="airport-code">v0.7</span> <span aria-hidden="true">↗</span></a>
         <a id="source-link" href="https://github.com/patrickklaeren/Airstry" target="_blank" rel="noopener" aria-label="Open source on GitHub (opens in a new tab)">Open source on GitHub <span aria-hidden="true">↗</span></a>
       </nav>
     </section>
@@ -595,6 +605,64 @@
     </aside>
 
     <div id="map-attribution" class="map-attribution" hidden></div>
+
+    <section id="airport-builder" class="airport-builder" aria-labelledby="airport-builder-title" hidden>
+      <div class="builder-overlays">
+        <header class="builder-toolbar">
+          <div class="builder-heading map-overlay">
+            <h2 id="airport-builder-title" tabindex="-1">Construction</h2>
+            <span class="builder-balance"><span>Available funds</span><strong id="builder-balance">$100,000</strong></span>
+            <button id="builder-start" class="primary-button" type="button" aria-describedby="builder-readiness-title" disabled>Open tower</button>
+          </div>
+          <div class="builder-site-controls">
+            <button id="builder-catalog-jump" class="secondary-button map-overlay" type="button" aria-expanded="false" aria-controls="builder-catalog-panel">Build tools</button>
+            <button id="builder-select" class="secondary-button map-overlay" type="button" aria-pressed="false">Select</button>
+            <button id="builder-cancel" class="secondary-button map-overlay" type="button" disabled>Cancel placement</button>
+            <div class="builder-zoom map-overlay" role="group" aria-label="Radar zoom">
+              <button id="builder-zoom-out" class="icon-button" type="button" aria-label="Zoom out" title="Zoom out"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
+              <button id="builder-zoom-in" class="icon-button" type="button" aria-label="Zoom in" title="Zoom in"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+            </div>
+          </div>
+        </header>
+        <aside id="builder-catalog-panel" class="builder-catalog map-overlay" aria-labelledby="builder-catalog-title">
+          <h3 id="builder-catalog-title">Build tools</h3>
+          <label class="builder-name">Airport name<input id="builder-name" type="text" maxlength="48" autocomplete="off"></label>
+          <div id="builder-catalog" class="builder-catalog-list"></div>
+          <button id="builder-reset" class="text-button builder-reset" type="button" aria-haspopup="dialog" aria-controls="builder-reset-dialog" hidden>Reset airport</button>
+        </aside>
+        <div class="builder-map-viewport" aria-hidden="true"></div>
+        <div class="builder-bottom-widgets">
+          <div class="builder-feedback map-overlay">
+            <p id="builder-instruction"></p>
+            <p id="builder-status" class="panel-note" role="status"></p>
+            <div id="builder-inspector" class="builder-inspector" hidden>
+              <div>
+                <h3 id="builder-selection"></h3>
+                <p id="builder-selection-detail" class="panel-note"></p>
+              </div>
+              <div class="builder-inspector-actions">
+                <button id="builder-unlock" class="primary-button" type="button" hidden>Unlock</button>
+                <button id="builder-upgrade" class="primary-button" type="button" hidden>Upgrade</button>
+                <button id="builder-remove" class="secondary-button" type="button" hidden>Remove</button>
+              </div>
+            </div>
+          </div>
+          <details class="builder-readiness map-overlay">
+            <summary id="builder-readiness-title">Required before opening</summary>
+            <ul id="builder-issues"></ul>
+          </details>
+        </div>
+      </div>
+      <dialog id="builder-reset-dialog" class="dialog" aria-labelledby="builder-reset-title" aria-describedby="builder-reset-note">
+        <header class="dialog-heading">
+          <div><h2 id="builder-reset-title">Reset your custom airport?</h2><p id="builder-reset-note">This permanently deletes your custom layout and career progress. Your next build starts with $100,000.</p></div>
+        </header>
+        <form class="dialog-footer" method="dialog">
+          <button class="secondary-button" value="cancel" type="submit" autofocus>Cancel</button>
+          <button class="secondary-button danger-button" value="reset" type="submit">Reset airport</button>
+        </form>
+      </dialog>
+    </section>
   </main>
 
   <dialog id="advanced-gameplay-dialog" class="dialog advanced-gameplay-dialog" aria-labelledby="advanced-gameplay-title">
@@ -975,8 +1043,9 @@
   </dialog>
 
   <dialog id="about-dialog" class="dialog help-dialog" aria-labelledby="about-title">
-    <div class="dialog-heading"><div><h2 id="about-title">About Airstry</h2><p>Airstry is an endless tower management game set at real-world airports. Keep traffic moving by clearing aircraft for takeoff, landing, and taxi.</p></div><button class="icon-button dialog-close" type="button" data-close="about-dialog" aria-label="Close about Airstry"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
-    <div class="help-section"><h3>Airports and conditions</h3><p>Airport locations and runways come from OurAirports. The game simulates weather and aircraft movements, with traffic levels set by your chosen difficulty.</p></div>
+    <div class="dialog-heading"><div><h2 id="about-title">About Airstry</h2><p>Airstry is an open-source airport operations management game. Build an airport or take charge of a real-world one.</p></div><button class="icon-button dialog-close" type="button" data-close="about-dialog" aria-label="Close about Airstry"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div class="help-section"><h3>Build your airport</h3><p>Start with $100,000. Connect your gates to a runway, then unlock and upgrade facilities to improve operations as your airport grows.</p></div>
+    <div class="help-section"><h3>Run airport operations</h3><p>Coordinate arrivals and departures, maintain runways, send crews to clear snow and debris, and balance expenses against flight fees and airline leases. Real-world airport locations and runways come from OurAirports.</p></div>
     <section class="help-section" aria-labelledby="music-credits-title">
       <h3 id="music-credits-title">Music from Pixabay</h3>
       <ul class="music-credits">
@@ -986,14 +1055,15 @@
         <li><strong>Lo-fi.</strong> Music by <a href="https://pixabay.com/users/osynthw-50380892/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=641460">Osynthw</a> from <a href="https://pixabay.com/music//?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=641460">Pixabay</a></li>
       </ul>
     </section>
-    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.6 (opens in a new tab)">What’s changed in 0.6 <span aria-hidden="true">↗</span></a></p>
+    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.7 (opens in a new tab)">What’s changed in 0.7 <span aria-hidden="true">↗</span></a></p>
     <form method="dialog"><button class="primary-button" type="submit">Done</button></form>
   </dialog>
 
   <dialog id="help-dialog" class="dialog help-dialog" aria-labelledby="help-title">
-    <div class="dialog-heading"><div><h2 id="help-title">Working the tower</h2><p>Select an aircraft on the radar or in Traffic to issue its next clearance. Focus the radar or a flight in Traffic to cycle aircraft with <kbd>Tab</kbd> and <kbd>Shift+Tab</kbd>. Press <kbd>Esc</kbd> to move to the clearance controls.</p></div><button class="icon-button dialog-close" type="button" data-close="help-dialog" aria-label="Close instructions"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div class="dialog-heading"><div><h2 id="help-title">Run your airport</h2><p>Select an aircraft on the radar or in Traffic to issue its next clearance. Focus the radar or a flight in Traffic to cycle aircraft with <kbd>Tab</kbd> and <kbd>Shift+Tab</kbd>. Press <kbd>Esc</kbd> to move to the clearance controls.</p></div><button class="icon-button dialog-close" type="button" data-close="help-dialog" aria-label="Close instructions"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <button id="tutorial-restart" class="secondary-button" type="button" aria-controls="tutorial-guide" hidden>Restart tutorial</button>
-    <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-wind"/></svg>Before you start</h3><p>Choose an airport and check its starting weather and suggested runways. Open <strong>Advanced</strong> to select one or more runways for arrivals and departures. Choose your traffic difficulty and collision mode before starting.</p></div>
+    <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-build"/></svg>Build an airport</h3><p>Use your $100,000 starting budget to place a terminal, control tower, and at least three gates. Draw a taxiway network from the gates to a runway threshold. Check the readiness panel, then select <strong>Open tower</strong>.</p><p>Select <strong>Build</strong> to pause traffic and edit on the same radar. Unlock, build, and upgrade facilities to add services. Your custom airport has its own save and finances.</p></div>
+    <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-wind"/></svg>Start at a real-world airport</h3><p>Choose an airport and check its starting weather and suggested runways. Open <strong>Advanced</strong> to select one or more runways for arrivals and departures. Choose your traffic difficulty and collision mode before starting.</p></div>
     <div class="help-section">
       <h3><svg class="icon departure-text" aria-hidden="true"><use href="#i-takeoff"/></svg>Departures</h3>
       <ol class="help-steps">
@@ -1024,7 +1094,7 @@
       <p>While the runway is occupied, use another runway, hold arrivals, or send an aircraft around. You can still clear an aircraft to land on the occupied runway. A touchdown there while the emergency aircraft is on the runway causes a collision.</p>
     </div>
     <div class="help-section"><h3>Airport incidents</h3><p>Drone sightings, bird activity, disabled vehicles, and other hazards can halt taxiing, takeoffs, and landings for up to 30 simulated seconds. Use the countdown to plan approaches or assign holding to arriving traffic.</p><p>Debris closes the affected runway until a crew removes it. Open <strong>Operations → Runway debris</strong> and pay to dispatch a cleanup vehicle. Use an open runway while the crew works. Set the frequency or turn airport incidents off in Advanced gameplay.</p></div>
-    <div class="help-section"><h3>Snow plowing</h3><p>Snow builds up on runways until they close. Open <strong>Operations</strong> to check each runway and pay for plowing. The crew closes one runway at a time for up to 60 simulated seconds. Use open runways or hold arrivals until a runway reopens.</p></div>
+    <div class="help-section"><h3>Snow plowing</h3><p>Snow builds up on runways until they close. Open <strong>Operations</strong> to check each runway and pay for plowing. The crew closes one runway at a time for up to 60 simulated seconds. Use open runways or hold arrivals until a runway reopens.</p><p>At a custom airport, build an <strong>Airport operations center</strong> and connect it to the taxiway network to send out plows and debris crews.</p></div>
     <div class="help-section"><h3>Ground traffic</h3><p>Taxiing aircraft slow down and queue behind traffic on their route. They follow automatically when the traffic ahead moves. Use <strong>Return to stand</strong> to send a departure back to a reachable, free stand.</p></div>
     <div class="help-section"><h3>Runway incursions</h3><p>When two or more aircraft occupy the same runway at once, an incursion is recorded in Traffic and the radio log. Incursions lower your rating. Handling flights successfully raises it.</p></div>
     <div class="help-section"><h3>Airport finances</h3><p>Completed runway movements earn service fees. Incursions, missed arrival slots, and missed commercial departure deadlines incur charges. In the <strong>Airport</strong> panel, choose <strong>Finances</strong> to see your balance, forecast, and transactions.</p><p>Choose <strong>Manage airport</strong> to repair runways, invest in shops and staff, and negotiate airline gate leases. Successful movements improve your airport reputation. Incursions and delays lower it. A stronger reputation helps you negotiate higher rent across more rounds.</p></div>

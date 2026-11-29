@@ -3,26 +3,41 @@
 </h1>
 
 <p align="center">
-  An endless air traffic control and airport management game set at real-world airports.
+  An airport operations management game. Build your own airfield or run a real-world airport, manage flights, and keep the airport earning.
 </p>
 
 <p align="center">
   <a href="#play">Play</a> ·
+  <a href="#build-an-airport">Build an airport</a> ·
   <a href="#airport-management">Airport management</a> ·
   <a href="#build-and-host">Build and host</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#license">License</a>
 </p>
 
-[![Airstry’s San Francisco tower showing raised terminals, a 737 flying a base approach, and airport income](docs/images/tower.png)](docs/images/tower.png)
+[![Maple Point’s radar in dark mode, with a glazed control tower, departures at the stands, and the Airport and Traffic panels](src/assets/releases/0.7/custom-airport-operations.png)](src/assets/releases/0.7/custom-airport-operations.png)
 
 ## Play
 
-Open [`src/index.html`](src/index.html) in a recent browser. Choose **New game**, search for an airport by name, city, or code, and configure your tower. The bundled data covers more than 13,000 airports. Choose **Airport diagram** to play offline, or use the street map to see nearby roads and places.
+Open [`src/index.html`](src/index.html) in a recent browser. Start a custom airport from a blank site or take over a real-world airport. The main menu’s **What’s changed** link opens the [Airstry 0.7 release notes](src/whats-changed.html).
+
+### Build an airport
+
+Choose **Build an airport** to start with **$100,000**. Name your airport and place a terminal, a control tower, at least three gates, a connected taxiway network, and a runway at least 700 m long. Place the gates beside a terminal and close enough to connect to a taxiway. Connect a taxiway to at least one end of each runway.
+
+Runways cost **$20 per metre** and taxiways cost **$11 per metre**. Pick two endpoints to see the price as you plan. Use **Select** to inspect a building, pay for an upgrade, or remove a piece for half its original construction cost. Choose **Open tower** once the layout meets the requirements.
+
+**Build** pauses a running custom tower and opens construction tools on the same radar at the current pan and zoom. **Return to tower** resumes traffic if the layout is unchanged. Applying a layout change starts fresh traffic and carries over your finances. Custom airports show terminals with skylights and glazed façades alongside tapered control towers with octagonal cabs.
+
+[![Building Maple Point on the shared radar with a terminal, tower, three linked gates and runway, with the construction budget visible](src/assets/releases/0.7/airport-construction.png)](src/assets/releases/0.7/airport-construction.png)
+
+### Run a real-world airport
+
+Choose **New game**, search for an airport by name, city, or code, and configure your tower. The bundled data covers more than 13,000 airports. Choose **Airport diagram** to play offline, or use the street map to see nearby roads and places.
 
 Setup suggests runways based on wind. You can activate multiple arrival and departure runways, adjust the weather, and choose a traffic difficulty and collision mode. **Realistic** ends the session at the first collision. **Passive** lets the session continue after a collision. Set **Aircraft incidents** and **Airport incidents** independently to Off, Low, Medium, or High, and choose whether to allow **GA touch-and-go training**. These settings are also available in **Settings → Advanced gameplay** during play.
 
-The interactive tutorial uses your live tower and highlights the controls as you work through clearances and airport operations. Restart it from **Settings → How to play → Restart tutorial**. The main menu’s **What’s changed** link opens the [Airstry 0.6 release notes](src/whats-changed.html).
+The interactive tutorial uses your live tower and highlights the controls as you work through clearances and airport operations. Restart it from **Settings → How to play → Restart tutorial**.
 
 ### Work the tower
 
@@ -50,20 +65,33 @@ Open **Music** from the main menu or the tower header and pick a tile for hip-ho
 | `F` | Hold a taxiing aircraft or send an arrival around |
 | `G` | Start assigning a heading |
 | `Esc` | Cancel heading selection |
+| Arrow keys, `Enter` | Move the build cursor, then place or select a piece while focused on the radar in Build mode |
 
 ## Airport management
 
-Your controller profile starts with **$25,000**. Takeoffs and landings earn fees. Incursions and commercial aircraft delays cost money and can hurt airport reputation. Gate leases provide recurring rent, and airlines consider their relationship with your airport when negotiating or renewing a contract.
+Takeoffs and landings earn fees. Incursions and flight delays cost money and can hurt airport reputation. Gate leases provide recurring rent, and airlines consider their relationship with your airport when negotiating or renewing a contract. A real-world assignment begins with **$25,000**. At a custom airport, construction and operations draw from one balance.
 
 The **Airport** panel shows your active airline contract count alongside your balance. Expand it to open **Finances** or **Manage airport** and review your transactions, forecast, maintenance crews, terminal shops, and leases.
 
 Worn runway surfaces can cause missed approaches. The tower alerts you at **35%** runway condition and links directly to maintenance. At **25%** or below, the runway closes and can interrupt traffic and recurring income. In **Runway maintenance**, choose the condition you want to restore and check the price before paying. A partial repair can reopen a runway when your budget is tight.
 
-Your saved profile continues at its assigned airport. Transferring to another airport resets the balance and reputation, and the new airport starts with fresh facilities and contracts. Your name, career record, and achievements carry over.
+Your custom layout, finances, and career progress save separately from your real-world career. Choose **Continue building** to reopen your saved layout. Your real-world profile continues at its assigned airport. Transferring to another real-world airport resets the balance and reputation, and the new airport starts with fresh facilities and contracts. Your name, career record, and achievements carry over.
 
 | Airport finances | Airline negotiations |
 | --- | --- |
 | [![Airstry finances showing an income chart, an operating forecast, and an itemized ledger](src/assets/releases/0.2/finances.png)](src/assets/releases/0.2/finances.png) | [![Japan Airlines gate lease negotiation showing counteroffers, walk-away risk, and projected net revenue](src/assets/releases/0.2/airline-contracts.png)](src/assets/releases/0.2/airline-contracts.png) |
+
+### Custom airport services
+
+Pay to unlock a facility type, then select a site and pay to build it. Hangars, airport operations centers, and fire stations need taxiway access. Police stations can also serve the airport from near a terminal.
+
+| Facility | Operational effect |
+| --- | --- |
+| Airport operations center | Enables paid snow plowing and debris cleanup. Upgrades speed up the crews. |
+| Fire station | Sends local crews to aircraft emergencies and shortens the response. Off-site crews respond if you have yet to build a station. |
+| Police station | Shortens drone and wildlife movement holds. |
+| Hangar | Speeds up general aviation pushback. |
+| Terminal and control tower | Terminal upgrades give commercial departures more time on the ground. Tower upgrades give earlier collision warnings. |
 
 ## Build and host
 
@@ -101,20 +129,21 @@ Set `AIRSTRY_PUBLIC_URL` to your public address to populate canonical and social
 
 AI generated or assisted with approximately 99% of Airstry’s development.
 
-[`src/index.html`](src/index.html) loads classic scripts in dependency order. The interface sends player clearances to the simulation and renders each flight’s current status, route, and radio calls. The world and radar use airport-local coordinates. Camera movement and zoom are handled in the renderer.
+[`src/index.html`](src/index.html) loads classic scripts in dependency order. The interface sends player clearances to the simulation and renders each flight’s current status, route, and radio calls. Construction and traffic share airport-local coordinates, a Canvas radar, and a camera.
 
 | Source | Responsibility |
 | --- | --- |
-| [`src/simulation.js`](src/simulation.js) | Flight states, clearances, approach geometry, taxi routing, weather, incidents, and traffic spawning |
+| [`src/simulation.js`](src/simulation.js) | Flight states, clearances, approach geometry, taxi routing, weather, incidents, and airport service dispatch |
 | [`src/app.js`](src/app.js) | Menu, tower controls, keyboard shortcuts, HUD, dialogs, and persistence wiring |
-| [`src/airport-map.js`](src/airport-map.js) | Canvas 2D radar, aircraft and airport drawing, camera, cached terrain, and click targets |
+| [`src/airport-map.js`](src/airport-map.js) | Canvas 2D radar, aircraft and isometric buildings, camera, cached terrain, and click targets |
 | [`src/airports.js`](src/airports.js) and [`src/airports-data.js`](src/airports-data.js) | Airport search, runway and diagram geometry, and diversion alternates from the bundled snapshot |
+| [`src/airport-builder.js`](src/airport-builder.js) and [`src/airport-builder-ui.js`](src/airport-builder-ui.js) | Construction costs, fit and connectivity checks, facility upgrades, layout conversion for the simulation, and build controls |
 | [`src/progression.js`](src/progression.js) | Controller profiles, transactions, runway wear and maintenance, airline leases, and negotiations |
 | [`src/tutorial.js`](src/tutorial.js) | Live tutorial steps and the version used to store completion |
 | [`src/openmap.js`](src/openmap.js) and [`src/street-map.js`](src/street-map.js) | Optional street-map vector tiles and basemap rendering |
 | [`src/radio-speech.js`](src/radio-speech.js) and [`src/radio-kokoro.js`](src/radio-kokoro.js) | Browser speech, radio effects, and optional Kokoro speech synthesis in a worker |
 
-Profiles, preferences, and tutorial completion use browser `localStorage`. The current flights and their clearances live in memory. Continuing after a reload starts a fresh tower session at the saved airport with its economic progress. The optional Kokoro voice pack downloads about 118 MB to IndexedDB and generates speech locally once installed.
+The custom layout, airport profiles, preferences, and tutorial completion use browser `localStorage`. The current flights and their clearances live in memory. Continuing after a reload starts a fresh tower session at the saved airport with its economic progress. The optional Kokoro voice pack downloads about 118 MB to IndexedDB and generates speech locally once installed.
 
 ### Verify a change
 
@@ -123,10 +152,12 @@ Use Node.js to check the syntax of the JavaScript files you changed.
 ```sh
 node --check src/simulation.js
 node --check src/airport-map.js
+node --check src/airport-builder.js
+node --check src/airport-builder-ui.js
 node --check src/app.js
 ```
 
-For gameplay changes, start a tower in **Airport diagram** mode and verify the flight state, radar route, and radio log through the normal controls. For interface changes, check both themes and a narrow viewport. The [development guide](docs/DEVELOPMENT.md) covers verification and Docker deployment. See the [UI guidelines](docs/UI-GUIDELINES.md) for styling and interaction conventions.
+For gameplay changes, start a tower in **Airport diagram** mode and verify the flight state, radar route, and radio log through the normal controls. For construction changes, build a connected layout, check the ledger and readiness requirements, then switch to tower mode and reload the save. For interface changes, check both themes and a narrow viewport. The [development guide](docs/DEVELOPMENT.md) covers verification and Docker deployment. See the [UI guidelines](docs/UI-GUIDELINES.md) for styling and interaction conventions.
 
 ## License
 

@@ -522,7 +522,9 @@
     post(icao, amount, kind, note) {
       const { profile } = this;
       profile.balance += amount;
-      if (amount > 0) {
+      if (kind === "construction-refund") {
+        profile.expenses = Math.max(0, profile.expenses - amount);
+      } else if (amount > 0) {
         profile.income += amount;
         profile.career.earnings += amount;
         const time = Math.floor(profile.elapsed / PAYMENT_INTERVAL) * PAYMENT_INTERVAL;
