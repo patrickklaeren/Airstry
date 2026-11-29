@@ -3,5 +3,6 @@
 !LICENSE
 !docker/
 !docker/configure-public-url.sh
+!docker/nginx.conf
 !src/
 !src/**

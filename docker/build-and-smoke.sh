@@ -10,8 +10,20 @@ trap 'docker rm --force "$container" >/dev/null' EXIT
 base_url="http://$(docker port "$container" 80/tcp)"
 
 download() {
+  local url_path=$1
+  shift
   curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-connrefused \
-    --max-time 5 "$base_url$1"
+    --max-time 5 "$@" "$base_url$url_path"
+}
+
+check_route() {
+  local url_path=$1 expected_status=$2 expected_type=${3:-} response status content_type
+  response=$(download "$url_path" --no-fail --head --output /dev/null --write-out '%{http_code} %{content_type}')
+  read -r status content_type <<< "$response"
+  if [[ "$status" != "$expected_status" || ( -n "$expected_type" && "${content_type%%;*}" != "$expected_type" ) ]]; then
+    printf 'Unexpected response for %s: %s\n' "$url_path" "$response" >&2
+    return 1
+  fi
 }
 
 check_asset() {
@@ -21,8 +33,11 @@ check_asset() {
 
 check_page() {
   local url_path=$1 source_file=$2 html asset
+  check_route "$url_path" 200 text/html
   html=$(download "$url_path")
-  printf '%s\n' "$html" | sed -E 's/\?v=[0-9a-f]{64}"/"/g' | cmp - "src/$source_file"
+  printf '%s\n' "$html" | sed -E 's/\?v=[0-9a-f]{64}"/"/g' |
+    cmp - <(sed -e 's@href="whats-changed\.html"@href="whats-changed"@g' \
+                -e 's@href="index\.html"@href="./"@g' "src/$source_file")
 
   local -a assets
   mapfile -t assets < <(printf '%s\n' "$html" |
@@ -35,7 +50,10 @@ check_page() {
 }
 
 check_page / index.html
-check_page /whats-changed.html whats-changed.html
+check_page /whats-changed whats-changed.html
+check_route /index.html 200 text/html
+check_route /whats-changed.html 200 text/html
+check_route /missing-page 404
 for asset in \
     assets/airstry-logo.svg assets/favicon.svg assets/airstry-social.png assets/roboto.woff2 \
     assets/music/hiphop1.mp3 assets/music/funk1.mp3 assets/music/house1.mp3 assets/music/lofi1.mp3 \
