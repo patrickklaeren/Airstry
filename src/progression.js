@@ -12,6 +12,8 @@
   const STAFF_WAGE = 340;
   const DELAY_FEE = 425;
   const INCURSION_FEE = 1800;
+  const EMERGENCY_RESPONSE_FEE = 2000;
+  const RUNWAY_CLEANUP_FEE = 1250;
   const STARTING_AIRPORT_REPUTATION = 65;
   const BID_MINIMUM = 50;
   const BID_MAXIMUM = 100;
@@ -551,6 +553,15 @@
         if (flight?.kind === "commercial" && flight.airlineCode) affected.add(flight.airlineCode);
       }
       for (const prefix of affected) this.changeReputation(airport, prefix, -20);
+      this.save();
+    }
+
+    recordEmergencyResponse(icao, flight) {
+      const airport = this.airportState(icao);
+      if (!airport) return;
+      const callsign = flight?.callsign || "Emergency aircraft";
+      this.post(icao, -EMERGENCY_RESPONSE_FEE, "emergency-response", `Emergency services · ${callsign}`);
+      this.post(icao, -RUNWAY_CLEANUP_FEE, "runway-cleanup", `Runway cleanup · ${callsign}`);
       this.save();
     }
 

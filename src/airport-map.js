@@ -25,9 +25,12 @@
     taxiwayLabelEdge: '#c8af85',
     taxiPreview: '#8250df',
     taxiChoice: '#0969a9',
-    terminal: '#cbd6df',
+    terminalRoofLight: '#dce5ec',
+    terminalRoofShade: '#bdccd8',
+    terminalWall: '#a2b3c1',
+    terminalWallShade: '#8d9fb0',
     terminalEdge: '#889bab',
-    terminalStripe: '#59636e1f',
+    terminalShadow: '#526b7c1c',
     gate: '#677888',
     runwayActive: '#53677f',
     runway: '#778698',
@@ -67,9 +70,12 @@
     taxiwayLabelEdge: '#8e7854',
     taxiPreview: '#bc8cff',
     taxiChoice: '#7bd5ff',
-    terminal: '#384b5c',
-    terminalEdge: '#819bad',
-    terminalStripe: '#82a9ca29',
+    terminalRoofLight: '#4a6072',
+    terminalRoofShade: '#384c5d',
+    terminalWall: '#2d3e4c',
+    terminalWallShade: '#253440',
+    terminalEdge: '#6b8296',
+    terminalShadow: '#080f1840',
     gate: '#9aafbf',
     runwayActive: '#334b62',
     runway: '#46596b',
@@ -86,23 +92,112 @@
     collisionBadge: '#4d2029'
   };
   const MONO = '"SFMono-Regular", Consolas, "Liberation Mono", monospace';
-  const airStatuses = new Set(['approaching', 'climbing', 'handoff-ready', 'going-around']);
+  // Outline points trace the right side of the aircraft, from nose to tail.
+  // Nacelles are paired across the fuselage. Each propeller is [x, y, half span].
+  const aircraftModels = {
+    highWingPiston: {
+      types: ['C172'], size: 0.82,
+      outline: [[0, -9.5], [1.5, -8.2], [1.7, -4], [8.1, -4], [8.5, -3.4], [8.3, -1.4],
+        [1.5, -1.1], [1.2, 5.6], [3.8, 6.5], [3.8, 8.1], [0, 7.5]],
+      propellers: [[0, -9.9, 3.2]]
+    },
+    lowWingPiston: {
+      types: ['PA28', 'SR22', 'BE36', 'DA40'], size: 0.82,
+      outline: [[0, -9.5], [1.5, -8.3], [1.8, -3.3], [8.5, -2], [8.8, -1], [8.4, 0.7],
+        [1.7, 0.6], [1.1, 5.5], [3.8, 6.7], [3.8, 8.2], [0, 7.4]],
+      propellers: [[0, -9.9, 3.2]]
+    },
+    singleTurboprop: {
+      types: ['C208'], size: 0.95,
+      outline: [[0, -10.1], [1.7, -9], [2.2, -4.1], [9.1, -4], [9.5, -3.2], [9.1, -0.4],
+        [2.1, 0.2], [1.4, 5.4], [4.7, 6.2], [4.6, 8.3], [0, 7.5]],
+      propellers: [[0, -10.5, 3.7]]
+    },
+    twinPiston: {
+      types: ['BE58'], size: 0.87,
+      outline: [[0, -9.5], [1.6, -8.4], [1.8, -2.8], [8.9, -2.3], [9.3, -1.2], [8.9, 0.6],
+        [1.7, 0.4], [1.1, 5.6], [4, 6.8], [3.9, 8.3], [0, 7.5]],
+      nacelles: [[3.8, -5.5, 2.4, 7]],
+      propellers: [[3.8, -5.9, 2.4]]
+    },
+    longWingTwinPiston: {
+      types: ['DA42'], size: 0.87,
+      outline: [[0, -9.6], [1.45, -8.2], [1.65, -3.5], [10.5, -2.8], [10.8, -1.9], [10.5, -0.45],
+        [1.5, 0], [1.1, 6.4], [3.2, 7.1], [3.2, 8.6], [0, 8.25]],
+      nacelles: [[4, -5.6, 2.2, 7.6]],
+      propellers: [[4, -6, 2.5]]
+    },
+    regionalTurboprop: {
+      types: ['SF34'], size: 0.94,
+      outline: [[0, -10.6], [1.8, -9.4], [2.1, -3.2], [10.6, -2.8], [11, -1.8], [10.6, 0.4],
+        [2, 1.2], [1.5, 6.3], [4.6, 7.5], [4.5, 9.6], [0, 8.7]],
+      nacelles: [[4.9, -6.2, 3, 8.4]],
+      propellers: [[4.9, -6.6, 3.1]]
+    },
+    highWingTurboprop: {
+      types: ['DH8D'], size: 1,
+      outline: [[0, -11.9], [1.7, -10.8], [2, -4], [11.2, -4.1], [11.5, -3.2], [11.2, -1.3],
+        [1.9, -0.3], [1.3, 7.8], [4.3, 9.2], [4.3, 10.8], [0, 10.2]],
+      nacelles: [[5, -7, 2.9, 8.5]],
+      propellers: [[5, -7.4, 3.1]]
+    },
+    regionalJet: {
+      types: ['E175', 'A220'], size: 0.93,
+      outline: [[0, -11], [1.7, -9.8], [2, -3.5], [8.7, 0.6], [8.9, 2.6], [1.9, 1.3],
+        [1.6, 6.3], [4.6, 8], [4.5, 9.6], [0, 8.7]],
+      nacelles: [[4, -3.5, 2.5, 5.7]]
+    },
+    rearEngineJet: {
+      types: ['CRJ7'], size: 0.94,
+      outline: [[0, -11.3], [1.55, -10], [1.75, -2.65], [8.6, 0.65], [8.7, 2.7], [1.75, 1.65],
+        [1.55, 7.1], [4.1, 8.1], [4.1, 10], [0, 9.4]],
+      nacelles: [[2.65, 3.5, 2.3, 4.8]]
+    },
+    narrowbody: {
+      types: ['B737', 'B738', 'B739', 'A320', 'A321'], size: 1,
+      outline: [[0, -10.8], [1.8, -9.5], [2.2, -3.1], [9.1, 0.8], [9.1, 2.8], [2.1, 1.6],
+        [1.8, 6.1], [4.8, 8.1], [4.6, 9.6], [0, 8.5]],
+      nacelles: [[4.4, -4.5, 2.8, 6]]
+    },
+    widebody: {
+      types: ['B77W', 'B789'], size: 1.07,
+      outline: [[0, -11.6], [2.05, -10], [2.5, -3.8], [10.1, 0.65], [11, 2.9], [2.35, 1.55],
+        [2.05, 6.5], [5.3, 8.5], [5.1, 10.1], [0, 8.95]],
+      nacelles: [[5.1, -4.9, 3.15, 6.8]]
+    },
+    fourEngineJet: {
+      types: ['A388'], size: 1.1,
+      outline: [[0, -11.75], [2.4, -10.55], [2.9, -3.9], [10.8, 0.2], [11.5, 2.5], [2.7, 1.5],
+        [2.45, 6.6], [5.8, 8.5], [5.5, 10.3], [0, 9.2]],
+      nacelles: [[4.55, -4.6, 2.5, 6.4], [8.1, -2.9, 2.45, 5.9]]
+    }
+  };
+  const aircraftModelByType = new Map(Object.values(aircraftModels)
+    .flatMap(model => model.types.map(type => [type, model])));
+  const aircraftGlyphs = new WeakMap();
+  const airStatuses = new Set(['approaching', 'climbing', 'handoff-ready', 'going-around', 'diverting']);
   const groundStatuses = new Set(['at-gate', 'pushing-back', 'ready-to-taxi', 'taxiing-in', 'taxiing-out', 'taxiing-to-point', 'returning-to-hold']);
   const waitingStatuses = new Set(['holding-short', 'runway-exit', 'taxi-held', 'at-taxi-point']);
   const completedStatuses = new Set(['parked', 'handed-off']);
   const rejectedTakeoffStatuses = new Set(['rejecting-takeoff', 'takeoff-rejected', 'vacating-runway']);
   const disruptions = {
     goAround: { label: 'GO-AROUND', color: 'goAround', fill: 'goAroundBadge' },
+    diversion: { label: 'DIVERTING', color: 'goAround', fill: 'goAroundBadge' },
     missedApproach: { label: 'MISSED APPROACH', color: 'waiting', fill: 'waitingBadge' },
     rejectedTakeoff: { label: 'TAKEOFF REJECTED', color: 'waiting', fill: 'waitingBadge' }
   };
   const handoffFadeDuration = 1000;
   const collisionEffectDuration = 1250;
+  const cameraEdgeMargin = 48;
   const vectorMinimumLength = 12;
   const radians = Math.PI / 180;
   const clamp = (value, minimum, maximum) => Math.min(Math.max(value, minimum), maximum);
   const labelScale = value => Number.isFinite(value) ? clamp(value, 0.75, 2) : 1;
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const polygonWinding = points => Math.sign(points.reduce((area, start, index) => {
+    const end = points[(index + 1) % points.length];
+    return area + start.x * end.y - start.y * end.x;
+  }, 0));
   const overlaps = (a, b, gap) => a.left - gap < b.right && a.right + gap > b.left &&
     a.top - gap < b.bottom && a.bottom + gap > b.top;
   const contains = (bounds, point, padding = 0) => point.x >= bounds.left - padding && point.x <= bounds.right + padding &&
@@ -113,6 +208,36 @@
     (destination.kind === 'runway'
       ? options.runway === destination.id
       : !options.taxiways || options.taxiways.includes(destination.id)));
+
+  function aircraftGlyph(model) {
+    const cached = aircraftGlyphs.get(model);
+    if (cached) return cached;
+
+    const body = new Path2D();
+    const { outline, nacelles = [], propellers = [] } = model;
+    body.moveTo(...outline[0]);
+    for (const [x, y] of outline.slice(1)) body.lineTo(x, y);
+    for (let index = outline.length - 2; index > 0; index--) {
+      const [x, y] = outline[index];
+      body.lineTo(-x, y);
+    }
+    body.closePath();
+    for (const [x, y, width, length] of nacelles) {
+      body.roundRect(x - width / 2, y, width, length, width / 2);
+      body.roundRect(-x - width / 2, y, width, length, width / 2);
+    }
+
+    const blades = propellers.length ? new Path2D() : null;
+    for (const [x, y, span] of propellers) {
+      for (const center of x ? [x, -x] : [0]) {
+        blades.moveTo(center - span, y);
+        blades.lineTo(center + span, y);
+      }
+    }
+    const glyph = { body, blades };
+    aircraftGlyphs.set(model, glyph);
+    return glyph;
+  }
   const isAirborne = flight => airStatuses.has(flight.status) || flight.altitude > 10;
   const hasPosition = flight => Number.isFinite(flight?.x) && Number.isFinite(flight?.y);
   const canVector = flight => hasPosition(flight) && (flight.status === 'approaching' || flight.status === 'going-around');
@@ -125,6 +250,7 @@
   function flightDisruption(flight) {
     const surfaceStatus = flight.status === 'taxi-held' ? flight.taxiHeldFrom : flight.status;
     if (flight.rejectedTakeoffReason && rejectedTakeoffStatuses.has(surfaceStatus)) return disruptions.rejectedTakeoff;
+    if (flight.diversion) return disruptions.diversion;
     if (flight.status !== 'going-around') return null;
     if (flight.missedApproachReason) return disruptions.missedApproach;
     return Number.isFinite(flight.goAroundAt) ? disruptions.goAround : null;
@@ -230,7 +356,8 @@
 
     focusFlight(flight) {
       if (!hasPosition(flight)) return;
-      this.flightFocus = { id: flight.id, pending: true, initialView: this.getView() };
+      this.holdCameraFit();
+      this.flightFocus = { id: flight.id };
     }
 
     updateFlightFocus(flight, delta, reducedMotion) {
@@ -250,19 +377,12 @@
       if (focus.travel) {
         focus.travel.elapsed += delta;
       } else {
-        if (!focus.pending) {
-          const { left, top, right, bottom } = this.usableArea;
-          const position = this.project(flight);
-          if (Math.abs(position.x - this.screenCenter.x) <= (right - left) * 0.27
-            && Math.abs(position.y - this.screenCenter.y) <= (bottom - top) * 0.21) return;
-        }
-        const origin = focus.initialView || this.getView();
+        if (this.visibleFlightPosition(flight, cameraEdgeMargin)) return;
+        const origin = this.getView();
         const panPixels = Math.hypot(origin.centerX - targetX, origin.centerY - targetY) * origin.scale;
         const fitPixels = Math.abs(Math.log(targetScale / origin.scale)) * 160;
         const pixels = Math.max(panPixels, fitPixels);
         const duration = pixels <= 0.5 ? 0 : Math.min(760, 260 + 165 * Math.log1p(pixels / 180));
-        focus.pending = false;
-        focus.initialView = null;
         focus.travel = { origin, elapsed: 0, duration };
         this.heldFitScale = undefined;
         this.offset = { x: 0, y: 0 };
@@ -286,24 +406,24 @@
       if (this.flightFocus?.travel && this.fitScale !== this.layoutFitScale) this.heldFitScale = this.fitScale;
     }
 
-    vectorOrigin(flight, margin = 12) {
-      if (!this.usableArea || !this.scale) return null;
-      const origin = this.project(flight);
-      return contains(this.usableArea, origin, -margin) ? origin : null;
+    visibleFlightPosition(flight, margin) {
+      if (!hasPosition(flight) || !this.usableArea || !this.scale) return null;
+      const { left, top, right, bottom } = this.usableArea;
+      const point = this.project(flight);
+      const padding = Math.min(margin, (right - left) / 4, (bottom - top) / 4);
+      return contains(this.usableArea, point, -padding) ? point : null;
+    }
+
+    vectorOrigin(flight) {
+      return this.visibleFlightPosition(flight, vectorMinimumLength);
     }
 
     startVector(flight) {
       if (!canVector(flight) || this.vectorAim || this.cursor) return false;
-      const waitingForCamera = !this.vectorOrigin(flight, 32);
+      const waitingForCamera = !this.visibleFlightPosition(flight, cameraEdgeMargin);
       const focus = this.flightFocus?.id === flight.id ? this.flightFocus : null;
-      if (waitingForCamera && !focus?.pending && !focus?.travel) {
-        this.focusFlight(flight);
-      } else if (!waitingForCamera && focus) {
-        this.holdCameraFit();
-        this.flightFocus = { id: flight.id, pending: false };
-      }
-      const viewport = waitingForCamera ? undefined : { width: this.width, height: this.height };
-      this.vectorAim = { flight, target: null, waitingForCamera, viewport };
+      if (!focus || (!waitingForCamera && focus.travel)) this.focusFlight(flight);
+      this.vectorAim = { flight, target: null, waitingForCamera };
       this.updatePointerTarget(null);
       return true;
     }
@@ -379,14 +499,23 @@
           best = range;
         }
       }
-      return nearest || (padding ? this.destinationTargets.find(target => contains(target, point, padding)) : undefined);
+      const hit = nearest || (padding ? this.destinationTargets.find(target => contains(target, point, padding)) : undefined);
+      if (hit || !this.vectorAim) return hit;
+      // Clicking a runway label should never issue a heading when landing is unavailable.
+      return this.surfaceLabels.find(label => label.destination?.kind === 'runway' && contains(label, point, padding));
     }
 
     updatePointerTarget(position) {
       this.hoverPoint = position;
-      const target = !this.vectorAim && position && this.targetAt(position);
-      const destination = target?.destination || null;
-      const cursor = this.vectorAim ? (this.vectorAim.waitingForCamera ? 'progress' : 'crosshair') : target ? 'pointer' : 'grab';
+      const target = position && this.targetAt(position);
+      const aiming = this.vectorAim;
+      const destination = aiming ? null : target?.destination || null;
+      let cursor = target ? 'pointer' : 'grab';
+      if (aiming) {
+        aiming.target = aiming.waitingForCamera || target ? null : position;
+        if (!target) cursor = aiming.waitingForCamera ? 'progress' : 'crosshair';
+        else if (target.destination && !target.landingFlightId) cursor = 'default';
+      }
       if (this.canvas.style.cursor !== cursor) this.canvas.style.cursor = cursor;
       if (sameDestination(destination, this.hoveredTaxiDestination)) return;
       this.hoveredTaxiDestination = destination;
@@ -396,66 +525,56 @@
     pointerDown(event) {
       if (event.button !== 0 || this.cursor) return;
       const position = this.eventPosition(event);
-      if (this.vectorAim) {
-        if (this.vectorAim.waitingForCamera || !this.vectorOrigin(this.vectorAim.flight)) return;
-        this.vectorAim.target = position;
-        this.cursor = { id: event.pointerId, vector: true };
-        this.canvas.setPointerCapture(event.pointerId);
-        return;
-      }
       const target = this.targetAt(position, event.pointerType === 'touch' ? 5 : 0);
-      this.cursor = { id: event.pointerId, start: position, last: position, dragged: false,
-        destination: target?.destination, landingFlightId: target?.landingFlightId };
+      const vector = this.vectorAim && !this.vectorAim.waitingForCamera && this.vectorOrigin(this.vectorAim.flight);
+      this.cursor = { id: event.pointerId, start: position, last: position, dragged: false, target, vector: Boolean(vector) };
+      this.updatePointerTarget(position);
       this.canvas.setPointerCapture(event.pointerId);
     }
 
     pointerMove(event) {
       const position = this.eventPosition(event);
-      if (this.vectorAim) {
-        if (!this.vectorAim.waitingForCamera && (this.cursor ? this.cursor.id === event.pointerId : event.pointerType !== 'touch')) {
-          this.vectorAim.target = position;
-        }
-        return;
-      }
-      if (!this.cursor) {
+      const cursor = this.cursor;
+      if (!cursor) {
         this.updatePointerTarget(event.pointerType === 'touch' ? null : position);
         return;
       }
-      if (this.cursor.id !== event.pointerId) return;
-      if (!this.cursor.dragged && distance(position, this.cursor.start) < 5) return;
-      if (!this.cursor.dragged) this.updatePointerTarget(null);
-      this.cursor.dragged = true;
-      this.panBy(position.x - this.cursor.last.x, position.y - this.cursor.last.y);
-      this.cursor.last = position;
+      if (cursor.id !== event.pointerId || (!cursor.dragged && distance(position, cursor.start) < 5)) return;
+      if (cursor.vector) {
+        cursor.dragged = true;
+        this.vectorAim.target = position;
+        this.canvas.style.cursor = 'crosshair';
+        return;
+      }
+      if (!cursor.dragged) this.updatePointerTarget(null);
+      cursor.dragged = true;
+      this.panBy(position.x - cursor.last.x, position.y - cursor.last.y);
+      cursor.last = position;
       this.canvas.style.cursor = 'grabbing';
     }
 
     pointerUp(event) {
-      if (!this.cursor || this.cursor.id !== event.pointerId) return;
+      const cursor = this.cursor;
+      if (cursor?.id !== event.pointerId) return;
       const position = this.eventPosition(event);
-      if (this.cursor.vector) {
-        this.cursor = null;
-        const flight = this.vectorAim.flight;
-        this.vectorAim.target = position;
-        const origin = this.vectorOrigin(flight);
-        if (origin && distance(origin, position) >= vectorMinimumLength) {
-          this.vectorAim = null;
-          this.updatePointerTarget(event.pointerType === 'touch' ? null : position);
-          this.onVector?.(flight.id, headingTo(origin, position));
-        }
-        return;
-      }
-      const target = !this.cursor.dragged && distance(position, this.cursor.start) < 5
-        ? this.targetAt(position, event.pointerType === 'touch' ? 5 : 0) : null;
-      const { destination: start, landingFlightId } = this.cursor;
+      const clicked = !cursor.dragged && distance(position, cursor.start) < 5;
+      const target = clicked ? this.targetAt(position, event.pointerType === 'touch' ? 5 : 0) : null;
+      const { destination: start, landingFlightId } = cursor.target || {};
       this.cursor = null;
       if (target?.destination) {
         if (sameDestination(start, target.destination) && landingFlightId === target.landingFlightId) {
           if (landingFlightId) this.onLandingClearance?.(landingFlightId, target.destination.id);
-          else this.onTaxiDestination?.(target.destination);
+          else if (!this.vectorAim) this.onTaxiDestination?.(target.destination);
         }
-      } else if (target && !start) {
+      } else if (target && !start && (!cursor.vector || cursor.target?.id === target.id)) {
         this.onSelect?.(target.id);
+      } else if (cursor.vector && (!clicked || (!cursor.target && !target))) {
+        const flight = this.vectorAim.flight;
+        const origin = this.vectorOrigin(flight);
+        if (origin && distance(origin, position) >= vectorMinimumLength) {
+          this.vectorAim = null;
+          this.onVector?.(flight.id, headingTo(origin, position));
+        }
       }
       this.updatePointerTarget(event.pointerType === 'touch' ? null : position);
     }
@@ -493,12 +612,21 @@
       const right = this.width - clamp(Number(insets.right) || 0, 0, this.width * 0.45);
       const minimumHeight = Math.min(110, this.height * 0.33);
       const bottom = this.height - clamp(Number(insets.bottom) || 0, 0, this.height - top - minimumHeight);
-      if (aiming) aiming.viewport = { width: this.width, height: this.height };
       const previous = this.usableArea;
+      const firstAimFrame = aiming && !aiming.viewport;
+      if (aiming) aiming.viewport = { width: this.width, height: this.height };
       if (previous && previous.left === left && previous.top === top && previous.right === right && previous.bottom === bottom) return;
-      this.heldFitScale = undefined;
+      const center = { x: (left + right) / 2, y: (top + bottom) / 2 };
+      if (firstAimFrame && previous && this.fitScale && !this.flightFocus?.travel) {
+        // Opening Traffic can change the usable area while selecting an arrival.
+        this.heldFitScale = this.fitScale;
+        this.offset.x += this.screenCenter.x - center.x;
+        this.offset.y += this.screenCenter.y - center.y;
+      } else {
+        this.heldFitScale = undefined;
+      }
       this.usableArea = { left, top, right, bottom };
-      this.screenCenter = { x: (left + right) / 2, y: (top + bottom) / 2 };
+      this.screenCenter = center;
       this.terrainKey = null;
     }
 
@@ -549,12 +677,15 @@
       const flights = state.flights.filter(flight => !completedStatuses.has(flight.status));
       const selected = flights.find(flight => flight.id === selectedFlightId);
       if (this.vectorAim) {
-        if (canVector(selected) && selected.id === this.vectorAim.flight.id) this.vectorAim.flight = selected;
-        else this.cancelVector();
+        if (canVector(selected) && selected.id === this.vectorAim.flight.id) {
+          this.vectorAim.flight = selected;
+          if (!this.cursor && !this.visibleFlightPosition(selected, cameraEdgeMargin)) this.vectorAim.waitingForCamera = true;
+        } else this.cancelVector();
       }
       this.updateFlightFocus(selected, delta, reducedMotion);
       if (this.scale !== previousScale) this.terrainKey = null;
-      if (this.vectorAim?.waitingForCamera && !this.flightFocus?.travel && this.vectorOrigin(selected)) {
+      if (this.vectorAim?.waitingForCamera && !this.flightFocus?.travel
+        && this.visibleFlightPosition(selected, cameraEdgeMargin)) {
         this.vectorAim.waitingForCamera = false;
         this.updatePointerTarget(null);
       }
@@ -585,11 +716,12 @@
       if (basemap !== 'diagram') context.clearRect(0, 0, this.width, this.height);
       context.drawImage(this.terrain, 0, 0, this.width, this.height);
       const now = frameTime;
+      this.paintEmergencyResponse(context, flights, now, reducedMotion);
       const warnedFlights = new Set(state.collisionWarnings);
       const warningPulse = reducedMotion || now % 620 < 310 ? 1 : 0.4;
       this.updateTrails(flights);
       this.targets = [];
-      if (this.vectorAim) {
+      if (this.vectorAim?.target) {
         this.paintVectorPreview(context);
       } else if (selected && showRoutes) {
         this.paintRoute(context, selected);
@@ -864,29 +996,52 @@
     }
 
     paintTerminals(context, terminals) {
-      for (const terminal of terminals) {
-        if (terminal.points?.length < 3) continue;
-        this.path(context, terminal.points, true);
-        context.fillStyle = this.colors.terminal;
-        context.fill();
-        context.strokeStyle = this.colors.terminalEdge;
-        context.lineWidth = 1;
-        context.stroke();
-        context.save();
-        context.clip();
-        context.strokeStyle = this.colors.terminalStripe;
-        context.beginPath();
-        const points = terminal.points.map(point => this.project(point));
+      const colors = this.colors;
+      for (const { points } of terminals) {
+        if (!points || points.length < 3) continue;
         const left = Math.min(...points.map(point => point.x));
         const right = Math.max(...points.map(point => point.x));
         const top = Math.min(...points.map(point => point.y));
         const bottom = Math.max(...points.map(point => point.y));
-        for (let x = left - (bottom - top); x < right; x += 7) {
-          context.moveTo(x, top);
-          context.lineTo(x + bottom - top, bottom);
+        const rise = Math.min(this.worldSpan * 0.006, (right - left) * 0.2, (bottom - top) * 0.2, 7 / this.scale);
+        const lift = rise * this.scale >= 1 ? { x: -rise * 0.55, y: -rise } : { x: 0, y: 0 };
+        let roof = points;
+        if (lift.y) {
+          roof = points.map(point => ({ x: point.x + lift.x, y: point.y + lift.y }));
+          const shadow = points.map(point => ({ x: point.x + rise * 0.4, y: point.y + rise * 0.3 }));
+          this.path(context, shadow, true);
+          context.fillStyle = colors.terminalShadow;
+          context.fill();
+          this.paintTerminalWalls(context, points, roof, lift);
         }
+
+        const start = this.project({ x: left + lift.x, y: top + lift.y });
+        const height = (bottom - top) * this.scale;
+        const end = { x: start.x + Math.min((right - left) * this.scale * 0.2, height), y: start.y + height };
+        const roofLight = context.createLinearGradient(start.x, start.y, end.x, end.y);
+        roofLight.addColorStop(0, colors.terminalRoofLight);
+        roofLight.addColorStop(1, colors.terminalRoofShade);
+        this.path(context, roof, true);
+        context.fillStyle = roofLight;
+        context.fill();
+        context.strokeStyle = colors.terminalEdge;
+        context.lineWidth = 0.8;
         context.stroke();
-        context.restore();
+      }
+    }
+
+    paintTerminalWalls(context, footprint, roof, lift) {
+      const winding = polygonWinding(footprint);
+      for (const [index, start] of footprint.entries()) {
+        const next = (index + 1) % footprint.length;
+        const end = footprint[next];
+        const dx = end.x - start.x;
+        const dy = end.y - start.y;
+        // The visible walls face away from the roof offset, in either polygon winding.
+        if (winding * (dx * lift.y - dy * lift.x) <= 0) continue;
+        this.path(context, [start, end, roof[next], roof[index]], true);
+        context.fillStyle = Math.abs(dx) >= Math.abs(dy) ? this.colors.terminalWall : this.colors.terminalWallShade;
+        context.fill();
       }
     }
 
@@ -925,6 +1080,55 @@
     runwayWidth(runway, length) {
       const worldWidth = runway.widthWorld || this.worldSpan * 0.009;
       return Math.min(length * 0.2, clamp(worldWidth * this.scale * 1.4, 6, 25));
+    }
+
+    paintEmergencyResponse(context, flights, now, reducedMotion) {
+      const responding = flights.filter(flight => flight.response);
+      if (!responding.length) return;
+      const occupiedEnds = new Set(responding.filter(flight => flight.response.runwayOccupied).map(flight => flight.runway));
+      for (const runway of this.airport.runways) {
+        if (runway.ends.length !== 2 || !runway.ends.some(end => occupiedEnds.has(end.id))) continue;
+        const [start, end] = runway.ends.map(point => this.project(point));
+        const length = distance(start, end);
+        const width = this.runwayWidth(runway, length) + 5;
+        context.save();
+        context.translate(start.x, start.y);
+        context.rotate(Math.atan2(end.y - start.y, end.x - start.x));
+        context.strokeStyle = this.colors.emergency;
+        context.lineWidth = 1.5;
+        context.setLineDash([5, 4]);
+        context.strokeRect(0, -width / 2, length, width);
+        context.restore();
+      }
+
+      const redActive = Math.floor(now / 240) % 2 === 0;
+      for (const flight of responding) {
+        for (const vehicle of flight.response.vehicles) {
+          const { x, y } = this.project(vehicle);
+          const fireEngine = vehicle.kind === 'fire';
+          const halfLength = fireEngine ? 6.5 : 5.5;
+          context.save();
+          context.translate(x, y);
+          context.rotate((vehicle.heading || 0) * radians);
+          context.beginPath();
+          context.roundRect(-3.5, -halfLength, 7, halfLength * 2, 1.6);
+          context.strokeStyle = this.colors.aircraftOutline;
+          context.lineWidth = 1.5;
+          context.stroke();
+          context.fillStyle = fireEngine ? '#b72b41' : '#f1f5f9';
+          context.fill();
+          context.fillStyle = '#172532';
+          context.fillRect(-2.35, -halfLength + 1.5, 4.7, 2.1);
+          context.fillStyle = fireEngine ? '#fff5de' : '#b72b41';
+          context.fillRect(-1.8, 1.5, 3.6, 1.2);
+          if (!fireEngine) context.fillRect(-0.6, 0.3, 1.2, 3.6);
+          context.fillStyle = reducedMotion || redActive ? '#ff6a70' : '#ff6a7066';
+          context.fillRect(-2.5, -1.5, 2.35, 1.6);
+          context.fillStyle = reducedMotion || !redActive ? '#73caff' : '#73caff66';
+          context.fillRect(0.15, -1.5, 2.35, 1.6);
+          context.restore();
+        }
+      }
     }
 
     paintRunway(context, runway, active) {
@@ -1108,10 +1312,14 @@
     }
 
     paintRoute(context, flight) {
-      if (flight.approachMode === 'vector' && Number.isFinite(flight.heading)) {
+      if ((flight.approachMode === 'vector' || flight.status === 'diverting') && Number.isFinite(flight.heading)) {
         const origin = this.project(flight);
         const length = clamp((flight.speed || 125) * 1.25, 110, 220);
-        this.paintHeadingLine(context, origin, extendHeading(origin, flight.heading, length), flight.heading, false);
+        const color = flight.status === 'diverting' ? this.colors.goAround : this.colors.arrival;
+        const heading = flight.targetHeading ?? flight.heading;
+        const turn = flight.turnPreview?.map(point => this.project(point)) ?? [];
+        const end = extendHeading(turn.at(-1) ?? origin, heading, length);
+        this.paintHeadingLine(context, origin, end, heading, false, color, turn);
         return;
       }
       if (!flight.route?.length) return;
@@ -1125,6 +1333,7 @@
       context.stroke();
       context.setLineDash([]);
       for (const next of flight.route) {
+        if (next.turnRadius) continue;
         const point = this.project(next);
         context.strokeRect(point.x - 2, point.y - 2, 4, 4);
       }
@@ -1143,14 +1352,17 @@
       }
     }
 
-    paintHeadingLine(context, origin, end, heading, preview) {
-      const length = distance(origin, end);
-      const dx = (end.x - origin.x) / length;
-      const dy = (end.y - origin.y) / length;
+    paintHeadingLine(context, origin, end, heading, preview, color = this.colors.arrival, turn = []) {
+      const last = turn.at(-1) ?? origin;
+      const length = distance(last, end);
+      if (!length) return;
+      const dx = (end.x - last.x) / length;
+      const dy = (end.y - last.y) / length;
       const { left, top, right, bottom } = this.usableArea;
-      if ((origin.x < left && end.x < left) || (origin.x > right && end.x > right)
-        || (origin.y < top && end.y < top) || (origin.y > bottom && end.y > bottom)) return;
-      const { aircraftOutline, arrival, selectedBadge } = this.colors;
+      const points = [origin, ...turn, end];
+      if (points.every(point => point.x < left) || points.every(point => point.x > right)
+        || points.every(point => point.y < top) || points.every(point => point.y > bottom)) return;
+      const { aircraftOutline, selectedBadge } = this.colors;
       context.save();
       context.beginPath();
       context.rect(left, top, right - left, bottom - top);
@@ -1159,13 +1371,14 @@
       context.lineJoin = 'round';
       context.beginPath();
       context.moveTo(origin.x, origin.y);
+      for (const point of turn) context.lineTo(point.x, point.y);
       context.lineTo(end.x, end.y);
       context.strokeStyle = aircraftOutline;
       context.lineWidth = 4;
       context.globalAlpha = 0.7;
       if (!preview) context.setLineDash([6, 5]);
       context.stroke();
-      context.strokeStyle = arrival;
+      context.strokeStyle = color;
       context.lineWidth = 2;
       context.globalAlpha = 1;
       context.stroke();
@@ -1187,7 +1400,7 @@
       context.fill();
       context.lineWidth = 1;
       context.stroke();
-      context.fillStyle = arrival;
+      context.fillStyle = color;
       context.textAlign = 'left';
       context.textBaseline = 'middle';
       context.fillText(text, x + 6, y + 10);
@@ -1366,7 +1579,7 @@
         y: clamp(actual.y, top + padding + 11, Math.max(top + padding + 11, bottom - padding - 16))
       };
       const offscreen = distance(actual, point) > 9;
-      const emergency = flight.emergency?.status === 'active';
+      const emergency = Boolean(flight.response) || flight.emergency?.status === 'active' || flight.emergency?.status === 'landed';
       const disruption = warning || emergency ? null : flightDisruption(flight);
       const color = warning ? this.colors.collisionWarning : emergency ? this.colors.emergency
         : disruption ? this.colors[disruption.color] : this.flightColor(flight);
@@ -1375,7 +1588,7 @@
 
       context.save();
       if (!offscreen && airborne && showRoutes) {
-        const showHeading = !selected || (!this.vectorAim && flight.approachMode !== 'vector');
+        const showHeading = !selected || (!this.vectorAim && flight.approachMode !== 'vector' && flight.status !== 'diverting');
         this.paintVector(context, flight, actual, color, showHeading);
       }
       context.translate(offscreen ? point.x : actual.x, offscreen ? point.y : actual.y);
@@ -1416,9 +1629,8 @@
       } else {
         context.globalAlpha = alpha;
         context.rotate((flight.heading || 0) * radians);
-        const size = flight.kind === 'ga' ? 0.81 : 1;
-        context.scale(size, size);
-        this.paintAircraft(context, color);
+        const bank = airborne && Number.isFinite(flight.bank) ? flight.bank : 0;
+        this.paintAircraft(context, color, flight.type, flight.kind, bank);
       }
       context.restore();
 
@@ -1502,34 +1714,37 @@
       context.restore();
     }
 
-    paintAircraft(context, color) {
+    paintAircraft(context, color, type, kind, bank = 0) {
+      const model = aircraftModelByType.get(type) ?? (kind === 'ga' ? aircraftModels.highWingPiston : aircraftModels.narrowbody);
+      const { body, blades } = aircraftGlyph(model);
+      const roll = clamp(bank, -45, 45) * radians;
+      context.scale(model.size * Math.cos(roll), model.size);
       context.fillStyle = color;
-      context.beginPath();
-      context.moveTo(0, -10);
-      context.quadraticCurveTo(1.6, -9, 1.7, -5.6);
-      context.lineTo(1.9, -2.4);
-      context.lineTo(8.4, 1.1);
-      context.lineTo(8.4, 3.1);
-      context.lineTo(1.9, 1.8);
-      context.lineTo(1.7, 5.5);
-      context.lineTo(4.5, 7.3);
-      context.lineTo(4.5, 8.8);
-      context.lineTo(0, 7.6);
-      context.lineTo(-4.5, 8.8);
-      context.lineTo(-4.5, 7.3);
-      context.lineTo(-1.7, 5.5);
-      context.lineTo(-1.9, 1.8);
-      context.lineTo(-8.4, 3.1);
-      context.lineTo(-8.4, 1.1);
-      context.lineTo(-1.9, -2.4);
-      context.lineTo(-1.7, -5.6);
-      context.quadraticCurveTo(-1.6, -9, 0, -10);
-      context.closePath();
       context.strokeStyle = this.colors.aircraftOutline;
       context.lineWidth = 1.5;
       context.lineJoin = 'round';
-      context.stroke();
-      context.fill();
+      context.stroke(body);
+      if (blades) {
+        context.lineCap = 'round';
+        context.lineWidth = 2.3;
+        context.stroke(blades);
+      }
+      context.fill(body);
+      if (roll) {
+        const wing = 10 * Math.sign(roll);
+        const shade = Math.abs(Math.sin(roll)) * 0.45;
+        const gradient = context.createLinearGradient(-wing, 0, wing, 0);
+        gradient.addColorStop(0, `rgba(255, 255, 255, ${shade * 0.65})`);
+        gradient.addColorStop(0.5, 'transparent');
+        gradient.addColorStop(1, `rgba(0, 0, 0, ${shade})`);
+        context.fillStyle = gradient;
+        context.fill(body);
+      }
+      if (blades) {
+        context.strokeStyle = color;
+        context.lineWidth = 1;
+        context.stroke(blades);
+      }
     }
 
     labelTarget(context, point, selected = false, opacity = 1) {
@@ -1537,7 +1752,11 @@
       const highlighted = warning || emergency || disruption;
       const hasDetail = airborne || selected || highlighted;
       const flightDetails = airborne ? `${Math.round(flight.altitude || 0).toLocaleString('en-US')} FT  ·  ${Math.round(flight.speed || 0)} KT` : flight.type;
-      const details = warning ? 'COLLISION ALERT' : emergency ? 'EMERGENCY' : disruption?.label || flightDetails;
+      const diversionLabel = flight.diversion?.icao ? `DIVERT ${flight.diversion.icao}` : disruptions.diversion.label;
+      const responseLabel = flight.response?.phase === 'stopped' ? 'EMERGENCY STOP'
+        : flight.response?.phase === 'escorting' ? 'UNDER ESCORT' : 'WAITING FOR STAND';
+      const details = warning ? 'COLLISION ALERT' : disruption === disruptions.diversion ? diversionLabel
+        : flight.response ? responseLabel : emergency ? 'EMERGENCY' : disruption?.label || flightDetails;
       const scale = this.labelScales.aircraft;
       const callFont = `600 ${11 * scale}px ${MONO}`;
       const detailFont = `500 ${10 * scale}px ${MONO}`;

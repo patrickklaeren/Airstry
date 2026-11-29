@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#00a8ff">
-  <meta name="description" content="See what changed in Airstry 0.2, including controller careers, airport finances, airline negotiations, runway maintenance, and the live tower tutorial.">
-  <title>What’s changed in Airstry 0.2</title>
+  <meta name="description" content="See what changed in Airstry 0.3, including banked approaches, click-to-vector controls, diversions, runway emergencies, and new aircraft silhouettes.">
+  <title>What’s changed in Airstry 0.3</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="stylesheet" href="styles.css">
   <script>
@@ -27,29 +27,74 @@
   <main class="release-shell">
     <header class="release-hero">
       <div>
-        <p class="release-version">Version 0.2</p>
+        <p class="release-version">Version 0.3</p>
         <h1>What’s changed</h1>
-        <p class="release-intro">Build a career at your airport. Earn money from flights and gate leases, negotiate with airlines, and keep runways open. A guided tutorial teaches the tower controls as you play.</p>
+        <p class="release-intro">Aircraft bank onto curved approaches, crews respond to runway emergencies, and pilots divert after three go-arounds. Spot a wider range of aircraft on a radar with raised terminal buildings.</p>
       </div>
-      <figure class="release-figure" id="tutorial-preview">
-        <a href="assets/releases/0.2/live-tutorial.png" aria-label="View the live tower tutorial screenshot at full size">
-          <img src="assets/releases/0.2/live-tutorial.png" width="1440" height="900" alt="Heathrow radar with active traffic, a highlighted tutorial step, and the Airport stats panel">
+      <figure class="release-figure">
+        <a href="assets/releases/0.3/banked-approach.png" aria-label="View the banked approach screenshot at full size">
+          <img src="assets/releases/0.3/banked-approach.png" width="1440" height="900" alt="An airliner banking onto a curved radar approach past other aircraft with distinct silhouettes">
         </a>
-        <figcaption>The live tutorial and Airport stats panel at Heathrow.</figcaption>
+        <figcaption>A banked approach with its remaining turns shown on the radar.</figcaption>
       </figure>
     </header>
 
     <div class="release-layout">
       <nav class="release-nav" aria-label="On this page">
-        <a href="#career">Controller career</a>
-        <a href="#finances">Airport finances</a>
-        <a href="#airlines">Airline contracts</a>
-        <a href="#operations">Runway operations</a>
-        <a href="#tutorial">Tower tutorial</a>
+        <a href="#flight-paths">Flight paths and controls</a>
+        <a href="#runway-incidents">Runway incidents</a>
+        <a href="#aircraft-and-airports">Aircraft and airports</a>
+        <a href="#project-and-hosting">Project and hosting</a>
+        <a href="#version-0-2">Version 0.2</a>
         <a href="#version-0-1">Version 0.1</a>
       </nav>
 
       <article class="release-notes" aria-label="Airstry release notes">
+        <section id="flight-paths" aria-labelledby="flight-paths-title">
+          <h2 id="flight-paths-title">Flight paths and controls</h2>
+          <ul>
+            <li>Aircraft bank smoothly into assigned headings and level out on course. Faster aircraft need wider turns. Direct, base, downwind, and holding paths round their turns, and aircraft align with the runway even when cleared at the final approach fix. Radar previews and collision warnings account for the curved paths.</li>
+            <li>Click or tap an inbound aircraft to aim a heading. Click open radar or drag from its marker to assign it. <kbd>G</kbd> starts heading selection and <kbd>Esc</kbd> cancels it. Clicking the assigned runway label still issues landing clearance when available.</li>
+            <li>Selecting an aircraft keeps the camera steady when it is comfortably in view. At the edge or offscreen, the camera pans smoothly to bring it into view.</li>
+            <li>On its third go-around, an arrival turns toward an alternate airfield with a suitable runway. The radar, Traffic, and radio log identify the diversion. Select <strong>Hand off diversion</strong> to transfer it to the next controller and fade it from the radar.</li>
+          </ul>
+        </section>
+
+        <section id="runway-incidents" aria-labelledby="runway-incidents-title">
+          <h2 id="runway-incidents-title">Runway incidents</h2>
+          <ul>
+            <li>After an emergency landing, the aircraft rolls to a stop and occupies the runway for a random <strong>25 to 120 simulated seconds</strong> before the escort begins. Fire and medical crews drive to the runway, then escort the aircraft to a stand or clear the runway and wait for one to open.</li>
+            <li>The runway alert shows the obstruction and the time until escort. You can still issue landing clearance. An arrival that touches down while the runway is occupied causes a collision, so use another runway, send arrivals around, or plan for a diversion.</li>
+            <li>Finances records <strong>$2,000</strong> for emergency services and <strong>$1,250</strong> for runway cleanup. Commercial ground-time penalties continue to apply during the response.</li>
+            <li>After a rejected takeoff, <strong>Vacate runway</strong> sends the aircraft to the farthest usable exit in the takeoff direction. If every usable exit is behind it, the aircraft backtracks to the closest one and waits for onward taxi instructions.</li>
+          </ul>
+          <figure class="release-figure">
+            <a href="assets/releases/0.3/emergency-response.png" aria-label="View the runway emergency screenshot at full size">
+              <img src="assets/releases/0.3/emergency-response.png" width="1440" height="900" loading="lazy" alt="An emergency aircraft stopped on a Heathrow runway with fire and medical vehicles responding and the runway occupancy alert visible">
+            </a>
+            <figcaption>Emergency crews respond while the aircraft occupies the runway.</figcaption>
+          </figure>
+        </section>
+
+        <section id="aircraft-and-airports" aria-labelledby="aircraft-and-airports-title">
+          <h2 id="aircraft-and-airports-title">Aircraft and airports</h2>
+          <ul>
+            <li>Radar markers distinguish piston singles and twins, turboprops, regional jets, narrowbodies, widebodies, and four-engine jets. The fleet adds aircraft such as the DA42, Baron, Dash 8, and A220, with approach speed ranges and runway requirements suited to each type.</li>
+            <li>Terminal roofs, walls, and shadows give buildings depth on the top-down radar in both light and dark themes.</li>
+          </ul>
+        </section>
+
+        <section id="project-and-hosting" aria-labelledby="project-and-hosting-title">
+          <h2 id="project-and-hosting-title">Project and hosting</h2>
+          <p>The repository README now includes screenshots, tower controls, and instructions for local play, Docker hosting, and working on the code. The project includes an MIT license, which is also packaged in the Docker image.</p>
+        </section>
+
+        <section id="version-0-2" aria-labelledby="career-release-title">
+          <p class="release-version">Version 0.2</p>
+          <h2 id="career-release-title">Controller careers and airport management</h2>
+          <p>Build a career at your airport. Earn money from flights and gate leases, negotiate with airlines, and keep runways open. A guided tutorial teaches the tower controls as you play.</p>
+        </section>
+
         <section id="career" aria-labelledby="career-title">
           <h2 id="career-title">Controller career</h2>
           <ul>
@@ -124,7 +169,12 @@
             <li>Later lessons guide you through finances, airline negotiations, runway maintenance, and settings for simulation speed, traffic, weather, and display.</li>
             <li>Skip a step, skip the tutorial, or restart it from <strong>Settings → How to play → Restart tutorial</strong>. Completion and skipping are saved by tutorial version in your browser so an updated tutorial can appear after a release.</li>
           </ul>
-          <p><a href="#tutorial-preview">See the tutorial in a live tower</a></p>
+          <figure class="release-figure" id="tutorial-preview">
+            <a href="assets/releases/0.2/live-tutorial.png" aria-label="View the live tower tutorial screenshot at full size">
+              <img src="assets/releases/0.2/live-tutorial.png" width="1440" height="900" loading="lazy" alt="Heathrow radar with active traffic, a highlighted tutorial step, and the Airport stats panel">
+            </a>
+            <figcaption>The live tutorial and Airport stats panel at Heathrow.</figcaption>
+          </figure>
         </section>
 
         <section id="version-0-1" aria-labelledby="original-title">

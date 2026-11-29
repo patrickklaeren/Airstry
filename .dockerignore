@@ -1,5 +1,6 @@
 *
 !Dockerfile
+!LICENSE
 !docker/
 !docker/configure-public-url.sh
 !src/

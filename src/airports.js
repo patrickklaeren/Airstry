@@ -72,6 +72,33 @@
     return matches.slice(0, limit).map(match => match.entry.airport);
   }
 
+  function findAlternate(origin, { minimumRunwayFeet = 0, commercial = false } = {}) {
+    if (!Number.isFinite(origin?.lat) || !Number.isFinite(origin.lon)) return null;
+    const latitude = origin.lat * degreesToRadians;
+    const cosLatitude = Math.cos(latitude);
+    // Exclude duplicate and co-located airfields, within about 1 km of the origin.
+    const minimumSeparation = Math.sin(0.005 * degreesToRadians) ** 2;
+    let best = null;
+    for (const { airport, scheduled, runways } of entries) {
+      if (airport.icao === origin.icao || !runways.some(row => row[6] > 0 && row[6] >= minimumRunwayFeet)) continue;
+      const preferred = Boolean(commercial && scheduled);
+      if (best?.preferred && !preferred) continue;
+      const targetLatitude = airport.lat * degreesToRadians;
+      const longitudeDifference = wrapLongitude(airport.lon - origin.lon) * degreesToRadians;
+      const separation = Math.sin((targetLatitude - latitude) / 2) ** 2
+        + cosLatitude * Math.cos(targetLatitude) * Math.sin(longitudeDifference / 2) ** 2;
+      if (separation <= minimumSeparation || (best && best.preferred === preferred && separation >= best.separation)) continue;
+      best = { airport, targetLatitude, longitudeDifference, preferred, separation };
+    }
+
+    if (!best) return null;
+    const { airport: { icao, name }, targetLatitude, longitudeDifference } = best;
+    const east = Math.sin(longitudeDifference) * Math.cos(targetLatitude);
+    const north = cosLatitude * Math.sin(targetLatitude)
+      - Math.sin(latitude) * Math.cos(targetLatitude) * Math.cos(longitudeDifference);
+    return { icao, name, heading: compassHeading(Math.atan2(east, north) / degreesToRadians) };
+  }
+
   function projectRunways(airport, rows) {
     const latitudeScale = metersPerDegree;
     const longitudeScale = latitudeScale * Math.cos(airport.lat * degreesToRadians);
@@ -316,7 +343,7 @@
   }
 
   const api = {
-    defaultAirport: loadAirport("KSFO"), featured, search, loadAirport,
+    defaultAirport: loadAirport("KSFO"), featured, search, loadAirport, findAlternate,
     count: entries.length,
     source: "https://ourairports.com/data/",
   };

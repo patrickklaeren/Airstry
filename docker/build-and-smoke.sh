@@ -20,6 +20,7 @@ for asset in app.js progression.js tutorial.js styles.css whats-changed.html \
     assets/airstry-logo.svg assets/favicon.svg assets/airstry-social.png assets/roboto.woff2 \
     assets/releases/0.2/live-tutorial.png assets/releases/0.2/finances.png \
     assets/releases/0.2/airline-contracts.png assets/releases/0.2/runway-maintenance.png \
+    assets/releases/0.3/banked-approach.png assets/releases/0.3/emergency-response.png \
     vendor/vector-tile.js; do
   check_asset "/$asset" "$asset"
 done

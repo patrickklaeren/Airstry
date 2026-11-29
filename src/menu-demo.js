@@ -7,7 +7,8 @@
     "holding-short": 2,
     "approaching": 6,
     "runway-exit": 2,
-    "handoff-ready": 4
+    "handoff-ready": 4,
+    diverting: 4
   };
 
   class AirstryMenuDemo {

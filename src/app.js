@@ -29,8 +29,9 @@
     "taxi-route-summary", "taxi-routes", "taxi-undo", "handled-count", "collision-count", "collision-mode", "collision-mode-note",
     "airport-stats-panel", "airport-stats-balance", "airport-stats-stars", "airport-stats-reputation", "airport-stats-transactions", "airport-stats-empty",
     "incursion-count", "incident-rate", "emergency-alert", "emergency-alert-text",
+    "runway-response-alert", "runway-response-alert-text", "clearance-runway-advisory",
     "flight-incident", "flight-incident-title", "flight-incident-note",
-    "departure-alert", "departure-alert-text", "go-around-alert", "go-around-alert-text",
+    "departure-alert", "departure-alert-text", "go-around-alert", "go-around-alert-text", "diversion-alert", "diversion-alert-text",
     "collision-alert", "collision-alert-text", "game-over-dialog", "game-over-message", "game-over-airport",
     "game-over-handled", "game-over-time", "game-over-incursions", "game-over-rating", "game-over-menu", "game-over-new",
     "session-time", "weather-icon", "weather-condition", "weather-temperature", "weather-wind",
@@ -82,6 +83,7 @@
     "approaching": "Approach",
     "landing": "Landing",
     "going-around": "Going around",
+    "diverting": "Diverting",
     "runway-exit": "Runway vacated",
     "taxiing-in": "Taxiing in",
     "parked": "Parked",
@@ -92,6 +94,7 @@
   const approachStatuses = new Set(["approaching", "landing", "going-around"]);
   const rejectedTakeoffStatuses = new Set(["rejecting-takeoff", "takeoff-rejected", "vacating-runway"]);
   const goAroundNoticeSeconds = 28;
+  const responseLabels = { stopped: "Stopped on runway", escorting: "Under escort", "waiting-stand": "Awaiting stand" };
   const approachLabels = { inbound: "Inbound", vector: "Flying heading", direct: "Direct", downwind: "Downwind", base: "Base", holding: "Holding pattern" };
   const approachShortcuts = {
     "1": ["direct-land"], "2": ["approach", "base"], "3": ["approach", "downwind"],
@@ -100,7 +103,7 @@
   const approachControlActions = new Set(["approach", "approach-speed", "vector"]);
   const nextClearances = {
     "at-gate": "pushback", "taxi-held": "resume-taxi", "holding-short": "takeoff",
-    approaching: "land", "going-around": "land", "runway-exit": "taxi-in", "handoff-ready": "handoff",
+    approaching: "land", "going-around": "land", "runway-exit": "taxi-in", "handoff-ready": "handoff", diverting: "handoff",
     "takeoff-rejected": "vacate-runway"
   };
   const cameraDirections = new Set(["w", "a", "s", "d"]);
@@ -180,7 +183,7 @@
   let negotiationView;
 
   const map = new window.AirstryMap(controls["airport-map"], {
-    onSelect: selectFlight, getInsets: mapInsets,
+    onSelect: id => selectFlight(id, true), getInsets: mapInsets,
     onLandingClearance: issueLandingClearance,
     onTaxiDestination: issueProgressiveTaxi, onTaxiDestinationHover: previewProgressiveTaxi,
     onVector: issueVector, onVectorCancel: finishVectorDrawing
@@ -910,7 +913,8 @@
   }
 
   function flightTone(flight) {
-    if (flight.emergency) return "emergency";
+    if (flight.status === "diverting") return "diversion";
+    if (flight.emergency || flight.response) return "emergency";
     if (flight.missedApproachReason) return "missed";
     if (hasRejectedTakeoff(flight)) return "rejected";
     if (["holding-short", "runway-exit", "taxi-held", "at-taxi-point"].includes(flight.status)) return "hold";
@@ -925,6 +929,9 @@
   }
 
   function flightStatusText(flight) {
+    if (flight.status === "diverting") return flightStatuses.diverting;
+    if (flight.response) return responseLabels[flight.response.phase];
+    if (flight.emergency?.status === "landed") return "Emergency rollout";
     if (flight.emergency?.status === "expired") return "Emergency overdue";
     if (flight.emergency) return "Emergency";
     if (flight.missedApproachReason) return "Missed approach";
@@ -936,6 +943,8 @@
   }
 
   function flightDetail(flight) {
+    if (flight.diversion) return flight.diversion.icao ? `To ${flight.diversion.icao}` : "Alternate airfield";
+    if (flight.response && !flight.response.runwayOccupied) return flight.gate ? `Stand ${flight.gate}` : "Off runway";
     if (flight.altitude > 0) return `${localNumbers.format(Math.round(flight.altitude / 50) * 50)} ft`;
     const atOrInboundToStand = ["at-gate", "pushing-back", "taxiing-in", "parked"].includes(flight.status)
       || flight.taxiHeldFrom === "taxiing-in";
@@ -971,13 +980,13 @@
     turnaround.hidden = true;
     bottom.append(direction, detail);
     button.append(top, bottom, deadline, turnaround);
-    button.addEventListener("click", () => selectFlight(flight.id));
+    button.addEventListener("click", event => selectFlight(flight.id, event.detail > 0));
     return { button, status, detail, deadline, turnaround };
   }
 
   function emergencyPriority(flight) {
     if (flight.emergency?.status === "active") return 0;
-    return flight.emergency ? 1 : 2;
+    return flight.emergency || flight.response ? 1 : 2;
   }
 
   function prioritizedTraffic(flights) {
@@ -987,6 +996,10 @@
 
   function emergencyTime(flight, elapsed) {
     return formatElapsed(Math.ceil(flight.emergency.deadline - elapsed));
+  }
+
+  function responseTime(response, elapsed) {
+    return formatElapsed(Math.ceil(response.clearAt - elapsed));
   }
 
   function renderGroundTimer(target, flight, elapsed) {
@@ -1046,11 +1059,10 @@
       const detailText = flightDetail(flight);
       if (status.textContent !== statusText) status.textContent = statusText;
       if (detail.textContent !== detailText) detail.textContent = detailText;
-      deadline.hidden = flight.emergency?.status !== "active";
-      if (!deadline.hidden) {
-        const remaining = `${emergencyTime(flight, state.elapsed)} to land`;
-        if (deadline.textContent !== remaining) deadline.textContent = remaining;
-      }
+      const countdown = flight.response?.phase === "stopped" ? `${responseTime(flight.response, state.elapsed)} until escort`
+        : flight.status !== "diverting" && flight.emergency?.status === "active" ? `${emergencyTime(flight, state.elapsed)} to land` : "";
+      deadline.hidden = !countdown;
+      if (countdown && deadline.textContent !== countdown) deadline.textContent = countdown;
       renderGroundTimer(turnaround, flight, state.elapsed);
       button.dataset.tone = atRisk ? "collision" : flightTone(flight);
       button.setAttribute("aria-pressed", flight.id === selectedFlightId);
@@ -1060,6 +1072,12 @@
   }
 
   function clearanceDescription(flight, state) {
+    if (flight.status === "diverting") {
+      const { name, icao } = flight.diversion ?? {};
+      const destination = name && icao && name !== icao ? `${name} (${icao})` : name || icao || "an alternate airfield";
+      return `Third go-around. Diverting to ${destination}. Hand off to the next controller.`;
+    }
+    if (flight.response) return "Emergency services are managing this aircraft.";
     const runway = flight.runway || state.activeRunways.departure;
     const airportRunway = state.activeRunways.departure;
     if (flight.status === "approaching") {
@@ -1100,7 +1118,7 @@
       "runway-exit": `Clear of runway ${runway}. Ready to taxi to a stand.`,
       "taxiing-in": `Taxiing to stand ${flight.gate}.`,
       "parked": `Arrived at stand ${flight.gate}.`,
-      "handed-off": "Transferred to departure control."
+      "handed-off": flight.diversion ? "Diversion transferred to the next controller." : "Transferred to departure control."
     };
     return descriptions[flight.status] || "Waiting for the next radio call.";
   }
@@ -1108,14 +1126,25 @@
   function renderFlightIncident(flight, elapsed) {
     const incident = controls["flight-incident"];
     const emergency = flight?.emergency;
+    const response = flight?.response;
     const missed = flight?.missedApproachReason;
     const rejected = hasRejectedTakeoff(flight);
-    incident.hidden = !emergency && !missed && !rejected;
+    incident.hidden = flight?.status === "diverting" || (!emergency && !response && !missed && !rejected);
     if (incident.hidden) return;
 
-    incident.dataset.tone = emergency ? "emergency" : rejected ? "rejected" : "missed";
+    incident.dataset.tone = emergency || response ? "emergency" : rejected ? "rejected" : "missed";
     const missedMessage = missed ? `${missed} Assign a new heading or approach.` : "";
-    if (emergency) {
+    if (response) {
+      setText("flight-incident-title", response.runwayOccupied ? `Runway ${flight.runway} occupied` : responseLabels[response.phase]);
+      const detail = response.phase === "stopped" ? `Fire and medical response in progress. Escort begins in ${responseTime(response, elapsed)}.`
+        : response.phase === "waiting-stand" ? "The aircraft is clear of the runway. Crews will continue when a stand opens."
+          : flight.gate ? `Emergency services are escorting the aircraft to stand ${flight.gate}.`
+            : "Emergency services are escorting the aircraft off the runway.";
+      setText("flight-incident-note", detail);
+    } else if (emergency?.status === "landed") {
+      setText("flight-incident-title", "Emergency touchdown");
+      setText("flight-incident-note", `Rolling to a stop on runway ${flight.runway}.`);
+    } else if (emergency) {
       const overdue = emergency.status === "expired";
       const title = overdue ? "Emergency overdue" : `Emergency · ${emergencyTime(flight, elapsed)} to land`;
       const detail = overdue ? "Landing deadline missed. One incursion recorded." : "Prioritize landing this aircraft.";
@@ -1140,8 +1169,8 @@
     const drawing = Boolean(vectorFlightId && vectorFlightId === flight?.id);
     const button = controls["approach-vector"];
     if (button.getAttribute("aria-pressed") !== String(drawing)) button.setAttribute("aria-pressed", String(drawing));
-    const message = drawing ? "Drag from the aircraft or click the radar. Esc cancels."
-      : flight?.approachMode === "vector" ? `Heading ${windDirection(Math.round(flight.heading) || 360)}.` : "";
+    const message = drawing ? "Drag from the aircraft or click open radar. Esc cancels."
+      : flight?.approachMode === "vector" ? `Heading ${windDirection(Math.round(flight.targetHeading ?? flight.heading) || 360)}.` : "";
     setText("approach-vector-hint", message);
     controls["approach-vector-hint"].hidden = !message;
   }
@@ -1279,8 +1308,12 @@
 
   function toggleVectorDrawing() {
     if (map.cancelVector()) return true;
+    const flight = simulation?.getState().flights.find(item => item.id === selectedFlightId);
+    return startVectorDrawing(flight);
+  }
+
+  function startVectorDrawing(flight) {
     if (controls.tower.hidden || isTowerSuspended()) return false;
-    const flight = simulation.getState().flights.find(item => item.id === selectedFlightId);
     if (!flight || !simulation.getActions(flight.id).some(action => action.id === "vector" && action.enabled)) return false;
     if (!map.startVector(flight)) return false;
     vectorFlightId = flight.id;
@@ -1350,10 +1383,15 @@
     }
   }
 
-  function renderClearance(state) {
+  function renderClearance(state, occupied = occupiedResponseRunways(state)) {
     const flight = state.flights.find(item => item.id === selectedFlightId);
     renderFlightIncident(flight, state.elapsed);
     renderGroundTimer(controls["clearance-ground-timer"], flight, state.elapsed);
+    const obstruction = flight?.direction === "arrival" && approachStatuses.has(flight.status)
+      ? occupied.get(flight.runway) : null;
+    controls["clearance-runway-advisory"].hidden = !obstruction;
+    setText("clearance-runway-advisory", obstruction
+      ? `Runway ${flight.runway} is occupied by ${obstruction.callsign}. Landing while occupied will cause a collision.` : "");
     const actions = flight ? simulation.getActions(flight.id) : [];
     renderApproachOptions(flight, actions);
     const canTaxi = actions.some(action => action.id === "taxi" && action.enabled);
@@ -1387,6 +1425,7 @@
       const button = makeElement("button", primary ? "primary-button" : "secondary-button", action.label);
       button.type = "button";
       button.dataset.command = action.id;
+      if (action.id === "land") button.setAttribute("aria-describedby", "clearance-runway-advisory");
       if (action.id === "go-around") {
         button.setAttribute("aria-keyshortcuts", "F");
         const key = makeElement("kbd", "keycap", "F");
@@ -1426,7 +1465,7 @@
     if (state.log[0] === lastRadioMessage) return;
     lastRadioMessage = state.log[0];
     const messages = state.log.slice(0, 35).map(entry => {
-      const highlighted = ["warning", "collision", "incursion", "emergency", "missed", "rejected"].includes(entry.kind);
+      const highlighted = ["warning", "collision", "incursion", "emergency", "missed", "rejected", "diversion"].includes(entry.kind);
       const item = makeElement("li", highlighted ? `radio-${entry.kind}` : "");
       const time = makeElement("time", "", formatElapsed(entry.time));
       const transmission = makeElement("div", "");
@@ -1577,13 +1616,14 @@
   }
 
   function renderEmergencyAlert(state) {
-    const emergencies = state.flights.filter(flight => flight.emergency);
+    const emergencies = state.flights.filter(flight => flight.emergency && !flight.response && flight.status !== "diverting");
     const first = prioritizedTraffic(emergencies)[0];
     const alert = controls["emergency-alert"];
     alert.hidden = !first;
     if (!first) return;
     alert.dataset.flightId = first.id;
-    const time = first.emergency.status === "active" ? emergencyTime(first, state.elapsed) : "Overdue";
+    const time = first.emergency.status === "active" ? emergencyTime(first, state.elapsed)
+      : first.emergency.status === "landed" ? `RWY ${first.runway} · Stopping` : "Overdue";
     setText("emergency-alert-text", `Emergency · ${first.callsign} · ${time}`);
   }
 
@@ -1605,18 +1645,49 @@
     }
     controls["go-around-alert"].hidden = !latest;
     if (latest) setText("go-around-alert-text", `${latest.callsign} going around. ${latest.missedApproachReason}`);
+
+    const diverting = state.flights.find(flight => flight.status === "diverting");
+    const diversionAlert = controls["diversion-alert"];
+    diversionAlert.hidden = !diverting;
+    if (diverting) {
+      diversionAlert.dataset.flightId = diverting.id;
+      setText("diversion-alert-text", `Diversion handoff · ${diverting.callsign} · ${diverting.diversion?.icao || "Alternate airfield"}`);
+    }
+
+    const responding = state.flights.find(flight => flight.response?.runwayOccupied)
+      || state.flights.find(flight => flight.response);
+    const responseAlert = controls["runway-response-alert"];
+    responseAlert.hidden = !responding;
+    if (responding) {
+      const { phase, runwayOccupied } = responding.response;
+      const location = runwayOccupied ? `RWY ${responding.runway} occupied` : "Runway response";
+      const detail = phase === "stopped" ? responseTime(responding.response, state.elapsed) : responseLabels[phase];
+      responseAlert.dataset.flightId = responding.id;
+      setText("runway-response-alert-text", `${location} · ${responding.callsign} · ${detail}`);
+    }
   }
 
-  function renderOperatingConditions(state) {
+  function occupiedResponseRunways(state) {
+    const occupied = new Map();
+    for (const flight of state.flights) {
+      if (!flight.response?.runwayOccupied) continue;
+      const runway = state.airport.runways.find(runway => runway.ends.some(end => end.id === flight.runway));
+      for (const end of runway?.ends || []) occupied.set(end.id, flight);
+    }
+    return occupied;
+  }
+
+  function renderOperatingConditions(state, occupied) {
     const airport = state.airport.icao;
     const notices = [];
+    for (const flight of new Set(occupied.values())) notices.push(`Runway ${flight.runway} occupied by ${flight.callsign}. Landing while occupied will cause a collision.`);
     for (const role of runwayRoles) {
       const runway = state.activeRunways[role];
       const status = progression.runwayStatus(airport, runway);
       if (status !== "good") notices.push(`${role === "arrival" ? "Arrival" : "Departure"} ${runway} ${status === "closed" ? "closed" : "needs maintenance"}.`);
       for (const option of controls[`${role}-runway`].options) {
         const closed = progression.runwayStatus(airport, option.value) === "closed";
-        const label = closed ? `${option.value} · Closed` : option.value;
+        const label = closed ? `${option.value} · Closed` : occupied.has(option.value) ? `${option.value} · Occupied` : option.value;
         if (option.textContent !== label) option.textContent = label;
       }
     }
@@ -2123,12 +2194,13 @@
   }
 
   function renderHud(state) {
+    const occupied = occupiedResponseRunways(state);
     renderTransport(state);
     renderAirportStats(state);
     renderWeather(state);
-    renderOperatingConditions(state);
+    renderOperatingConditions(state, occupied);
     renderFlights(state);
-    renderClearance(state);
+    renderClearance(state, occupied);
     renderRadio(state);
     renderCollisionAlert(state);
     renderEmergencyAlert(state);
@@ -2136,7 +2208,7 @@
     renderTutorial(state);
   }
 
-  function selectFlight(id) {
+  function selectFlight(id, aimHeading = false) {
     const state = simulation.getState();
     const flight = state.flights.find(item => String(item.id) === String(id));
     if (!flight) return;
@@ -2144,9 +2216,10 @@
     selectedFlightId = flight.id;
     tutorial?.select(flight);
     controls["traffic-panel"].open = true;
-    map.focusFlight(flight);
+    if (vectorFlightId !== flight.id) map.focusFlight(flight);
     if (filter !== "all" && filter !== flight.direction) filter = "all";
     renderHud(state);
+    if (aimHeading && vectorFlightId !== flight.id) startVectorDrawing(flight);
     const strip = flightStrips.get(flight.id)?.button;
     const list = controls["flight-list"];
     if (strip?.offsetTop < list.scrollTop) list.scrollTop = strip.offsetTop;
@@ -2804,7 +2877,7 @@
       saveIncidentRate(rate);
       renderTransport(simulation.getState());
     });
-    for (const id of ["emergency-alert", "departure-alert"]) {
+    for (const id of ["emergency-alert", "runway-response-alert", "departure-alert", "diversion-alert"]) {
       controls[id].addEventListener("click", () => {
         selectFlight(controls[id].dataset.flightId);
         controls["airport-map"].focus({ preventScroll: true });
