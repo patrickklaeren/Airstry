@@ -11,6 +11,12 @@
     diverting: 4
   };
 
+  function sameRunways(actual, requested) {
+    const selected = new Set([requested].flat());
+    const ends = [actual].flat();
+    return selected.size === ends.length && ends.every(id => selected.has(id));
+  }
+
   class AirstryMenuDemo {
     constructor(airport, { weather, activeRunways, difficulty = 60 } = {}) {
       this.airport = airport;
@@ -27,8 +33,8 @@
       const state = this.simulation.getState();
       if (weather) this.configuration.weather = { ...state.weather };
       if (activeRunways) {
-        this.configuration.activeRunways = state.activeRunways.arrival === activeRunways.arrival
-          && state.activeRunways.departure === activeRunways.departure ? { ...state.activeRunways } : undefined;
+        this.configuration.activeRunways = sameRunways(state.activeRunways.arrival, activeRunways.arrival)
+          && sameRunways(state.activeRunways.departure, activeRunways.departure) ? { ...state.activeRunways } : undefined;
       }
       this.configuration.difficulty = state.difficulty;
       this.weather = state.weather;

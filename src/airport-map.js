@@ -4,6 +4,7 @@
   const lightColors = {
     departure: '#1a7f37',
     arrival: '#0969da',
+    sharedRunway: '#126e73',
     waiting: '#9a6700',
     waitingBadge: '#fff8e4',
     goAround: '#6639ba',
@@ -37,6 +38,9 @@
     runwayEdge: '#66788a',
     runwayLine: '#f6f8fa',
     runwayExtension: '#7e91a273',
+    runwaySnow: '248, 252, 255',
+    plowClosure: '#8a5400',
+    debrisClosure: '#932369',
     badge: '#ffffff',
     selectedBadge: '#f1f8ff',
     badgeEdge: '#abb7c4',
@@ -49,6 +53,7 @@
   const darkColors = {
     departure: '#73db92',
     arrival: '#77bdff',
+    sharedRunway: '#81ded3',
     waiting: '#f5bf66',
     waitingBadge: '#46351a',
     goAround: '#c6a4ff',
@@ -82,6 +87,9 @@
     runwayEdge: '#7b92a8',
     runwayLine: '#e8eef3',
     runwayExtension: '#95acbf82',
+    runwaySnow: '173, 202, 223',
+    plowClosure: '#ffd17f',
+    debrisClosure: '#f7a8d2',
     badge: '#202d3c',
     selectedBadge: '#19354d',
     badgeEdge: '#70869d',
@@ -204,9 +212,10 @@
     point.y >= bounds.top - padding && point.y <= bounds.bottom + padding;
   const sameDestination = (a, b) => a === b || Boolean(a && b &&
     a.kind === b.kind && a.id === b.id && a.x === b.x && a.y === b.y);
+  const runwayIds = value => Array.isArray(value) ? value : value ? [value] : [];
   const taxiDestinationEligible = (destination, options) => Boolean(destination && options &&
     (destination.kind === 'runway'
-      ? options.runway === destination.id
+      ? runwayIds(options.runways ?? options.runway).includes(destination.id)
       : !options.taxiways || options.taxiways.includes(destination.id)));
 
   function aircraftGlyph(model) {
@@ -651,14 +660,16 @@
           destinations.set(destination.id, destination);
         }
       }
-      const runway = this.airport.runways.flatMap(item => item.ends).find(end => end.id === options.runway);
-      return runway ? [...destinations.values(), { kind: 'runway', id: runway.id, x: runway.x, y: runway.y }]
-        : [...destinations.values()];
+      const activeRunways = runwayIds(options.runways ?? options.runway);
+      const runwayDestinations = this.airport.runways.flatMap(item => item.ends)
+        .filter(end => activeRunways.includes(end.id))
+        .map(({ id, x, y }) => ({ kind: 'runway', id, x, y }));
+      return [...destinations.values(), ...runwayDestinations];
     }
 
     render(state, selectedFlightId, {
       showLabels = true, showRoutes = true, basemap = 'diagram', snowCover = 0, theme = 'light', labelScales,
-      taxiPreview, taxiDestinations, landingRunway, reducedMotion = false, frameTime = global.performance.now()
+      taxiPreview, taxiDestinations, landingRunways, landingRunway, reducedMotion = false, frameTime = global.performance.now()
     } = {}) {
       if (!this.context || !state?.airport || !this.resize()) return;
       const delta = clamp(frameTime - (this.lastFrameTime ?? frameTime), 0, 50);
@@ -698,15 +709,32 @@
       const { taxiway, runway, gate, place } = this.labelScales;
       const active = state.activeRunways || {};
       const snow = Math.round(clamp(snowCover, 0, 1) * 20) / 20;
-      const terrainKey = `${basemap}/${theme}/${active.arrival || ''}/${active.departure || ''}/${snow}/${taxiway}/${runway}/${gate}/${basemap === 'diagram' ? place : ''}`;
+      const plow = state.snowPlow;
+      const runwayDebris = state.runwayDebris ?? {};
+      const closureThreshold = global.AirstrySimulation?.snowClosureThreshold ?? Infinity;
+      const runwaySurfaces = this.airport.runways.map(({ ends }) => {
+        const id = ends[0]?.id;
+        const amount = state.runwaySnow?.[id] ?? 0;
+        const plowing = Boolean(id && plow?.runway === id);
+        const closure = runwayDebris[id] ? this.colors.debrisClosure
+          : plowing ? this.colors.plowClosure : amount >= closureThreshold ? this.colors.collisionWarning : '';
+        return {
+          cover: Math.floor(clamp(amount, 0, 100) / 5) / 20,
+          closure,
+          cleared: plowing ? Math.floor(clamp(plow.progress ?? 0, 0, 1) * 25) / 25 : 0
+        };
+      });
+      const runwaySurfaceKey = runwaySurfaces.map(({ cover, closure, cleared }) => `${cover}:${closure}:${cleared}`).join(';');
+      const terrainKey = `${basemap}/${theme}/${active.arrival || ''}/${active.departure || ''}/${snow}/${runwaySurfaceKey}/${taxiway}/${runway}/${gate}/${basemap === 'diagram' ? place : ''}`;
       if (this.terrainKey !== terrainKey) {
-        this.paintTerrain(active, snow);
+        this.paintTerrain(active, snow, runwaySurfaces);
         this.terrainKey = terrainKey;
       }
       this.taxiOptions = taxiDestinations;
-      this.destinationTargets = taxiDestinations || landingRunway ? this.surfaceLabels.flatMap(label => {
+      const landingDestinations = runwayIds(landingRunways ?? landingRunway);
+      this.destinationTargets = taxiDestinations || landingDestinations.length ? this.surfaceLabels.flatMap(label => {
         const destination = label.destination;
-        if (selectedFlightId && destination?.kind === 'runway' && destination.id === landingRunway) {
+        if (selectedFlightId && destination?.kind === 'runway' && landingDestinations.includes(destination.id)) {
           return [{ ...label, landingFlightId: selectedFlightId }];
         }
         return taxiDestinationEligible(destination, taxiDestinations) ? [label] : [];
@@ -718,6 +746,12 @@
       const passingTraffic = this.paintPassingTraffic(context, state.passingTraffic ?? [], reducedMotion);
       const now = frameTime;
       this.paintEmergencyResponse(context, flights, now, reducedMotion);
+      if (plow?.vehicle) this.paintSnowPlow(context, plow.vehicle);
+      for (const debris of Object.values(runwayDebris)) {
+        if (!debris) continue;
+        if (debris.phase !== 'returning') this.paintDebrisMarker(context, debris);
+        if (debris.vehicle) this.paintDebrisCleanupVehicle(context, debris.vehicle);
+      }
       const warnedFlights = new Set(state.collisionWarnings);
       const warningPulse = reducedMotion || now % 620 < 310 ? 1 : 0.4;
       this.updateTrails(flights);
@@ -781,7 +815,7 @@
       if (close) context.closePath();
     }
 
-    paintTerrain(active, snow) {
+    paintTerrain(active, snow, runwaySurfaces = []) {
       const context = this.terrain.getContext('2d');
       const { width, height, pixelRatio, airport } = this;
       context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
@@ -791,7 +825,7 @@
       this.paintTaxiways(context, airport.taxiways || []);
       this.paintTerminals(context, airport.terminals || []);
       this.paintGates(context, airport.gates || []);
-      const runwayEnds = airport.runways.flatMap(runway => this.paintRunway(context, runway, active));
+      const runwayEnds = airport.runways.flatMap((runway, index) => this.paintRunway(context, runway, active, runwaySurfaces[index]));
       const labels = this.paintRunwayEnds(context, runwayEnds);
       this.paintTaxiwayLabels(context, labels);
       this.paintGateLabels(context, airport.gates || [], labels);
@@ -1139,7 +1173,84 @@
       }
     }
 
-    paintRunway(context, runway, active) {
+    paintSnowPlow(context, vehicle) {
+      const { x, y } = this.project(vehicle);
+      context.save();
+      context.translate(x, y);
+      context.rotate((vehicle.heading || 0) * radians);
+      context.lineWidth = 1.4;
+      context.strokeStyle = '#28394b';
+      context.fillStyle = '#f2b942';
+      context.beginPath();
+      context.roundRect(-4, -6, 8, 12, 1.6);
+      context.fill();
+      context.stroke();
+
+      context.fillStyle = '#28394b';
+      context.fillRect(-2.5, -4.2, 5, 2.6);
+
+      context.fillStyle = '#dbeaf4';
+      context.beginPath();
+      context.moveTo(-6, -7);
+      context.lineTo(6, -9.5);
+      context.lineTo(5, -6);
+      context.lineTo(-5, -4.8);
+      context.closePath();
+      context.fill();
+      context.stroke();
+      context.restore();
+    }
+
+    paintDebrisMarker(context, debris) {
+      const { x, y } = this.project(debris);
+      context.save();
+      context.translate(x, y);
+      context.strokeStyle = this.colors.debrisClosure;
+      context.fillStyle = this.colors.badge;
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.moveTo(0, -9);
+      context.lineTo(9, 0);
+      context.lineTo(0, 9);
+      context.lineTo(-9, 0);
+      context.closePath();
+      context.fill();
+      context.stroke();
+      context.lineCap = 'round';
+      context.beginPath();
+      context.moveTo(0, -3.5);
+      context.lineTo(0, 0.5);
+      context.moveTo(0, 3.5);
+      context.lineTo(0, 3.6);
+      context.stroke();
+      context.restore();
+    }
+
+    paintDebrisCleanupVehicle(context, vehicle) {
+      const { x, y } = this.project(vehicle);
+      context.save();
+      context.translate(x, y);
+      context.rotate((vehicle.heading || 0) * radians);
+      context.lineWidth = 1.35;
+      context.strokeStyle = '#28394b';
+      context.fillStyle = '#28394b';
+      context.fillRect(-5, -4.7, 10, 2.5);
+      context.fillRect(-5, 3.2, 10, 2.5);
+      context.fillStyle = '#ffc957';
+      context.beginPath();
+      context.roundRect(-3.9, -7, 7.8, 14, 1.6);
+      context.fill();
+      context.stroke();
+      context.fillStyle = '#28394b';
+      context.fillRect(-2.6, -5.2, 5.2, 2.4);
+      context.fillStyle = '#a35b1b';
+      context.fillRect(-2.6, 0, 5.2, 5.5);
+      context.fillStyle = '#fff4d6';
+      context.fillRect(-1.3, -2, 2.6, 1.1);
+      context.restore();
+    }
+
+    paintRunway(context, runway, active, { cover = 0, closure = '', cleared = 0 } = {}) {
       const { colors } = this;
       if (runway.ends.length !== 2) return [];
       const first = this.project(runway.ends[0]);
@@ -1147,8 +1258,11 @@
       const length = distance(first, second);
       if (length < 3) return [];
       const runwayRole = id => {
-        if (active.arrival === id) return 'arrival';
-        if (active.departure === id) return 'departure';
+        const arrival = runwayIds(active.arrival).includes(id);
+        const departure = runwayIds(active.departure).includes(id);
+        if (arrival && departure) return 'sharedRunway';
+        if (arrival) return 'arrival';
+        if (departure) return 'departure';
         return null;
       };
       const firstRole = runwayRole(runway.ends[0].id);
@@ -1168,8 +1282,15 @@
       }
       context.fillStyle = inUse ? colors.runwayActive : colors.runway;
       context.fillRect(0, -width / 2, length, width);
-      context.strokeStyle = inUse ? colors[inUse] : colors.runwayEdge;
+      if (cover && cleared < 1) {
+        const snowStart = length * cleared;
+        context.fillStyle = `rgba(${colors.runwaySnow}, ${cover * 0.82})`;
+        context.fillRect(snowStart, -width / 2, length - snowStart, width);
+      }
+      context.strokeStyle = closure || (inUse ? colors[inUse] : colors.runwayEdge);
+      if (closure) context.setLineDash([4, 3]);
       context.strokeRect(0, -width / 2, length, width);
+      if (closure) context.setLineDash([]);
       context.strokeStyle = colors.runwayLine;
       const thresholdLength = Math.min(length * 0.12, Math.max(8, width * 0.95));
       context.setLineDash([Math.max(4, width * 0.45), Math.max(4, width * 0.48)]);
@@ -1207,8 +1328,8 @@
 
       if (length < 25) return [];
       return [
-        { label: runway.ends[0].id, point: first, world: runway.ends[0], outward: angle + Math.PI, role: firstRole },
-        { label: runway.ends[1].id, point: second, world: runway.ends[1], outward: angle, role: secondRole }
+        { label: runway.ends[0].id, point: first, world: runway.ends[0], outward: angle + Math.PI, role: firstRole, closure },
+        { label: runway.ends[1].id, point: second, world: runway.ends[1], outward: angle, role: secondRole, closure }
       ];
     }
 
@@ -1218,12 +1339,13 @@
       const scale = this.labelScales.runway;
       const height = 16 * scale;
       const offsets = [12, 29, 46, 63].map(offset => offset * scale);
-      const priority = [...ends].sort((a, b) => Number(Boolean(b.role)) - Number(Boolean(a.role)));
+      const priority = [...ends].sort((a, b) => Number(Boolean(b.role || b.closure)) - Number(Boolean(a.role || a.closure)));
       for (const end of priority) {
-        const { label, point, outward, role } = end;
-        const font = `600 ${(role ? 11 : 10) * scale}px ${MONO}`;
+        const { label, point, outward, role, closure } = end;
+        const text = closure ? `${label} ×` : label;
+        const font = `600 ${(role || closure ? 11 : 10) * scale}px ${MONO}`;
         context.font = font;
-        const width = context.measureText(label).width + 9 * scale;
+        const width = context.measureText(text).width + 9 * scale;
         const dx = Math.cos(outward);
         const dy = Math.sin(outward);
         const options = offsets.map(offset => {
@@ -1238,7 +1360,7 @@
           return !placed.some(badge => left - 2 < badge.left + badge.width && right + 2 > badge.left &&
             top - 2 < badge.top + height && bottom + 2 > badge.top);
         });
-        if (position) placed.push({ ...end, ...position, font, width });
+        if (position) placed.push({ ...end, ...position, text, font, width });
       }
 
       for (const badge of placed) {
@@ -1256,20 +1378,20 @@
       context.textAlign = 'center';
       context.textBaseline = 'middle';
       context.lineWidth = 1;
-      for (const { label, role, font, width, x, y, left, top } of placed) {
-        const color = colors[role] || colors.ground;
+      for (const { text, role, closure, font, width, x, y, left, top } of placed) {
+        const color = closure || colors[role] || colors.ground;
         context.font = font;
         context.fillStyle = colors.badge;
-        context.strokeStyle = role ? color : colors.badgeEdge;
+        context.strokeStyle = role || closure ? color : colors.badgeEdge;
         context.beginPath();
         context.roundRect(left, top, width, height, 4 * scale);
         context.fill();
         context.stroke();
         context.fillStyle = color;
-        context.fillText(label, x, y + 0.5 * scale);
+        context.fillText(text, x, y + 0.5 * scale);
       }
-      return placed.map(({ left, top, width, x, y, font, label, world }) => ({
-        left, top, right: left + width, bottom: top + height, x, y, font, radius: 4 * scale, textOffset: 0.5 * scale,
+      return placed.map(({ left, top, width, x, y, font, label, text, world }) => ({
+        left, top, right: left + width, bottom: top + height, x, y, font, text, radius: 4 * scale, textOffset: 0.5 * scale,
         destination: { kind: 'runway', id: label, x: world.x, y: world.y }
       }));
     }
@@ -1280,7 +1402,7 @@
       context.textAlign = 'center';
       context.textBaseline = 'middle';
       context.strokeStyle = colors.taxiChoice;
-      for (const { destination, left, top, right, bottom, x, y, font, radius, textOffset } of this.destinationTargets) {
+      for (const { destination, left, top, right, bottom, x, y, font, text, radius, textOffset } of this.destinationTargets) {
         const hovered = sameDestination(destination, this.hoveredTaxiDestination);
         context.lineWidth = hovered || destination.kind === 'runway' ? 1.7 : 1.2;
         context.fillStyle = hovered ? colors.taxiChoice : colors.selectedBadge;
@@ -1290,7 +1412,7 @@
         context.stroke();
         context.font = font;
         context.fillStyle = hovered ? colors.badge : colors.taxiChoice;
-        context.fillText(destination.id, x, y + textOffset);
+        context.fillText(text ?? destination.id, x, y + textOffset);
       }
       context.restore();
     }

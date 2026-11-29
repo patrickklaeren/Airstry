@@ -9,6 +9,7 @@
   const atStand = flight => isDeparture(flight) && flight.status === "at-gate";
   const canLand = flight => isArrival(flight) && !flight.landingCleared
     && (flight.status === "approaching" || flight.status === "going-around");
+  const activeDepartures = state => [].concat(state?.activeRunways?.departure ?? []);
 
   function findFlight({ state, selectedFlight }, matches) {
     return matches(selectedFlight) ? selectedFlight : state?.flights?.find(matches);
@@ -53,10 +54,10 @@
         && (command === "taxi" || (command === "progressive-taxi" && destination?.kind === "runway")),
       describe(context) {
         const { state, selectedFlight } = context;
-        const departure = state?.activeRunways?.departure;
-        const runway = departure ? `runway ${departure}` : "the active departure runway";
+        const departures = activeDepartures(state);
+        const runway = departures.length === 1 ? `runway ${departures[0]}` : "an active departure runway";
         const ready = flight => isDeparture(flight) && (flight.status === "ready-to-taxi"
-          || flight.status === "at-taxi-point" || (flight.status === "holding-short" && flight.runway !== departure));
+          || flight.status === "at-taxi-point" || (flight.status === "holding-short" && !departures.includes(flight.runway)));
         const selectedDeparture = isDeparture(selectedFlight) ? selectedFlight : null;
         if (selectedDeparture?.status === "pushing-back") return flightGuide("Wait for pushback to finish. Then you can send the aircraft to a taxiway or the runway holding point.", selectedDeparture);
         if (selectedDeparture?.status === "taxiing-to-point") return flightGuide(`The aircraft will hold at the taxiway point. Once it stops, send it to ${runway}.`, selectedDeparture);
@@ -73,10 +74,11 @@
       accept: (command, flight) => command === "takeoff" && isDeparture(flight),
       describe(context) {
         const { state, selectedFlight } = context;
-        const ready = flight => isDeparture(flight) && flight.runway === state?.activeRunways?.departure
+        const departures = activeDepartures(state);
+        const ready = flight => isDeparture(flight) && departures.includes(flight.runway)
           && (flight.status === "holding-short" || (flight.status === "taxiing-out" && !flight.takeoffCleared));
         const flight = findFlight(context, ready);
-        if (!flight) return flightGuide("Taxi a departure to the active runway. It will hold short until you clear it for takeoff.");
+        if (!flight) return flightGuide("Taxi a departure to an active departure runway. It will hold short until you clear it for takeoff.");
         if (flight !== selectedFlight) return flightGuide(`Select ${flight.callsign} to give takeoff clearance when the runway is clear.`, flight);
         return flightGuide("Check that the runway and departure path are clear. Choose Clear takeoff at the holding point, or issue it while the aircraft is taxiing to that point. If wind or runway condition blocks clearance, read the reason in Traffic.", flight, commandTarget("takeoff"));
       }
@@ -120,7 +122,7 @@
         if (!flight) return flightGuide("Wait for an inbound aircraft to approach, then select it.");
         if (flight !== context.selectedFlight) return flightGuide(`Select ${flight.callsign} to assign its approach and clear it to land.`, flight);
         if (flight.approachMode === "holding") return flightGuide("Choose Direct, Base or Downwind to leave the holding pattern. Check runway separation before you clear the aircraft to land.", flight, "#approach-choices");
-        return flightGuide(`Check that ${flight.runway ? `runway ${flight.runway}` : "the arrival runway"} is clear. Choose Clear to land or click its highlighted runway label. The pilot may go around if wind, visibility or another hazard prevents landing.`, flight, commandTarget("land"));
+        return flightGuide(`Check that the runway is clear. Choose Clear to land for ${flight.runway ? `runway ${flight.runway}` : "the assigned runway"}, or click a highlighted arrival runway. The pilot may go around if wind, visibility or another hazard prevents landing.`, flight, commandTarget("land"));
       }
     },
     {

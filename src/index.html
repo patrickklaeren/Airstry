@@ -70,6 +70,9 @@
     <symbol id="i-storm" viewBox="0 0 24 24"><path d="M8.5 16H7a4 4 0 1 1 1-7.9 5 5 0 0 1 9.7 1A3.5 3.5 0 0 1 18 16h-1m-4.5-4L10 17h3l-1 4 3.5-6h-3l1-3"/></symbol>
     <symbol id="i-lightning" viewBox="0 0 24 24"><path d="M13.5 2.5 5 14h6l-.5 7.5L19 10h-6l.5-7.5Z"/></symbol>
     <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M9.6 9a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 1-1 1.8m0 2.6v.2"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 11v5m0-8v.1"/></symbol>
+    <symbol id="i-profile" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><path d="m10 3-.7 2.3-1.8 1-2.3-.5-2 3.4 1.6 1.8v2l-1.6 1.8 2 3.4 2.3-.5 1.8 1 .7 2.3h4l.7-2.3 1.8-1 2.3.5 2-3.4-1.6-1.8v-2l1.6-1.8-2-3.4-2.3.5-1.8-1L14 3Z"/><circle cx="12" cy="12" r="3"/></symbol>
   </svg>
 
@@ -223,21 +226,27 @@
   <main id="main-menu" class="main-menu" aria-labelledby="menu-title">
     <div class="menu-scene" aria-hidden="true"><canvas id="menu-map"></canvas></div>
     <section id="menu-panel" class="menu-content" aria-labelledby="menu-title">
-      <h1 id="menu-title"><img src="assets/airstry-logo.svg" alt="Airstry" width="250" height="75"></h1>
-      <p>Manage arrivals, departures, and ground traffic at real-world airports.</p>
-      <p id="menu-base-airport" class="menu-base-airport" hidden></p>
+      <header class="menu-brand">
+        <h1 id="menu-title"><img src="assets/airstry-logo.svg" alt="Airstry" width="250" height="75"></h1>
+        <p>Take control of arrivals, departures, and ground traffic at real-world airports.</p>
+      </header>
       <div class="menu-actions">
-        <button id="new-game" class="primary-button" type="button" aria-controls="menu-setup"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>New game</button>
-        <button id="resume-game" class="primary-button" type="button" hidden>Continue</button>
-        <button id="transfer-game" class="secondary-button" type="button" aria-controls="menu-setup" hidden>Transfer airport</button>
-        <button id="profile-button" class="secondary-button" type="button" aria-haspopup="dialog" aria-controls="profile-dialog">Profile</button>
-        <button id="about-button" class="secondary-button" type="button" aria-haspopup="dialog">About</button>
-        <button id="help-button" class="secondary-button" type="button" aria-haspopup="dialog">Help</button>
-        <button id="menu-theme-toggle" class="secondary-button theme-button" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg><span>Dark mode</span></button>
-        <button id="menu-music-button" class="secondary-button" type="button" popovertarget="music-player"><svg class="icon" aria-hidden="true"><use href="#i-music"/></svg>Music</button>
+        <div class="menu-session-actions">
+          <p id="menu-base-airport" class="menu-base-airport" hidden></p>
+          <button id="new-game" class="primary-button menu-action" type="button" aria-controls="menu-setup"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>New game<svg class="icon menu-action-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
+          <button id="resume-game" class="primary-button menu-action" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span id="resume-game-label">Continue</span><svg class="icon menu-action-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
+          <button id="transfer-game" class="secondary-button menu-action" type="button" aria-controls="menu-setup" hidden><svg class="icon" aria-hidden="true"><use href="#i-takeoff"/></svg>Transfer airport</button>
+        </div>
+        <div class="menu-options">
+          <button id="profile-button" class="secondary-button menu-action" type="button" aria-haspopup="dialog" aria-controls="profile-dialog"><svg class="icon" aria-hidden="true"><use href="#i-profile"/></svg>Profile</button>
+          <button id="menu-music-button" class="secondary-button menu-action" type="button" popovertarget="music-player"><svg class="icon" aria-hidden="true"><use href="#i-music"/></svg>Music</button>
+          <button id="help-button" class="secondary-button menu-action" type="button" aria-haspopup="dialog" aria-controls="help-dialog"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>How to play</button>
+          <button id="about-button" class="secondary-button menu-action" type="button" aria-haspopup="dialog" aria-controls="about-dialog"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>About</button>
+          <button id="menu-theme-toggle" class="secondary-button theme-button menu-action" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg><span>Dark mode</span></button>
+        </div>
       </div>
       <nav class="menu-project-links" aria-label="Airstry project">
-        <a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.5 (opens in a new tab)">What’s changed <span class="airport-code">v0.5</span> <span aria-hidden="true">↗</span></a>
+        <a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.6 (opens in a new tab)">What’s changed <span class="airport-code">v0.6</span> <span aria-hidden="true">↗</span></a>
         <a id="source-link" href="https://github.com/patrickklaeren/Airstry" target="_blank" rel="noopener" aria-label="Open source on GitHub (opens in a new tab)">Open source on GitHub <span aria-hidden="true">↗</span></a>
       </nav>
     </section>
@@ -288,13 +297,14 @@
               <p id="setup-runway-wind" class="runway-wind setup-runway-wind" aria-live="polite"></p>
               <details id="setup-runway-advanced" class="setup-runway-advanced">
                 <summary class="setup-advanced-trigger" aria-label="Advanced runway settings">Advanced<svg class="icon collapse-icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+                <p id="setup-runway-selection-note" class="panel-note setup-runway-selection-note">Select one or more runways for each role.</p>
                 <div class="setup-runways">
-                  <fieldset class="setup-choice-group">
-                    <legend><svg class="icon arrival-text" aria-hidden="true"><use href="#i-land"/></svg>Arrival runway</legend>
+                  <fieldset class="setup-choice-group" aria-describedby="setup-runway-selection-note">
+                    <legend><svg class="icon arrival-text" aria-hidden="true"><use href="#i-land"/></svg>Arrival runways</legend>
                     <div id="setup-arrival-runway" class="setup-tile-grid"></div>
                   </fieldset>
-                  <fieldset class="setup-choice-group">
-                    <legend><svg class="icon departure-text" aria-hidden="true"><use href="#i-takeoff"/></svg>Departure runway</legend>
+                  <fieldset class="setup-choice-group" aria-describedby="setup-runway-selection-note">
+                    <legend><svg class="icon departure-text" aria-hidden="true"><use href="#i-takeoff"/></svg>Departure runways</legend>
                     <div id="setup-departure-runway" class="setup-tile-grid"></div>
                   </fieldset>
                 </div>
@@ -341,7 +351,7 @@
                     <label class="setup-tile"><input type="radio" name="setup-airport-incident-rate" value="medium"><span class="setup-tile-body"><strong class="setup-tile-name">Medium</strong></span></label>
                     <label class="setup-tile"><input type="radio" name="setup-airport-incident-rate" value="high"><span class="setup-tile-body"><strong class="setup-tile-name">High</strong></span></label>
                   </div>
-                  <p id="setup-airport-incident-rate-note" class="panel-note">Airfield hazards can halt aircraft movements for up to 30 seconds.</p>
+                  <p id="setup-airport-incident-rate-note" class="panel-note">Controls temporary movement holds and runway debris reports.</p>
                 </fieldset>
                 <fieldset id="setup-touch-and-go" class="setup-choice-group" aria-describedby="setup-touch-and-go-note">
                   <legend>GA touch-and-go training</legend>
@@ -403,6 +413,10 @@
       <div id="airport-incident-announcement" class="tower-alert-announcement" role="status"></div>
       <button id="emergency-alert" class="emergency-alert" type="button" title="Select the most urgent emergency" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="emergency-alert-text"></span></button>
       <button id="runway-response-alert" class="emergency-alert" type="button" title="Select the aircraft receiving emergency services" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="runway-response-alert-text"></span></button>
+      <button id="snow-runway-alert" class="pilot-alert" type="button" aria-controls="operations-tool" title="Open snow plowing operations" hidden><svg class="icon" aria-hidden="true"><use href="#i-snow"/></svg><span id="snow-runway-alert-text"></span><span id="snow-runway-countdown" aria-hidden="true"></span></button>
+      <div id="snow-runway-announcement" class="tower-alert-announcement" role="status"></div>
+      <button id="debris-runway-alert" class="pilot-alert" type="button" aria-controls="operations-tool" title="Open runway debris operations" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="debris-runway-alert-text"></span></button>
+      <div id="debris-runway-announcement" class="tower-alert-announcement" role="status"></div>
       <button id="departure-alert" class="pilot-alert" type="button" title="Select aircraft after a rejected takeoff" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="departure-alert-text"></span></button>
       <div id="go-around-alert" class="pilot-alert" role="status" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="go-around-alert-text"></span></div>
       <button id="diversion-alert" class="pilot-alert" type="button" title="Select aircraft awaiting diversion handoff" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="diversion-alert-text" aria-live="polite"></span></button>
@@ -430,10 +444,11 @@
         <details name="tower-tools" class="tower-tool">
           <summary class="map-overlay">Runways</summary>
           <section class="panel operation-panel runway-panel" aria-labelledby="runway-title">
-            <div class="panel-heading"><h2 id="runway-title">Active runways</h2><button id="use-wind" class="text-button" type="button" title="Set the runway configuration based on current wind">Use wind</button></div>
+            <div class="panel-heading"><h2 id="runway-title">Active runways</h2><button id="use-wind" class="text-button" type="button" title="Select one runway for each role based on current wind">Use wind</button></div>
+            <p id="runway-selection-note" class="panel-note runway-selection-note">Select one or more runways for each role.</p>
             <div class="runway-selects">
-              <label><span><svg class="icon arrival-text" aria-hidden="true"><use href="#i-land"/></svg>Arrivals</span><span class="select-wrap"><select id="arrival-runway" aria-label="Active arrival runway"></select><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></span></label>
-              <label><span><svg class="icon departure-text" aria-hidden="true"><use href="#i-takeoff"/></svg>Departures</span><span class="select-wrap"><select id="departure-runway" aria-label="Active departure runway"></select><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></span></label>
+              <fieldset class="setup-choice-group" aria-describedby="runway-selection-note"><legend><svg class="icon arrival-text" aria-hidden="true"><use href="#i-land"/></svg>Arrivals</legend><div id="arrival-runway" class="setup-tile-grid"></div></fieldset>
+              <fieldset class="setup-choice-group" aria-describedby="runway-selection-note"><legend><svg class="icon departure-text" aria-hidden="true"><use href="#i-takeoff"/></svg>Departures</legend><div id="departure-runway" class="setup-tile-grid"></div></fieldset>
             </div>
             <p id="runway-wind" class="runway-wind" aria-live="polite"></p>
             <p id="runway-condition-note" class="runway-condition-note" hidden></p>
@@ -445,8 +460,27 @@
             <ol class="radio-log" id="radio-log" tabindex="0" aria-label="Latest radio transmissions"></ol>
           </section>
         </details>
-        <button id="tower-profile-button" class="map-overlay tower-tool-button" type="button" aria-haspopup="dialog" aria-controls="profile-dialog">Profile</button>
-        <button id="tower-achievements-button" class="map-overlay tower-tool-button" type="button" aria-haspopup="dialog" aria-controls="achievements-dialog">Achievements</button>
+        <details id="operations-tool" name="tower-tools" class="tower-tool">
+          <summary id="operations-summary" class="map-overlay">Operations</summary>
+          <section class="panel operation-panel airport-operations-panel" aria-labelledby="airport-operations-title">
+            <div class="panel-heading"><h2 id="airport-operations-title">Airport operations</h2></div>
+            <section class="airport-operations-section" aria-labelledby="debris-operations-title">
+              <h3 id="debris-operations-title" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg>Runway debris</h3>
+              <p id="runway-debris-empty" class="panel-note">No debris reported.</p>
+              <ul id="runway-debris-list" class="runway-debris-list" hidden></ul>
+              <p id="debris-cleanup-error" class="panel-note operation-error" role="status" hidden></p>
+            </section>
+            <section class="airport-operations-section" aria-labelledby="snow-operations-title">
+              <h3 id="snow-operations-title" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-snow"/></svg>Snow plowing</h3>
+              <button id="snow-plow-order" class="primary-button" type="button" aria-describedby="snow-plow-status" disabled>Plow runways</button>
+              <p id="snow-plow-status" class="panel-note"></p>
+              <p id="snow-plow-error" class="panel-note operation-error" role="status" hidden></p>
+              <ul id="runway-snow-list" class="runway-snow-list" aria-label="Runway snow buildup"></ul>
+            </section>
+          </section>
+        </details>
+        <button id="tower-profile-button" class="map-overlay tower-tool-button tower-tool-shortcut" type="button" aria-label="Profile" title="Profile" aria-haspopup="dialog" aria-controls="profile-dialog"><svg class="icon" aria-hidden="true"><use href="#i-profile"/></svg><span>Profile</span></button>
+        <button id="tower-achievements-button" class="map-overlay tower-tool-button tower-tool-shortcut" type="button" aria-label="Achievements" title="Achievements" aria-haspopup="dialog" aria-controls="achievements-dialog"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg><span>Achievements</span></button>
     </section>
 
     <aside id="tower-sidebar" class="tower-sidebar" aria-label="Airport and traffic overview">
@@ -500,6 +534,10 @@
           <p id="clearance-runway-advisory" class="clearance-runway-advisory" role="status" hidden></p>
           <p id="clearance-ground-timer" class="clearance-ground-timer" hidden></p>
           <div id="approach-options" class="approach-options" hidden>
+            <label id="approach-runway-row" class="clearance-runway-picker" hidden>
+              <span class="approach-heading">Arrival runway</span>
+              <span class="select-wrap"><select id="approach-runway"></select><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></span>
+            </label>
             <span id="approach-heading" class="approach-heading">Approach path</span>
             <div id="approach-choices" class="approach-choices segments" role="group" aria-labelledby="approach-heading">
               <button type="button" data-approach="direct" aria-pressed="false" aria-keyshortcuts="1" aria-describedby="approach-shortcut-note">Direct<kbd class="keycap" aria-hidden="true">1</kbd></button>
@@ -532,6 +570,10 @@
             <summary>Build a custom route</summary>
             <fieldset id="taxi-route-picker" class="taxi-route-picker" hidden>
               <legend id="taxi-route-title">Build taxi route</legend>
+              <label id="taxi-route-runway-row" class="clearance-runway-picker" hidden>
+                <span class="approach-heading">Departure runway</span>
+                <span class="select-wrap"><select id="taxi-route-runway"></select><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></span>
+              </label>
               <div class="taxi-route-progress">
                 <p id="taxi-route-summary" class="taxi-route-summary" aria-live="polite"></p>
                 <button id="taxi-undo" class="text-button" type="button">Undo</button>
@@ -590,7 +632,7 @@
             <button type="button" data-incident-rate="off" aria-pressed="false">Off</button><button type="button" data-incident-rate="low" aria-pressed="true">Low</button><button type="button" data-incident-rate="medium" aria-pressed="false">Medium</button><button type="button" data-incident-rate="high" aria-pressed="false">High</button>
           </div>
         </div>
-        <p id="airport-incident-rate-note" class="panel-note">Airfield hazards can halt aircraft movements for up to 30 seconds.</p>
+        <p id="airport-incident-rate-note" class="panel-note">Controls temporary movement holds and runway debris reports.</p>
       </section>
       <section class="settings-section" aria-labelledby="touch-and-go-title">
         <div class="settings-row">
@@ -944,19 +986,19 @@
         <li><strong>Lo-fi.</strong> Music by <a href="https://pixabay.com/users/osynthw-50380892/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=641460">Osynthw</a> from <a href="https://pixabay.com/music//?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=641460">Pixabay</a></li>
       </ul>
     </section>
-    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.5 (opens in a new tab)">What’s changed in 0.5 <span aria-hidden="true">↗</span></a></p>
+    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.6 (opens in a new tab)">What’s changed in 0.6 <span aria-hidden="true">↗</span></a></p>
     <form method="dialog"><button class="primary-button" type="submit">Done</button></form>
   </dialog>
 
   <dialog id="help-dialog" class="dialog help-dialog" aria-labelledby="help-title">
     <div class="dialog-heading"><div><h2 id="help-title">Working the tower</h2><p>Select an aircraft on the radar or in Traffic to issue its next clearance. Focus the radar or a flight in Traffic to cycle aircraft with <kbd>Tab</kbd> and <kbd>Shift+Tab</kbd>. Press <kbd>Esc</kbd> to move to the clearance controls.</p></div><button class="icon-button dialog-close" type="button" data-close="help-dialog" aria-label="Close instructions"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <button id="tutorial-restart" class="secondary-button" type="button" aria-controls="tutorial-guide" hidden>Restart tutorial</button>
-    <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-wind"/></svg>Before you start</h3><p>Choose an airport and check its starting weather and suggested runways. Open <strong>Advanced</strong> to change the active runways. Choose your traffic difficulty and collision mode before starting.</p></div>
+    <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-wind"/></svg>Before you start</h3><p>Choose an airport and check its starting weather and suggested runways. Open <strong>Advanced</strong> to select one or more runways for arrivals and departures. Choose your traffic difficulty and collision mode before starting.</p></div>
     <div class="help-section">
       <h3><svg class="icon departure-text" aria-hidden="true"><use href="#i-takeoff"/></svg>Departures</h3>
       <ol class="help-steps">
         <li>Select a departure at its stand and choose <strong>Clear pushback</strong>.</li>
-        <li>After pushback, click a highlighted taxiway label to taxi there and hold. Once the aircraft stops, choose the next taxiway. Click the active departure runway label at any stop to taxi to its holding point.</li>
+        <li>After pushback, click a highlighted taxiway label to taxi there and hold. Once the aircraft stops, choose the next taxiway. Click any highlighted departure runway label to taxi to its holding point.</li>
         <li>Use the destination selector to issue the same clearance from the Traffic panel, or open <strong>Build a custom route</strong> to plan the whole trip yourself.</li>
         <li>Press <kbd class="keycap">Space</kbd> or choose <strong>Clear takeoff</strong> while the aircraft is taxiing to the runway or holding short. Press <kbd class="keycap">F</kbd> to hold a taxiing aircraft and <kbd class="keycap">Space</kbd> to resume. Use <strong>Cancel takeoff</strong> before its takeoff roll begins.</li>
         <li>Once the aircraft is airborne, choose <strong>Hand off to departure</strong> or press <kbd class="keycap">Space</kbd>. You have 30 simulated seconds before a $425 delay fee applies.</li>
@@ -968,6 +1010,7 @@
       <p>New arrivals fly straight until you direct them. Click or tap an inbound or holding aircraft to aim a heading. Click open space in the direction you want it to fly, or drag from its marker on the radar. Use <kbd class="keycap">G</kbd> to aim a new heading during an assigned approach and <kbd class="keycap">Esc</kbd> to cancel aiming. Adjust its <strong>Speed</strong> in Traffic.</p>
       <p>Choose <strong>Direct</strong> to join final, <strong>Base</strong> to approach from the side, or <strong>Downwind</strong> to fly parallel to the runway before turning onto base. <strong>Holding pattern</strong> keeps the aircraft circling until you give it another instruction.</p>
       <p>Press <kbd class="keycap">1</kbd> to assign Direct and clear the aircraft to land. You can also issue landing clearance with <strong>Clear to land</strong> or by clicking the highlighted runway label. Use <strong>Go around</strong> or press <kbd class="keycap">F</kbd> to send the aircraft around. Once it exits the runway, clear it to taxi to its stand.</p>
+      <p>With several arrival runways active, use <strong>Arrival runway</strong> in Traffic to assign a runway, or click an eligible runway label to assign it and clear the aircraft in one step.</p>
       <p>Every arrival has a stand slot. Check the deadline in Traffic and allow time to land and taxi. <strong>Prioritise to schedule</strong> in Advanced gameplay lists flights with the earliest deadlines first, after emergencies.</p>
       <p>Grey aircraft with a destination code are passing through the area under another controller.</p>
       <p>If weather or another hazard prevents a cleared landing, the pilot reports a missed approach and goes around. The alert shows the reason. After either of its first two go-arounds, the aircraft flies straight until you give it a new approach or heading.</p>
@@ -980,7 +1023,8 @@
       <p>After landing, the emergency aircraft stops on the runway for up to 120 simulated seconds. Fire and medical vehicles respond, then escort it off the runway to a stand. The airport pays for the response and cleanup. Ground delay penalties still apply.</p>
       <p>While the runway is occupied, use another runway, hold arrivals, or send an aircraft around. You can still clear an aircraft to land on the occupied runway. A touchdown there while the emergency aircraft is on the runway causes a collision.</p>
     </div>
-    <div class="help-section"><h3>Airport incidents</h3><p>Drone sightings, bird activity, disabled vehicles, and other hazards temporarily halt taxiing, takeoffs, and landings. Use the countdown to plan approaches or assign holding to arriving traffic. Cleared ground traffic can continue when the airport reopens. Set the frequency or turn airport incidents off in Advanced gameplay.</p></div>
+    <div class="help-section"><h3>Airport incidents</h3><p>Drone sightings, bird activity, disabled vehicles, and other hazards can halt taxiing, takeoffs, and landings for up to 30 simulated seconds. Use the countdown to plan approaches or assign holding to arriving traffic.</p><p>Debris closes the affected runway until a crew removes it. Open <strong>Operations → Runway debris</strong> and pay to dispatch a cleanup vehicle. Use an open runway while the crew works. Set the frequency or turn airport incidents off in Advanced gameplay.</p></div>
+    <div class="help-section"><h3>Snow plowing</h3><p>Snow builds up on runways until they close. Open <strong>Operations</strong> to check each runway and pay for plowing. The crew closes one runway at a time for up to 60 simulated seconds. Use open runways or hold arrivals until a runway reopens.</p></div>
     <div class="help-section"><h3>Ground traffic</h3><p>Taxiing aircraft slow down and queue behind traffic on their route. They follow automatically when the traffic ahead moves. Use <strong>Return to stand</strong> to send a departure back to a reachable, free stand.</p></div>
     <div class="help-section"><h3>Runway incursions</h3><p>When two or more aircraft occupy the same runway at once, an incursion is recorded in Traffic and the radio log. Incursions lower your rating. Handling flights successfully raises it.</p></div>
     <div class="help-section"><h3>Airport finances</h3><p>Completed runway movements earn service fees. Incursions, missed arrival slots, and missed commercial departure deadlines incur charges. In the <strong>Airport</strong> panel, choose <strong>Finances</strong> to see your balance, forecast, and transactions.</p><p>Choose <strong>Manage airport</strong> to repair runways, invest in shops and staff, and negotiate airline gate leases. Successful movements improve your airport reputation. Incursions and delays lower it. A stronger reputation helps you negotiate higher rent across more rounds.</p></div>

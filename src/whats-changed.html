@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#00a8ff">
-  <meta name="description" content="See what changed in Airstry 0.5, including partial runway repairs, airport movement holds, GA touch-and-go training, active contract counts, and music from Pixabay.">
-  <title>What’s changed in Airstry 0.5</title>
+  <meta name="description" content="See what changed in Airstry 0.6, including multiple active runways, snow plowing, debris removal, and an updated main menu and tower setup.">
+  <title>What’s changed in Airstry 0.6</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="stylesheet" href="styles.css">
   <script>
@@ -25,26 +25,28 @@
   </header>
 
   <main class="release-shell">
-    <header class="release-hero">
+    <header class="release-hero" id="version-0-6">
       <div>
-        <p class="release-version">Version 0.5</p>
+        <p class="release-version">Version 0.6</p>
         <h1>What’s changed</h1>
-        <p class="release-intro">Repair runways to suit your budget, plan around temporary airfield holds, and clear GA training flights through repeated touch-and-goes.</p>
+        <p class="release-intro">Run arrivals and departures across multiple runways. When snow closes a runway or debris is reported, dispatch a ground crew and reroute traffic around the closure.</p>
       </div>
       <figure class="release-figure">
-        <a href="assets/releases/0.5/partial-runway-repair.png" aria-label="View the runway repair screenshot at full size">
-          <img src="assets/releases/0.5/partial-runway-repair.png" width="1440" height="900" alt="Heathrow runway maintenance showing a closed runway at 24% condition with a $2,306 repair quote to restore it to 46%">
+        <a href="assets/releases/0.6/snow-operations.png" aria-label="View the snow operations screenshot at full size">
+          <img src="assets/releases/0.6/snow-operations.png" width="1440" height="900" alt="Heathrow radar during snowfall with a plow sweeping one runway and the Operations panel showing snow buildup on both runways">
         </a>
-        <figcaption>Choose the condition you can afford and see whether the repair will reopen the runway.</figcaption>
+        <figcaption>A plow sweeps one runway while the tower tracks snow buildup and the closure countdown.</figcaption>
       </figure>
     </header>
 
     <div class="release-layout">
       <nav class="release-nav" aria-label="On this page">
-        <a href="#airport-upkeep">Runway repairs and contracts</a>
-        <a href="#airport-movement-holds">Airport movement holds</a>
-        <a href="#training-circuits">GA training circuits</a>
-        <a href="#music">Music</a>
+        <a href="#menu-and-setup">Menu and tower setup</a>
+        <a href="#multiple-runways">Multiple active runways</a>
+        <a href="#snow-clearing">Snow plowing</a>
+        <a href="#debris-cleanup">Runway debris</a>
+        <a href="#deployment-fix">Music after updates</a>
+        <a href="#version-0-5">Version 0.5</a>
         <a href="#version-0-4">Version 0.4</a>
         <a href="#version-0-3">Version 0.3</a>
         <a href="#version-0-2">Version 0.2</a>
@@ -52,6 +54,56 @@
       </nav>
 
       <article class="release-notes" aria-label="Airstry release notes">
+        <section id="menu-and-setup" aria-labelledby="menu-and-setup-title">
+          <h2 id="menu-and-setup-title">Menu and tower setup</h2>
+          <p>The redesigned main menu puts <strong>New game</strong> or <strong>Continue</strong> at the top of a single column. The live airport preview sits beside the menu on wide screens and above it on mobile. In tower setup, options have their own rows with side-by-side tiles. Scroll through the settings while keeping the airport preview and <strong>Start game</strong> button in view.</p>
+        </section>
+
+        <section id="multiple-runways" aria-labelledby="multiple-runways-title">
+          <h2 id="multiple-runways-title">Multiple active runways</h2>
+          <ul>
+            <li>Select one or more runways for arrivals and departures independently in <strong>Configure your tower → Advanced</strong> or the live <strong>Runways</strong> panel.</li>
+            <li>New arrivals are assigned across suitable active runways. Use <strong>Arrival runway</strong> in Traffic to reassign an aircraft, or click an eligible runway label to assign it and clear the aircraft to land. Departures can taxi to any reachable active departure runway.</li>
+            <li>Gate rent and shop income continue through maintenance closures while both arrivals and departures have a runway in serviceable condition.</li>
+          </ul>
+        </section>
+
+        <section id="snow-clearing" aria-labelledby="snow-clearing-title">
+          <h2 id="snow-clearing-title">Snow plowing</h2>
+          <ul>
+            <li>Snow builds up at half the original rate and closes a runway at <strong>80%</strong>. Under sustained Snowy conditions, a clear runway takes about <strong>eight simulated minutes</strong> to close. Cleared arrivals go around when their runway closes.</li>
+            <li>Order a sweep from <strong>Operations → Snow plowing</strong> for <strong>$350 per runway</strong>. The plow sweeps one runway at a time, with each closure lasting up to <strong>60 simulated seconds</strong>. The radar shows the moving plow and the closure countdown.</li>
+          </ul>
+        </section>
+
+        <section id="debris-cleanup" aria-labelledby="debris-cleanup-title">
+          <h2 id="debris-cleanup-title">Runway debris</h2>
+          <p>Debris reports can occur as airport incidents. A report closes both directions on the affected runway. Open <strong>Operations → Runway debris</strong> and pay <strong>$450</strong> to dispatch a cleanup vehicle. The runway stays closed until the crew collects the debris and the vehicle exits. Aircraft already on the runway can vacate, and new taxi crossings wait for the cleanup.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.6/debris-operations.png" aria-label="View the debris operations screenshot at full size">
+              <img src="assets/releases/0.6/debris-operations.png" width="1440" height="900" loading="lazy" alt="Heathrow radar showing a runway closed by debris, the dispatched cleanup vehicle, and an open parallel runway">
+            </a>
+            <figcaption>The cleanup vehicle heads toward the debris while the parallel runway stays open.</figcaption>
+          </figure>
+        </section>
+
+        <section id="deployment-fix" aria-labelledby="deployment-fix-title">
+          <h2 id="deployment-fix-title">Music after updates</h2>
+          <p>Docker builds now version their script and stylesheet URLs so updated pages load matching assets through a cache. This fixes music playback when a cached script predates the music player.</p>
+        </section>
+
+        <section id="version-0-5" aria-labelledby="operations-release-title">
+          <p class="release-version">Version 0.5</p>
+          <h2 id="operations-release-title">Airport upkeep and training circuits</h2>
+          <p>Repair runways to suit your budget, plan around temporary airfield holds, and clear GA training flights through repeated touch-and-goes.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.5/partial-runway-repair.png" aria-label="View the runway repair screenshot at full size">
+              <img src="assets/releases/0.5/partial-runway-repair.png" width="1440" height="900" loading="lazy" alt="Heathrow runway maintenance showing a closed runway at 24% condition with a $2,306 repair quote to restore it to 46%">
+            </a>
+            <figcaption>Choose the condition you can afford and see whether the repair will reopen the runway.</figcaption>
+          </figure>
+        </section>
+
         <section id="airport-upkeep" aria-labelledby="airport-upkeep-title">
           <h2 id="airport-upkeep-title">Runway repairs and contracts</h2>
           <ul>

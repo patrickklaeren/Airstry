@@ -57,6 +57,8 @@
   const failure = message => ({ ok: false, message });
   const success = message => ({ ok: true, message });
   const conditionStatus = condition => condition <= CLOSED_CONDITION ? "closed" : condition <= POOR_CONDITION ? "poor" : "good";
+  const runwayRolesOpen = roles => roles.length > 0
+    && roles.every(runways => runways.some(runway => runway.condition > CLOSED_CONDITION));
   const activeContractCount = airport => Object.values(airport.airlines).filter(airline => airline.contract).length;
   const shopPrice = airport => 6000 + airport.shops * 1600;
   const staffPrice = airport => 3250 + airport.staff * 950;
@@ -450,6 +452,16 @@
       return conditionStatus(this.runwayCondition(icao, runwayEnd));
     }
 
+    activeRunwayRecords(airport, activeRunways) {
+      return [activeRunways?.arrival, activeRunways?.departure]
+        .filter(selection => selection !== undefined)
+        .map(selection => [selection].flat().map(end => this.runwayAt(airport, end)).filter(Boolean));
+    }
+
+    runwayOperationsAvailable(icao, activeRunways) {
+      return runwayRolesOpen(this.activeRunwayRecords(this.airportState(icao), activeRunways));
+    }
+
     runwaysNearClosure(icao) {
       const airport = this.airportState(icao);
       if (!airport) return [];
@@ -528,8 +540,8 @@
     advance(icao, dt, activeRunways) {
       const airport = this.airportState(icao);
       if (!airport || !Number.isFinite(dt) || dt <= 0) return;
-      const runways = new Set([activeRunways?.arrival, activeRunways?.departure]
-        .map(end => this.runwayAt(airport, end)).filter(Boolean));
+      const runwayRoles = this.activeRunwayRecords(airport, activeRunways);
+      const runways = new Set(runwayRoles.flat());
       const airlines = Object.values(airport.airlines);
       const until = airport.elapsed + dt;
       let changed = false;
@@ -545,7 +557,7 @@
         for (const runway of runways) {
           runway.condition = Math.max(0, runway.condition - 0.033 * interval * (1 - 0.17 * airport.staff));
         }
-        if (next === nextPayment && this.settleAirport(airport, runways, airlines)) changed = true;
+        if (next === nextPayment && this.settleAirport(airport, runwayRolesOpen(runwayRoles), airlines)) changed = true;
       }
       for (const airline of airlines) {
         if (!airline.cooldownUntil || airline.cooldownUntil > airport.elapsed) continue;
@@ -557,8 +569,7 @@
       if (changed || this.profile.elapsed - this.lastSavedAt >= 15) this.save();
     }
 
-    settleAirport(airport, runways, airlines) {
-      const operational = runways.size > 0 && [...runways].every(runway => runway.condition > CLOSED_CONDITION);
+    settleAirport(airport, operational, airlines) {
       let changed = false;
       if (airport.nextOperatingPayment <= airport.elapsed) {
         airport.nextOperatingPayment += PAYMENT_INTERVAL;
@@ -683,6 +694,26 @@
       runway.condition = quote.targetCondition;
       this.save();
       return success(`Runway ${runway.label} restored to ${quote.targetCondition === 100 ? "full condition" : `${quote.targetCondition}% condition`}.`);
+    }
+
+    payForSnowPlowing(icao, cost) {
+      const airport = this.airportState(icao);
+      if (!airport) return failure("Airport unavailable.");
+      if (!Number.isSafeInteger(cost) || cost <= 0) return failure("Snow plowing quote unavailable.");
+      if (this.profile.balance < cost) return failure("Insufficient balance for snow plowing.");
+      this.post(airport.icao, -cost, "snow-plowing", "Runway snow plowing");
+      this.save();
+      return success("Snow plowing paid.");
+    }
+
+    payForDebrisCleanup(icao, cost) {
+      const airport = this.airportState(icao);
+      if (!airport) return failure("Airport unavailable.");
+      if (!Number.isSafeInteger(cost) || cost <= 0) return failure("Debris cleanup quote unavailable.");
+      if (this.profile.balance < cost) return failure("Insufficient balance for debris cleanup.");
+      this.post(airport.icao, -cost, "debris-cleanup", "Runway debris cleanup");
+      this.save();
+      return success("Debris cleanup paid.");
     }
 
     buyShop(icao) {

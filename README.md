@@ -20,9 +20,9 @@
 
 Open [`src/index.html`](src/index.html) in a recent browser. Choose **New game**, search for an airport by name, city, or code, and configure your tower. The bundled data covers more than 13,000 airports. Choose **Airport diagram** to play offline, or use the street map to see nearby roads and places.
 
-Setup suggests runways based on wind. You can change the active runways, adjust the weather, and choose a traffic difficulty and collision mode. **Realistic** ends the session at the first collision. **Passive** lets the session continue after a collision. Set **Aircraft incidents** and **Airport incidents** independently to Off, Low, Medium, or High, and choose whether to allow **GA touch-and-go training**. These settings are also available in **Settings → Advanced gameplay** during play.
+Setup suggests runways based on wind. You can activate multiple arrival and departure runways, adjust the weather, and choose a traffic difficulty and collision mode. **Realistic** ends the session at the first collision. **Passive** lets the session continue after a collision. Set **Aircraft incidents** and **Airport incidents** independently to Off, Low, Medium, or High, and choose whether to allow **GA touch-and-go training**. These settings are also available in **Settings → Advanced gameplay** during play.
 
-The interactive tutorial uses your live tower and highlights the controls as you work through clearances and airport operations. Restart it from **Settings → How to play → Restart tutorial**. The main menu’s **What’s changed** link opens the [Airstry 0.5 release notes](src/whats-changed.html).
+The interactive tutorial uses your live tower and highlights the controls as you work through clearances and airport operations. Restart it from **Settings → How to play → Restart tutorial**. The main menu’s **What’s changed** link opens the [Airstry 0.6 release notes](src/whats-changed.html).
 
 ### Work the tower
 
@@ -31,7 +31,8 @@ The interactive tutorial uses your live tower and highlights the controls as you
 - **GA training** flights request one to three touch-and-goes. Clear each pass separately. The pilot stays in your circuit and requests a full-stop landing after the last pass.
 - **Traffic** includes general aviation and commercial flights, from piston singles and twins to turboprops and widebody jets. Radar silhouettes distinguish aircraft families. Weather, runway condition, and traffic separation affect how smoothly flights can operate.
 - **Aircraft incidents** include random arrival emergencies and takeoff configuration warnings. Emergency landings occupy the runway while response crews attend and escort the aircraft. After a rejected takeoff, clear the pilot to vacate using the farthest available exit in their takeoff direction.
-- **Airport incidents** include drone sightings, bird activity, disabled vehicles, debris, and wildlife. The tower shows a countdown while taxiing, takeoffs, and landings are suspended for up to 30 simulated seconds. You can still assign headings and holding to airborne traffic.
+- **Airport incidents** such as drone sightings and bird activity can suspend movements for up to 30 simulated seconds. A debris report closes the affected runway until a paid cleanup vehicle collects the debris and exits.
+- **Winter operations** include snow buildup that can close a runway. Track snow levels and order plowing in **Operations**. The crew clears one runway at a time.
 
 ### Music
 
