@@ -37,6 +37,7 @@
     suburb: { zoom: 12, priority: 3, weight: 500, size: 11 },
     hamlet: { zoom: 13, priority: 4, weight: 500, size: 10 }
   };
+  const generatedPaths = new WeakMap();
 
   function visitFeatures(layer, type, visitor) {
     if (!layer) return;
@@ -50,13 +51,17 @@
     const extent = feature.extent;
     if (extent <= 0) return;
     for (const points of feature.loadGeometry()) {
-      if (points.length < 2) continue;
-      path.moveTo(points[0].x / extent, points[0].y / extent);
-      for (let index = 1; index < points.length; index++) {
-        path.lineTo(points[index].x / extent, points[index].y / extent);
-      }
-      if (close) path.closePath();
+      appendPath(path, points, close, extent);
     }
+  }
+
+  function appendPath(path, points, close = false, extent = 1) {
+    if (points.length < 2) return;
+    path.moveTo(points[0].x / extent, points[0].y / extent);
+    for (let index = 1; index < points.length; index++) {
+      path.lineTo(points[index].x / extent, points[index].y / extent);
+    }
+    if (close) path.closePath();
   }
 
   function decode(buffer) {
@@ -126,7 +131,7 @@
     context.restore();
   }
 
-  function paintLabels(context, tiles, view, zoom, colors, scale) {
+  function tileLabels(tiles, zoom) {
     const candidates = [];
     for (const { position, data } of tiles) {
       for (const label of data.labels) {
@@ -138,6 +143,11 @@
         });
       }
     }
+    return candidates;
+  }
+
+  function paintLabels(context, candidates, view, colors, labelScales) {
+    const scale = Number.isFinite(labelScales?.place) ? Math.max(0.75, Math.min(2, labelScales.place)) : 1;
     candidates.sort((a, b) => a.style.priority - b.style.priority || a.rank - b.rank || a.y - b.y || a.x - b.x);
 
     const placed = [];
@@ -173,11 +183,49 @@
       const first = tiles[0].position;
       const zoom = first.zoom + Math.log2(first.width / 256);
       for (const tile of tiles) paintTile(context, tile, zoom, colors);
-      const place = Number.isFinite(labelScales?.place) ? Math.max(0.75, Math.min(2, labelScales.place)) : 1;
-      paintLabels(context, tiles, view, zoom, colors, place);
+      paintLabels(context, tileLabels(tiles, zoom), view, colors, labelScales);
     }
     context.restore();
   }
 
-  root.AirstryStreetMap = { tileJSON: "https://tiles.openfreemap.org/planet", decode, paint };
+  function buildGeneratedPaths(geography) {
+    const paths = { settlements: new Path2D(), major: new Path2D(), minor: new Path2D() };
+    for (const { boundary } of geography.settlements) appendPath(paths.settlements, boundary, true);
+    for (const { points, kind } of geography.roads) appendPath(paths[kind], points);
+    generatedPaths.set(geography, paths);
+    return paths;
+  }
+
+  function paintGenerated(context, geography, view, { theme = "light", labelScales } = {}) {
+    const colors = theme === "dark" ? darkColors : lightColors;
+    const paths = generatedPaths.get(geography) ?? buildGeneratedPaths(geography);
+    const { width, height, centerX, centerY, scale } = view;
+    const left = width / 2 - centerX * scale;
+    const top = height / 2 - centerY * scale;
+    context.save();
+    context.fillStyle = colors.land;
+    context.fillRect(0, 0, width, height);
+    context.save();
+    context.translate(left, top);
+    context.scale(scale, scale);
+    context.fillStyle = colors.settlement;
+    context.fill(paths.settlements);
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    context.strokeStyle = colors.secondaryRoad;
+    context.lineWidth = 0.8 / scale;
+    context.stroke(paths.minor);
+    context.strokeStyle = colors.majorRoad;
+    context.lineWidth = 1.2 / scale;
+    context.stroke(paths.major);
+    context.restore();
+
+    const labels = geography.settlements.map(({ name, x, y, kind }) => ({
+      name, x: left + x * scale, y: top + y * scale, style: placeStyles[kind], rank: 0
+    }));
+    paintLabels(context, labels, view, colors, labelScales);
+    context.restore();
+  }
+
+  root.AirstryStreetMap = { tileJSON: "https://tiles.openfreemap.org/planet", decode, paint, paintGenerated };
 })(globalThis);

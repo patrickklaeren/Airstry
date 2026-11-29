@@ -5,9 +5,12 @@
   const metres = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
   const groups = {
     Airfield: { terminal: "build", tower: "tower", gate: "plus", taxiway: "taxiway", runway: "runway" },
+    "Passenger facilities": { "jet-bridge": "taxiway", "parking-small": "build", "parking-medium": "build", "parking-large": "build",
+      "walkway-ground": "taxiway", "walkway-suspended": "taxiway" },
     Services: { hangar: "build", operations: "settings", fire: "warning", police: "shield" }
   };
-  const planLabels = { terminal: "Terminal", tower: "Tower", hangar: "Hangar", operations: "Operations", fire: "Fire", police: "Police" };
+  const planLabels = { terminal: "Terminal", tower: "Tower", hangar: "Hangar", operations: "Operations", fire: "Fire", police: "Police",
+    "parking-small": "Parking", "parking-medium": "Parking", "parking-large": "Parking" };
 
   function element(tag, className, content) {
     const node = document.createElement(tag);
@@ -203,8 +206,7 @@
         const count = counts.get(type) || 0;
         button.dataset.locked = String(locked);
         button.setAttribute("aria-pressed", String(this.tool === type));
-        price.textContent = locked ? `Unlock ${money.format(details.unlockCost)}`
-          : details.length ? `${money.format(details.rate)}/m` : money.format(details.cost);
+        price.textContent = locked ? `Unlock ${money.format(details.unlockCost)}` : this.buildPrice(details);
         if (locked) {
           status.replaceChildren(icon("lock"));
         } else {
@@ -244,21 +246,27 @@
       if (locked) {
         const details = this.catalog[this.tool];
         this.ui.selection.textContent = details.label;
-        this.ui["selection-detail"].textContent = `${details.description} Construction costs ${money.format(details.cost)} after unlocking.`;
+        this.ui["selection-detail"].textContent = `${details.description} Construction costs ${this.buildPrice(details)} after unlocking.`;
         this.ui.unlock.textContent = `Unlock · ${money.format(details.unlockCost)}`;
         this.ui.unlock.disabled = balance < details.unlockCost;
       } else if (item) {
         const details = this.catalog[item.type];
         const upgrade = this.model.quoteUpgrade(item.id);
+        const { refund, attached } = this.model.quoteRemoval(item.id);
         const label = this.itemLabel(item);
         this.ui.selection.textContent = details.upgrades ? `${label} · Level ${item.level}` : label;
-        this.ui["selection-detail"].textContent = `${details.description} Removing it refunds ${money.format(Math.floor(item.constructionCost / 2))}.`;
+        const connections = attached.length ? ` and ${attached.length} connected ${attached.length === 1 ? "link" : "links"}` : "";
+        this.ui["selection-detail"].textContent = `${details.description} Removing this piece${connections} refunds ${money.format(refund)}.`;
         this.ui.remove.textContent = this.confirmRemoval ? "Confirm removal" : "Remove";
         this.ui.remove.setAttribute("aria-keyshortcuts", this.confirmRemoval ? "Enter" : "Delete");
         this.ui.upgrade.hidden = !upgrade.ok;
         this.ui.upgrade.disabled = upgrade.ok && balance < upgrade.cost;
         if (upgrade.ok) this.ui.upgrade.textContent = `Upgrade · ${money.format(upgrade.cost)}`;
       }
+    }
+
+    buildPrice(details) {
+      return details.rate ? `${money.format(details.rate)}/m` : money.format(details.cost);
     }
 
     itemLabel(item) {
@@ -353,7 +361,8 @@
 
     hoverAt(point) {
       if (this.screen.hidden) return;
-      const next = this.insideSite(point) ? this.model.snap(point) : null;
+      const attachment = this.model.linkAttachment(this.tool, point, this.anchor ? 1 : 0);
+      const next = this.insideSite(point) ? attachment?.start ?? this.model.snap(point) : null;
       if (next?.x === this.cursor?.x && next?.y === this.cursor?.y) return;
       this.cursor = next;
       this.renderPreview();
@@ -429,9 +438,15 @@
         return;
       }
       if (!this.model.design.unlocked.includes(this.tool)) return;
-      const snapped = this.model.snap(point);
+      const details = this.catalog[this.tool];
+      const attachment = this.model.linkAttachment(this.tool, point, this.anchor ? 1 : 0);
+      if (details.attachments && !attachment) {
+        this.setStatus(`Choose a ${details.attachments[this.anchor ? 1 : 0]}.`, true);
+        return;
+      }
+      const snapped = attachment?.start ?? this.model.snap(point);
       this.cursor = snapped;
-      if (this.catalog[this.tool].length && !this.anchor) {
+      if (details.length && !this.anchor) {
         this.anchor = snapped;
         this.setStatus();
         this.renderPreview();
@@ -449,22 +464,29 @@
     renderPreview() {
       let preview;
       if (!this.tool) {
-        this.ui.rotate.disabled = !this.selectedId;
+        const selected = this.items.find(item => item.id === this.selectedId);
+        this.ui.rotate.disabled = !selected || Boolean(selected.attachments);
         this.ui.instruction.textContent = "Select a piece on the radar to rotate, upgrade or remove it.";
       } else {
         const details = this.catalog[this.tool];
         const locked = !this.model.design.unlocked.includes(this.tool);
         const point = this.placementPoint(this.cursor);
-        this.ui.rotate.disabled = locked || Boolean(details.length && !this.anchor);
+        this.ui.rotate.disabled = locked || Boolean(details.attachments) || Boolean(details.length && !this.anchor);
         const description = this.tool === "gate" ? "Place each gate beside the terminal and close to a taxiway." : details.description;
         if (locked) {
           this.ui.instruction.textContent = `Unlock ${details.label.toLowerCase()} to build it.`;
         } else if (details.length && this.anchor) {
           const quote = point && (point.x !== this.anchor.x || point.y !== this.anchor.y) && this.model.quotePlacement(this.tool, this.anchor, point);
-          const price = quote?.length ? `${metres.format(quote.length)} m · ${money.format(quote.cost)}` : "Choose the other endpoint";
+          const target = details.attachments ? `Choose a ${details.attachments[1]}` : "Choose the other endpoint";
+          const price = quote?.length ? `${metres.format(quote.length)} m · ${money.format(quote.cost)}` : target;
           const reason = quote && (!quote.ok ? quote.message : quote.cost > this.getBalance() ? "Insufficient funds." : "");
           this.ui.instruction.textContent = reason ? `${price} · ${reason}` : price;
-          if (quote) preview = { type: this.tool, start: this.anchor, end: point, valid: quote.ok && quote.cost <= this.getBalance() };
+          if (quote && (!details.attachments || quote.ok)) {
+            preview = {
+              type: this.tool, start: quote.start ?? this.anchor, end: quote.end ?? point,
+              attachments: quote.attachments, valid: quote.ok && quote.cost <= this.getBalance()
+            };
+          }
         } else {
           this.ui.instruction.textContent = description;
           if (!details.length && this.cursor) {

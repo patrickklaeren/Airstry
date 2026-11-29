@@ -75,11 +75,11 @@
     }
 
     setLayer(layer) {
-      this.layer = layer === "map" ? "map" : "diagram";
+      this.layer = layer === "map" || layer === "generated" ? layer : "diagram";
       this.canvas.hidden = true;
       this.visible = false;
       this.retry();
-      this.report(this.layer === "diagram" ? "off" : "loading");
+      this.report(this.layer === "map" ? "loading" : "off");
     }
 
     retry() {
@@ -166,20 +166,44 @@
       }
     }
 
+    prepareCanvas({ width, height, pixelRatio }) {
+      const pixelWidth = Math.round(width * pixelRatio);
+      const pixelHeight = Math.round(height * pixelRatio);
+      if (this.canvas.width !== pixelWidth) this.canvas.width = pixelWidth;
+      if (this.canvas.height !== pixelHeight) this.canvas.height = pixelHeight;
+      this.context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      return this.context;
+    }
+
     render(airport, view, { theme = "light", labelScales } = {}) {
       if (this.layer === "diagram") return false;
-      if (!this.context || !airport.geo || Math.abs(airport.lat) >= latitudeLimit || !view) {
+      const generated = this.layer === "generated";
+      const canRender = generated ? airport.custom : airport.geo && Math.abs(airport.lat) < latitudeLimit;
+      if (!this.context || !view || !canRender) {
         this.canvas.hidden = true;
         this.visible = false;
         this.report("unavailable");
         return false;
       }
 
+      if (generated && this.customAirport !== airport) {
+        this.customGeography = root.AirstryCustomGeography.generate(airport);
+        this.customAirport = airport;
+        this.dirty = true;
+      }
       const place = Number.isFinite(labelScales?.place) ? clamp(labelScales.place, 0.75, 2) : 1;
-      const key = [airport.icao, view.width, view.height, view.centerX, view.centerY, view.scale, view.pixelRatio, theme, place].join("/");
+      const key = [this.layer, airport.icao, view.width, view.height, view.centerX, view.centerY, view.scale, view.pixelRatio, theme, place].join("/");
       if (!this.dirty && key === this.viewKey) return this.visible;
       this.viewKey = key;
       this.dirty = false;
+      if (generated) {
+        const context = this.prepareCanvas(view);
+        root.AirstryStreetMap.paintGenerated(context, this.customGeography, view, { theme, labelScales: { place } });
+        this.visible = true;
+        this.canvas.hidden = false;
+        this.report("ready");
+        return true;
+      }
       if (!this.streetSource) {
         this.loadStreetSource();
         this.report(this.streetSource === false ? "unavailable" : "loading");
@@ -204,13 +228,7 @@
         return false;
       }
 
-      const { width, height, pixelRatio } = view;
-      const pixelWidth = Math.round(width * pixelRatio);
-      const pixelHeight = Math.round(height * pixelRatio);
-      if (this.canvas.width !== pixelWidth) this.canvas.width = pixelWidth;
-      if (this.canvas.height !== pixelHeight) this.canvas.height = pixelHeight;
-      const context = this.context;
-      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      const context = this.prepareCanvas(view);
       root.AirstryStreetMap.paint(context, ready, view, { theme, labelScales: { place } });
       this.trimCache();
       this.report(ready.length === plan.length ? "ready" : "partial");

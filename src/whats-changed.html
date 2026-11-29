@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#00a8ff">
-  <meta name="description" content="See what changed in Airstry 0.8. Quick-build a custom airfield, manage ground traffic and incident alerts, and review airline relationship history.">
-  <title>What’s changed in Airstry 0.8</title>
+  <meta name="description" content="See what changed in Airstry 0.9. Build passenger facilities, explore generated street maps, and manage runway queues with stop bars.">
+  <title>What’s changed in Airstry 0.9</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="stylesheet" href="styles.css">
   <script>
@@ -25,26 +25,28 @@
   </header>
 
   <main class="release-shell">
-    <header class="release-hero" id="version-0-8">
+    <header class="release-hero" id="version-0-9">
       <div>
-        <p class="release-version">Version 0.8</p>
+        <p class="release-version">Version 0.9</p>
         <h1>What’s changed</h1>
-        <p class="release-intro">Start with a ready-to-edit airfield, keep taxi traffic moving through busy junctions, and see what’s affecting your airport and its airline relationships.</p>
+        <p class="release-intro">Connect terminals and grow passenger capacity, build an airport amid its own towns and roads, and watch departures move up to the runway stop bars.</p>
       </div>
       <figure class="release-figure">
-        <a href="assets/releases/0.8/builder-controls.png" aria-label="View the Build mode screenshot at full size">
-          <img src="assets/releases/0.8/builder-controls.png" width="1440" height="900" alt="Custom airfield under construction with the available funds, Build tools, and opening checklist on the radar">
+        <a href="assets/releases/0.9/passenger-facilities.png" aria-label="View the passenger facilities screenshot at full size">
+          <img src="assets/releases/0.9/passenger-facilities.png" width="1440" height="900" alt="Custom airport with three terminals, parking lots, ground and suspended walkways, and the passenger facilities tools open">
         </a>
-        <figcaption>Completed requirements are checked off as you build. The checklist clears when the airfield is ready.</figcaption>
+        <figcaption>Build passenger facilities alongside the airport’s generated roads and settlements.</figcaption>
       </figure>
     </header>
 
     <div class="release-layout">
       <nav class="release-nav" aria-label="On this page">
-        <a href="#builder-controls">Build mode</a>
-        <a href="#ground-operations">Ground operations</a>
-        <a href="#airline-relationships">Airline relationships</a>
-        <a href="#sound-options">Sound options</a>
+        <a href="#passenger-facilities">Passenger facilities</a>
+        <a href="#generated-street-maps">Generated street maps</a>
+        <a href="#runway-stop-bars">Runway queues</a>
+        <a href="#music-and-emergencies">Music and emergencies</a>
+        <a href="#cheat-codes">Cheat codes</a>
+        <a href="#version-0-8">Version 0.8</a>
         <a href="#version-0-7">Version 0.7</a>
         <a href="#version-0-6">Version 0.6</a>
         <a href="#version-0-5">Version 0.5</a>
@@ -55,6 +57,53 @@
       </nav>
 
       <article class="release-notes" aria-label="Airstry release notes">
+        <section id="passenger-facilities" aria-labelledby="passenger-facilities-title">
+          <h2 id="passenger-facilities-title">Connect terminals and grow passenger capacity</h2>
+          <ul>
+            <li>Place <strong>jet bridges</strong> between terminals and gates. Link two terminals with a ground walkway, or build a suspended walkway over a taxiway. Suspended decks meet the roof edge cleanly, including on angled links and rotated terminals.</li>
+            <li>Build small, medium, or large parking lots to add passenger capacity. Each additional terminal also increases capacity.</li>
+            <li>Higher capacity improves airline relationships and raises rent on new and renewed leases. See the capacity in the <strong>Airport</strong> widget and the breakdown in <strong>Manage airport</strong>.</li>
+          </ul>
+          <figure class="release-figure">
+            <a href="assets/releases/0.9/suspended-walkway.png" aria-label="View the suspended walkway screenshot at full size">
+              <img src="assets/releases/0.9/suspended-walkway.png" width="1440" height="900" loading="lazy" alt="An angled suspended walkway joining two terminal roofs in dark mode, flush with both roof edges">
+            </a>
+            <figcaption>The deck crosses the façade at each join and stops flush with the roof.</figcaption>
+          </figure>
+        </section>
+
+        <section id="generated-street-maps" aria-labelledby="generated-street-maps-title">
+          <h2 id="generated-street-maps-title">Give your custom airport a setting</h2>
+          <p>Custom airfields have their own fictional settlements, roads, and place names, available offline. The surrounding region stays familiar after a reload, and airport access roads adapt as you build. Switch to <strong>Airport diagram</strong> in the tower’s display settings for a plain radar view.</p>
+        </section>
+
+        <section id="runway-stop-bars" aria-labelledby="runway-stop-bars-title">
+          <h2 id="runway-stop-bars-title">Watch the hold-short queue move</h2>
+          <ul>
+            <li>Runway entries have steady red stop bars and alternating amber guard lights. A cleared movement switches the stop bar off and lights the green path ahead.</li>
+            <li>When the lead aircraft moves onto the runway, following aircraft move up to the next available position and continue to hold for their own clearance.</li>
+          </ul>
+        </section>
+
+        <section id="music-and-emergencies" aria-labelledby="music-and-emergencies-title">
+          <h2 id="music-and-emergencies-title">Shuffle music and follow emergency arrivals</h2>
+          <ul>
+            <li><strong>Synth</strong> and <strong>Future</strong> join the music library. In <strong>Sound options</strong>, choose <strong>Random</strong> for a different track or <strong>Play endless random</strong> to keep shuffling as tracks end.</li>
+            <li>Enable <strong>Cinematic aircraft incidents</strong> in tower setup or <strong>Settings → Advanced gameplay</strong>. The radar eases toward a priority arrival and the <strong>Tense</strong> soundtrack plays until touchdown. Your previous track then resumes from where it paused.</li>
+          </ul>
+        </section>
+
+        <section id="cheat-codes" aria-labelledby="cheat-codes-title">
+          <h2 id="cheat-codes-title">Try a cheat code in the tower</h2>
+          <p>Open <strong>Settings → Cheat code</strong> and enter <code>motherlode</code> for $50,000, <code>7700</code> for a random aircraft emergency, or <code>standstill</code> for a random airport incident. Codes can be repeated with no cooldown. Using a cheat freezes achievement progress for that save and preserves achievements you already earned.</p>
+        </section>
+
+        <section id="version-0-8" aria-labelledby="airfield-controls-release-title">
+          <p class="release-version">Version 0.8</p>
+          <h2 id="airfield-controls-release-title">Build faster and keep ground traffic moving</h2>
+          <p>Start with a ready-to-edit airfield, keep taxi traffic moving through busy junctions, and see what’s affecting your airport and its airline relationships.</p>
+        </section>
+
         <section id="builder-controls" aria-labelledby="builder-controls-title">
           <h2 id="builder-controls-title">Get your airfield ready faster</h2>
           <ul>
@@ -62,6 +111,12 @@
             <li>Press <kbd>R</kbd> to rotate a selected piece and right-click the radar to cancel placement. Press <kbd>Delete</kbd>, then <kbd>Enter</kbd> to confirm removal. Press <kbd>Esc</kbd> to cancel.</li>
             <li>Available funds and <strong>Finish building</strong> sit at the top left. The expanded checklist at the top right marks completed requirements and disappears when the airport is ready. Tower tools and zoom buttons are hidden during construction. You can still zoom with the scroll wheel.</li>
           </ul>
+          <figure class="release-figure">
+            <a href="assets/releases/0.8/builder-controls.png" aria-label="View the Build mode screenshot at full size">
+              <img src="assets/releases/0.8/builder-controls.png" width="1440" height="900" loading="lazy" alt="Custom airfield under construction with the available funds, Build tools, and opening checklist on the radar">
+            </a>
+            <figcaption>Completed requirements are checked off as you build. The checklist clears when the airfield is ready.</figcaption>
+          </figure>
         </section>
 
         <section id="ground-operations" aria-labelledby="ground-operations-title">

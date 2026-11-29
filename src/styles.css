@@ -133,7 +133,7 @@ button, select, input { -webkit-tap-highlight-color: transparent; }
   color: var(--text);
   box-shadow: var(--dialog-shadow);
 }
-.music-player { inset: 0; max-height: calc(100dvh - 28px); margin: auto; }
+.music-player { inset: 0; width: min(392px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); margin: auto; }
 body:has(.dashboard:not([hidden])) .music-player { inset: 78px 14px auto auto; max-height: calc(100dvh - 92px); margin: 0; }
 .settings-heading { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 7px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
 .settings-heading h2 { margin: 0; font-size: 1rem; font-weight: 650; }
@@ -143,13 +143,20 @@ body:has(.dashboard:not([hidden])) .music-player { inset: 78px 14px auto auto; m
 .settings-section > .panel-note { margin: 0; }
 .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .music-player .settings-section { font-size: .875rem; }
-.music-track-options .setup-tile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.music-track-options .setup-tile-body { display: flex; align-items: center; justify-content: space-between; padding-inline: 10px; }
-.music-track-options .setup-tile-body .icon { width: 16px; height: 16px; }
+.music-track-options .setup-tile-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.music-track-options .setup-tile-body { display: flex; align-items: center; justify-content: space-between; gap: 3px; min-height: 38px; padding-inline: 7px; }
+.music-track-options .setup-tile-name { white-space: nowrap; }
+.music-track-options .setup-tile-body .icon { width: 14px; height: 14px; }
 .music-track-options input:not(:checked) + .setup-tile-body .icon { visibility: hidden; }
+.music-transport { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.music-playback-options { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.music-transport button, .music-playback-options button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.music-transport .icon, .music-playback-options .icon { width: 16px; height: 16px; }
+.music-playback-options button { padding-inline: 8px; font-size: .8125rem; }
+.music-playback-options button[aria-pressed="true"] { border-color: var(--selection-line); background: var(--selection); color: var(--blue); }
 .music-player input { margin: 0; accent-color: var(--blue); }
 .music-player input[type="range"] { width: 100%; min-width: 0; }
-.music-loop { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.music-loop { display: flex; align-items: center; gap: 6px; min-height: 34px; font-size: .8125rem; cursor: pointer; }
 .music-player output { color: var(--muted); font: .8125rem var(--mono); }
 .radio-speech-setting { min-height: 24px; font-size: .875rem; font-weight: 650; }
 .radio-speech-setting:not(:has(input:disabled)) { cursor: pointer; }
@@ -179,6 +186,10 @@ body:has(.dashboard:not([hidden])) .music-player { inset: 78px 14px auto auto; m
 .settings-weather .weather-metrics { grid-column: 1 / -1; padding: 7px 0 0; }
 .settings-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .settings-actions button { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.settings-cheat-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.settings-cheat-form input { width: 100%; min-width: 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); font: .875rem var(--mono); }
+.settings-cheat-feedback { color: var(--green); }
+.settings-cheat-feedback[data-error="true"] { color: var(--red); }
 
 .main-menu {
   --menu-edge: clamp(24px, 6vw, 104px);
@@ -576,6 +587,8 @@ button.pilot-alert:hover { border-color: var(--amber); }
 .airport-stats-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; height: var(--airport-stats-actions-height); padding: 4px 10px; border-top: 1px solid var(--line-soft); }
 .airport-stats-actions button { padding-inline: 6px; font-size: .8125rem; }
 .airport-stats-reputation-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 26px; color: var(--muted); font-size: .75rem; }
+.tower-sidebar:has(#airport-stats-capacity-row:not([hidden])) { --airport-stats-body-height: 126px; }
+.airport-stats-capacity { color: var(--text); font: 650 .75rem var(--mono); }
 .airport-stats-transactions { display: grid; margin: 0; padding: 0; list-style: none; }
 .airport-stats-transactions li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 22px; padding-block: 2px; border-top: 1px solid var(--line-soft); font-size: .75rem; }
 .airport-stats-transactions li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -693,6 +706,8 @@ button.pilot-alert:hover { border-color: var(--amber); }
 .advanced-gameplay-controls .settings-row { flex-wrap: wrap; }
 .advanced-gameplay-controls .settings-row h3 { flex: 1; }
 .advanced-gameplay-controls .panel-note { font-size: .8125rem; }
+.settings-row.cinematic-setting { min-height: 28px; flex-wrap: nowrap; font-size: .8125rem; font-weight: 650; cursor: pointer; }
+.cinematic-setting input { flex: 0 0 auto; width: 17px; height: 17px; margin: 0; accent-color: var(--blue); cursor: inherit; }
 .economy-dialog { width: min(620px, calc(100vw - 28px)); overscroll-behavior: contain; }
 .profile-dialog { width: min(510px, calc(100vw - 28px)); }
 .delete-profile-dialog { width: min(420px, calc(100vw - 28px)); }

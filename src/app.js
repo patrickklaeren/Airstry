@@ -9,7 +9,10 @@
     "custom-airport-button", "custom-airport-label", "edit-custom-airport", "builder-reset-dialog",
     "menu-button", "session-nav", "session-controls", "tower",
     "theme-toggle", "menu-theme-toggle", "airport-info", "settings-toggle", "tower-settings",
-    "music-player", "music-audio", "music-tracks", "music-play", "music-volume", "music-volume-value", "music-loop", "music-status",
+    "cheat-form", "cheat-code", "cheat-achievement-warning", "cheat-feedback", "achievements-cheats-note",
+    "music-player", "music-audio", "music-tracks", "music-play", "music-random", "music-endless-random",
+    "music-volume", "music-volume-value", "music-loop", "music-status", "cinematic-audio",
+    "cinematic-aircraft-incidents", "setup-cinematic-aircraft-incidents",
     "advanced-gameplay", "advanced-gameplay-dialog", "schedule-priority",
     "airport-code", "airport-title", "airport-location", "menu-setup", "setup-content", "setup-cancel", "setup-title", "start-game",
     "airport-search", "airport-results", "airport-results-label", "airport-change-note", "help-button", "tower-help-button",
@@ -33,6 +36,8 @@
     "progressive-taxi", "taxi-destination", "progressive-taxi-clear", "taxi-route-builder", "taxi-route-actions",
     "taxi-route-summary", "taxi-routes", "taxi-undo", "handled-count", "collision-count", "collision-mode", "collision-mode-note",
     "airport-stats-panel", "airport-stats-balance", "airport-stats-contracts", "airport-stats-stars", "airport-stats-reputation", "airport-stats-transactions", "airport-stats-empty",
+    "airport-stats-capacity-row", "airport-stats-capacity", "airport-capacity-panel", "airport-capacity-rate",
+    "airport-capacity-terminals", "airport-capacity-parking", "airport-capacity-rent", "airport-capacity-impact",
     "incursion-count", "incident-rate", "emergency-alert", "emergency-alert-text",
     "airport-incident-rate", "touch-and-go", "airport-incident-alert", "airport-incident-alert-text", "airport-incident-countdown", "airport-incident-announcement",
     "airport-incident-detail", "airport-incident-focus",
@@ -147,6 +152,7 @@
   const labelSizesStorageKey = "airstry-label-sizes";
   const collisionModeStorageKey = "airstry-collision-mode";
   const incidentRateStorageKey = "airstry-incident-rate";
+  const cinematicIncidentsStorageKey = "airstry-cinematic-aircraft-incidents";
   const airportIncidentRateStorageKey = "airstry-airport-incident-rate";
   const touchAndGoStorageKey = "airstry-touch-and-go";
   const schedulePriorityStorageKey = "airstry-schedule-priority";
@@ -174,8 +180,9 @@
   let progression = new window.AirstryProgression(loadProfile(), saveProfile);
   const customSave = loadCustomAirport();
   const customAirport = new window.AirstryAirportBuilder(customSave?.design);
+  let savedCustomMapSeed = customSave?.design?.mapSeed;
   let customProgression = createCustomProgression(customSave?.profile);
-  const towerSessions = { real: {}, custom: { progression: customProgression, mapDisplay: "diagram" } };
+  const towerSessions = { real: {}, custom: { progression: customProgression, mapDisplay: "map" } };
   let towerMode = "real";
   let mountedSimulation;
   let customStorageUnavailable = false;
@@ -190,6 +197,8 @@
   let lastApproachSpeed;
   let filter = "all";
   let prioritiseSchedule = savedSchedulePriority();
+  let cinematicAircraftIncidents = savedCinematicAircraftIncidents();
+  let cinematicFlight;
   let startingTime;
   let clockFormat;
   let slotClockFormat;
@@ -368,7 +377,7 @@
     controls[statusId].hidden = !statusText;
 
     const credits = controls[attributionId];
-    credits.hidden = status !== "ready" && status !== "partial";
+    credits.hidden = layer !== "map" || (status !== "ready" && status !== "partial");
     if (credits.hidden || credits.dataset.layer === layer) return;
     credits.dataset.layer = layer;
     const osm = attributionLink("OpenStreetMap contributors", "https://www.openstreetmap.org/copyright");
@@ -381,7 +390,8 @@
   function renderMapLayers(renderer, background, state, selection, options) {
     options.frameTime = performance.now();
     renderer.render(state, selection, options);
-    const layer = background.render(state.airport, renderer.getView(), options) ? background.layer : "diagram";
+    const airport = options.construction?.airport ?? state.airport;
+    const layer = background.render(airport, renderer.getView(), options) ? background.layer : "diagram";
     if (layer !== options.basemap) {
       options.basemap = layer;
       renderer.render(state, selection, options);
@@ -389,17 +399,21 @@
   }
 
   function setMapDisplay(layer) {
-    controls["geography-layer"].value = layer;
-    basemap.setLayer(layer);
+    const select = controls["geography-layer"];
+    const custom = towerMode === "custom";
+    select.querySelector('[value="map"]').textContent = custom ? "Generated street map" : "Street map";
+    select.value = layer;
+    basemap.setLayer(custom && layer === "map" ? "generated" : layer);
   }
 
   function renderGameMap(state, delta = 0, suspended = false, construction = null) {
+    updateCinematicIncident(construction ? null : state);
     overlayOptions.reducedMotion = reducedMotion.matches;
     overlayOptions.snowCover = state.weather ? weatherEffects.render(state, delta, {
       reducedMotion: overlayOptions.reducedMotion, theme: overlayOptions.theme, suspended
     }) : 0;
     const options = construction
-      ? { ...overlayOptions, basemap: "diagram", construction: { ...construction, airport: constructionAirport } }
+      ? { ...overlayOptions, basemap: basemap.visible ? basemap.layer : "diagram", construction: { ...construction, airport: constructionAirport } }
       : overlayOptions;
     renderMapLayers(map, basemap, state, selectedFlightId, options);
   }
@@ -483,7 +497,9 @@
 
   function saveProfile(profile) {
     try {
-      if (!matchesProfileAssignment(readProfile())) return;
+      const saved = readProfile();
+      if (!matchesProfileAssignment(saved)) return;
+      window.AirstryProgression.preserveSavedCheatLock(profile, saved);
       localStorage.setItem(profileStorageKey, JSON.stringify(profile));
       rememberProfileAssignment(profile);
       profileStorageUnavailable = false;
@@ -508,7 +524,12 @@
 
   function saveCustomAirport(profile = customProgression.profile) {
     try {
+      const saved = loadCustomAirport();
+      if (saved?.design?.mapSeed === customAirport.design.mapSeed) {
+        window.AirstryProgression.preserveSavedCheatLock(profile, saved.profile);
+      }
       localStorage.setItem(customAirportStorageKey, JSON.stringify({ design: customAirport.design, profile }));
+      savedCustomMapSeed = customAirport.design.mapSeed;
       customStorageUnavailable = false;
     } catch {
       customStorageUnavailable = true;
@@ -574,10 +595,19 @@
   }
 
   function handleProfileAssignmentChange(event) {
-    if (towerMode === "custom") return;
+    if (towerMode === "custom") {
+      if (event.key !== customAirportStorageKey) return;
+      const saved = loadCustomAirport();
+      if (saved?.design?.mapSeed === customAirport.design.mapSeed) reflectSavedCheatLock(saved.profile);
+      return;
+    }
     if (event.key !== profileStorageKey && event.key !== null) return;
     try {
-      if (matchesProfileAssignment(readProfile())) return;
+      const saved = readProfile();
+      if (matchesProfileAssignment(saved)) {
+        reflectSavedCheatLock(saved);
+        return;
+      }
     } catch {
       return;
     }
@@ -594,6 +624,12 @@
       renderProfile();
       if (controls["achievements-dialog"].open) renderProfileAchievements();
     }
+  }
+
+  function reflectSavedCheatLock(saved) {
+    if (saved?.cheatsUsed !== true) return;
+    window.AirstryProgression.preserveSavedCheatLock(progression.profile, saved);
+    if (controls["achievements-dialog"].open) renderProfileAchievements();
   }
 
   function localClock(timezone, showSeconds = false) {
@@ -640,6 +676,7 @@
     const state = nextSimulation.getState();
     saveCollisionMode(state.collisionMode);
     saveIncidentRate(state.incidentRate);
+    if (typeof options.cinematicAircraftIncidents === "boolean") setCinematicAircraftIncidents(options.cinematicAircraftIncidents);
     saveIncidentRate(state.airportIncidentRate, airportIncidentRateStorageKey);
     saveTouchAndGoEnabled(state.touchAndGoEnabled);
     setMapDisplay(mapDisplay);
@@ -665,14 +702,15 @@
     progressiveFlightId = undefined;
     hoveredTaxiDestination = undefined;
     controls["taxi-route-builder"].open = false;
+    controls["cheat-code"].value = "";
+    controls["cheat-code"].removeAttribute("aria-invalid");
+    controls["cheat-feedback"].hidden = true;
     gameOverRevealAt = undefined;
     flightStrips.clear();
     taxiDrafts.clear();
     controls["flight-list"].replaceChildren();
     controls["traffic-panel"].open = window.innerWidth > 760;
     controls["airport-stats-panel"].open = window.innerWidth > 760 || window.innerHeight > 460;
-    controls["geography-layer"].disabled = Boolean(airport.custom);
-
     for (const role of runwayRoles) renderRunwayTiles(airport, `${role}-runway`);
     mountSnowRunwayRows(airport);
     controls["operations-tool"].open = false;
@@ -703,7 +741,10 @@
   }
 
   function showTower() {
-    if (mountedSimulation !== simulation) mountTower();
+    if (mountedSimulation !== simulation) {
+      updateCinematicIncident(null);
+      mountTower();
+    }
     const state = simulation.getState();
     syncMusicPause(state.paused);
     radioSpeech.reset(state.log);
@@ -729,6 +770,7 @@
     dismissTowerSettings();
     hideTutorialGuide();
     controls.tower.hidden = true;
+    updateCinematicIncident(null);
     syncMusicPause(false);
     controls["session-nav"].hidden = true;
     controls["session-controls"].hidden = true;
@@ -760,6 +802,7 @@
       controls[id].disabled = enabled;
     }
     if (enabled) {
+      updateCinematicIncident(null);
       map.setConstruction({
         onPoint: point => customBuilderUI.pointAt(point),
         onHover: point => customBuilderUI.hoverAt(point)
@@ -785,6 +828,7 @@
   function openCustomBuilder() {
     switchTowerMode("custom");
     progression.flush();
+    if (savedCustomMapSeed !== customAirport.design.mapSeed) saveCustomAirport();
     cameraKeys.clear();
     map.cancelVector();
     dismissTowerSettings();
@@ -829,7 +873,7 @@
       incidentRate: previous?.incidentRate ?? savedIncidentRate(),
       airportIncidentRate: previous?.airportIncidentRate ?? savedIncidentRate(airportIncidentRateStorageKey),
       touchAndGoEnabled: previous?.touchAndGoEnabled ?? savedTouchAndGoEnabled()
-    }, "diagram");
+    }, controls["geography-layer"].value);
   }
 
   function resetCustomAirport() {
@@ -1021,6 +1065,55 @@
     for (const button of controls["schedule-priority"].children) {
       button.setAttribute("aria-pressed", (button.dataset.schedulePriority === "yes") === prioritiseSchedule);
     }
+    setText("cheat-achievement-warning", progression.profile.cheatsUsed ? "New achievements are disabled for this save."
+      : "Using a cheat permanently disables new achievements for this save.");
+  }
+
+  function showCheatFeedback(message, error = false) {
+    const feedback = controls["cheat-feedback"];
+    feedback.dataset.error = String(error);
+    feedback.hidden = false;
+    setText("cheat-feedback", message);
+  }
+
+  function applyCheat(event) {
+    event.preventDefault();
+    if (!simulation || controls.tower.hidden || isBuilding()) return;
+    const state = simulation.getState();
+    if (state.gameOver) return;
+    const input = controls["cheat-code"];
+    input.removeAttribute("aria-invalid");
+    let amount = 0;
+    let message;
+    switch (input.value.trim().toLowerCase()) {
+      case "motherlode":
+        amount = 50000;
+        message = `Added ${money.format(amount)}. Balance ${money.format(progression.profile.balance + amount)}.`;
+        break;
+      case "7700": {
+        const flight = simulation.spawnEmergencyIncident();
+        if (flight) message = `${flight.callsign} requested a priority landing.`;
+        break;
+      }
+      case "standstill": {
+        const incident = simulation.spawnAirportIncident();
+        if (incident) message = `Airport incident · ${incident.title}`;
+        break;
+      }
+      default:
+        input.setAttribute("aria-invalid", "true");
+        showCheatFeedback("Unknown cheat code.", true);
+        return;
+    }
+    if (!message) {
+      showCheatFeedback("No incident could be started at this airport.", true);
+      return;
+    }
+    progression.recordCheat(state.airport.icao, amount);
+    showCheatFeedback(message);
+    input.focus({ preventScroll: true });
+    input.select();
+    renderHud(state);
   }
 
   function renderAirportStats(state) {
@@ -1031,6 +1124,9 @@
     setText("airport-stats-balance", money.format(balance));
     setText("airport-stats-contracts", `${contracts} ${contracts === 1 ? "contract" : "contracts"}`);
     setText("airport-stats-reputation", `${reputation} / 100`);
+    const capacity = state.airport.capacity;
+    controls["airport-stats-capacity-row"].hidden = !capacity;
+    if (capacity) setText("airport-stats-capacity", `${localNumbers.format(capacity.passengersPerHour)} passengers/hr`);
     const stars = controls["airport-stats-stars"];
     const rating = String(reputation / 20);
     if (stars.style.getPropertyValue("--rating") !== rating) {
@@ -1088,6 +1184,24 @@
       // The default applies when browser storage is unavailable.
     }
     return "low";
+  }
+
+  function savedCinematicAircraftIncidents() {
+    try {
+      return localStorage.getItem(cinematicIncidentsStorageKey) === "true";
+    } catch {
+      return false;
+    }
+  }
+
+  function setCinematicAircraftIncidents(enabled) {
+    cinematicAircraftIncidents = enabled;
+    controls["cinematic-aircraft-incidents"].checked = enabled;
+    try {
+      localStorage.setItem(cinematicIncidentsStorageKey, String(enabled));
+    } catch {
+      // The preference still applies for the current session.
+    }
   }
 
   function saveIncidentRate(rate, storageKey = incidentRateStorageKey) {
@@ -1203,6 +1317,7 @@
     if (flight.emergency) return "Emergency";
     if (flight.missedApproachReason) return "Missed approach";
     if (flight.taxiFollowing) return flight.speed === 0 ? "Waiting for traffic" : "Taxi queue";
+    if (flight.status === "holding-short" && flight.route.length) return "Departure queue";
     if (flight.touchAndGoActive) return "Touch-and-go";
     if (flight.status === "approaching") {
       if (flight.touchAndGoesRemaining > 0) return flight.landingCleared ? "Touch-and-go cleared" : `Training · ${flight.touchAndGoesRemaining} to go`;
@@ -1405,7 +1520,9 @@
           ? `Holding position on the way to taxiway ${flight.taxiway}.`
           : `Holding position on the way to runway ${runway}.${flight.takeoffCleared ? " Takeoff clearance remains in effect." : ""}`,
       "holding-short": state.activeRunways.departure.includes(runway)
-        ? `Holding short of runway ${runway}. Ready for takeoff clearance.`
+        ? flight.route.length
+          ? `${flight.speed > 0 ? "Advancing in the queue" : "In the departure queue"} for runway ${runway}.${flight.takeoffCleared ? " Takeoff clearance remains in effect." : ""}`
+          : `Holding short of runway ${runway}. Ready for takeoff clearance.`
         : `Runway ${runway} is inactive for departures. Choose a taxiway or an active departure runway.`,
       "taking-off": `Cleared for takeoff on runway ${runway}.`,
       "rejecting-takeoff": `Stopping on runway ${runway}.`,
@@ -1965,6 +2082,21 @@
     setText("emergency-alert-text", `Emergency · ${first.callsign} · ${time}`);
   }
 
+  function updateCinematicIncident(state) {
+    let flight;
+    if (cinematicAircraftIncidents && state && !state.gameOver) {
+      const incidents = state.flights.filter(flight => flight.direction === "arrival" && flight.altitude > 0
+        && flight.status !== "diverting" && (flight.emergency?.status === "active" || flight.emergency?.status === "expired"));
+      flight = incidents.includes(cinematicFlight) ? cinematicFlight
+        : incidents.find(flight => flight.emergency.status === "active") ?? incidents[0];
+    }
+    if (flight === cinematicFlight) return;
+    cinematicFlight = flight;
+    if (flight) map.focusCinematicFlight(flight);
+    else map.clearCinematicFocus();
+    syncCinematicMusic(Boolean(flight));
+  }
+
   function renderRunwayAlerts(state) {
     const rejected = state.flights.find(flight => flight.status === "takeoff-rejected")
       || state.flights.find(flight => flight.status === "rejecting-takeoff");
@@ -2017,7 +2149,7 @@
     const location = vehicle ? ` ${vehicle.location}. Recovery crew responding.` : "";
     setText("airport-incident-announcement", incident
       ? `${incident.title}.${location} Taxiing, takeoffs and landings are on hold.` : "");
-    if (vehicle && incident !== lastAirportIncident && !state.gameOver) focusAirportIncident(incident);
+    if (vehicle && incident !== lastAirportIncident && !state.gameOver && !cinematicFlight) focusAirportIncident(incident);
     lastAirportIncident = incident;
   }
 
@@ -2237,6 +2369,7 @@
 
   function renderProfileAchievements() {
     const achievements = progression.profileAchievements();
+    controls["achievements-cheats-note"].hidden = !progression.profile.cheatsUsed;
     setText("profile-achievement-count", `${achievements.filter(achievement => achievement.earned).length} of ${achievements.length} earned`);
     const rows = achievements.map(({ category, current, target, airport, earned }) => {
       const row = makeElement("li", "profile-achievement");
@@ -2474,6 +2607,16 @@
     setText("airport-balance", money.format(balance));
     setText("airport-reputation", `${snapshot.reputation} / 100`);
     controls["airport-reputation-meter"].value = snapshot.reputation;
+    const { capacity } = snapshot;
+    controls["airport-capacity-panel"].hidden = !capacity;
+    if (capacity) {
+      setText("airport-capacity-rate", localNumbers.format(capacity.passengersPerHour));
+      setText("airport-capacity-terminals", localNumbers.format(capacity.terminals));
+      setText("airport-capacity-parking", localNumbers.format(capacity.parkingSpaces));
+      setText("airport-capacity-rent", `+${capacity.rentPremiumPercent}%`);
+      const points = capacity.relationshipBonus === 1 ? "point" : "points";
+      setText("airport-capacity-impact", `Capacity adds ${capacity.relationshipBonus} ${points} to airline relationships. The rent premium applies to new and renewed leases.`);
+    }
     renderOperatingForecast("airport-operating", snapshot, state.activeRunways);
     setText("airport-lease-capacity", snapshot.leaseCapacity ? `${snapshot.activeContracts} of ${snapshot.leaseCapacity} airline leases active` : "");
     controls["airport-runways"].replaceChildren(...snapshot.runways.map(runway => {
@@ -2660,7 +2803,7 @@
     };
     const history = talk?.history ?? [];
     const entries = history.flatMap((exchange, index) => {
-      const rent = percent => money.format(Math.round(airline.baseRent * percent / 100));
+      const rent = percent => money.format(Math.round((talk.baseRent ?? airline.baseRent) * percent / 100));
       const yourOffer = row("player", "You", `Proposed ${rent(exchange.playerPercent)} per payment.`);
       if (negotiationView.waiting && index === history.length - 1) return [yourOffer];
       if (exchange.status === "walked") return [yourOffer, row("airline", airline.name, "We’re ending negotiations for now.")];
@@ -3044,9 +3187,11 @@
     const incidentRate = selectedTile("setup-incident-rate");
     const airportIncidentRate = selectedTile("setup-airport-incident-rate");
     const touchAndGoEnabled = selectedTile("setup-touch-and-go") === "on";
+    const cinematicAircraftIncidents = controls["setup-cinematic-aircraft-incidents"].checked;
     const mapDisplay = selectedTile("setup-map-display");
     startAirport(airport, {
-      weather, weatherMode, difficulty, activeRunways, collisionMode, incidentRate, airportIncidentRate, touchAndGoEnabled, transferProfile
+      weather, weatherMode, difficulty, activeRunways, collisionMode, incidentRate, airportIncidentRate, touchAndGoEnabled,
+      cinematicAircraftIncidents, transferProfile
     }, mapDisplay);
   }
 
@@ -3073,6 +3218,7 @@
     controls["setup-difficulty"].querySelector("input[checked]").checked = true;
     selectTile("setup-collision-mode", simulation?.getState().collisionMode ?? savedCollisionMode());
     selectTile("setup-incident-rate", simulation?.getState().incidentRate ?? savedIncidentRate());
+    controls["setup-cinematic-aircraft-incidents"].checked = cinematicAircraftIncidents;
     selectTile("setup-airport-incident-rate", simulation?.getState().airportIncidentRate ?? savedIncidentRate(airportIncidentRateStorageKey));
     const touchAndGoEnabled = simulation?.getState().touchAndGoEnabled ?? savedTouchAndGoEnabled();
     selectTile("setup-touch-and-go", touchAndGoEnabled ? "on" : "off");
@@ -3405,28 +3551,37 @@
 
   function bindMusicControls() {
     const audio = controls["music-audio"];
+    const soundtrack = controls["cinematic-audio"];
     const tracks = controls["music-tracks"];
+    const trackChoices = [...tracks.querySelectorAll('input[name="music-track"]')].map(track => track.value);
     const volume = controls["music-volume"];
     const loop = controls["music-loop"];
+    const endless = controls["music-endless-random"];
     const storageKey = "airstry-music";
     const trackError = "This track could not be played. Try another track.";
     const pendingMessage = "Music resumes when the game resumes.";
     let playAttempt = 0;
     let wantsPlayback = false;
     let gamePaused = false;
+    let endlessRandom = false;
+    let cinematic = false;
+    let wantsSoundtrack = false;
+    let soundtrackAttempt = 0;
 
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey));
       selectTile("music-tracks", saved?.track);
       if (Number.isFinite(saved?.volume) && saved.volume >= 0 && saved.volume <= 100) volume.value = saved.volume;
       if (typeof saved?.loop === "boolean") loop.checked = saved.loop;
+      endlessRandom = saved?.endlessRandom === true;
     } catch {
       // Music controls still work when browser storage is unavailable.
     }
 
     function savePreferences() {
       try {
-        localStorage.setItem(storageKey, JSON.stringify({ track: selectedTile("music-tracks"), volume: volume.valueAsNumber, loop: loop.checked }));
+        localStorage.setItem(storageKey, JSON.stringify({ track: selectedTile("music-tracks"),
+          volume: volume.valueAsNumber, loop: loop.checked, endlessRandom }));
       } catch {
         // The current preferences still apply for this session.
       }
@@ -3434,6 +3589,7 @@
 
     function updateVolume() {
       audio.volume = volume.valueAsNumber / 100;
+      soundtrack.volume = audio.volume;
       setText("music-volume-value", `${volume.value}%`);
     }
 
@@ -3443,7 +3599,13 @@
     }
 
     function updatePlayButton() {
-      setText("music-play", wantsPlayback ? "Pause" : "Play");
+      setText("music-play", (cinematic ? wantsSoundtrack : wantsPlayback) ? "Pause" : "Play");
+    }
+
+    function updatePlaybackMode() {
+      if (endlessRandom) loop.checked = false;
+      audio.loop = loop.checked;
+      endless.setAttribute("aria-pressed", String(endlessRandom));
     }
 
     function pausePlayback() {
@@ -3471,21 +3633,98 @@
       }
     }
 
+    async function updateSoundtrack() {
+      const attempt = ++soundtrackAttempt;
+      updatePlayButton();
+      if (gamePaused || !wantsSoundtrack) {
+        soundtrack.pause();
+        showStatus(wantsSoundtrack ? pendingMessage : "Emergency soundtrack paused.");
+        return;
+      }
+      showStatus("Emergency soundtrack active.");
+      try {
+        if (soundtrack.error) soundtrack.load();
+        await soundtrack.play();
+      } catch (error) {
+        if (attempt !== soundtrackAttempt || error?.name === "AbortError") return;
+        wantsSoundtrack = false;
+        showStatus(error?.name === "NotAllowedError" ? "Select Play to hear the emergency soundtrack." : "The emergency soundtrack could not be played.");
+        updatePlayButton();
+      }
+    }
+
+    function setCinematic(active) {
+      if (active === cinematic) return;
+      cinematic = active;
+      if (cinematic) {
+        wantsSoundtrack = true;
+        pausePlayback();
+        updateSoundtrack();
+        return;
+      }
+      soundtrackAttempt++;
+      soundtrack.pause();
+      soundtrack.currentTime = 0;
+      if (wantsPlayback && !gamePaused) {
+        if (audio.ended && endlessRandom) playRandomTrack();
+        else playSelectedTrack();
+      } else {
+        showStatus(wantsPlayback ? pendingMessage : "");
+        updatePlayButton();
+      }
+    }
+
+    function changeTrack() {
+      savePreferences();
+      if (cinematic) return;
+      if (wantsPlayback && !gamePaused) {
+        playSelectedTrack();
+        return;
+      }
+      playAttempt++;
+      showStatus(wantsPlayback ? pendingMessage : "");
+      if (audio.hasAttribute("src")) {
+        audio.removeAttribute("src");
+        audio.load();
+      }
+      updatePlayButton();
+    }
+
+    function playRandomTrack() {
+      const selected = selectedTile("music-tracks");
+      const choices = trackChoices.filter(track => track !== selected);
+      if (choices.length) selectTile("music-tracks", choices[Math.floor(Math.random() * choices.length)]);
+      wantsPlayback = true;
+      changeTrack();
+    }
+
     updateVolume();
     updatePlayButton();
-    audio.loop = loop.checked;
+    updatePlaybackMode();
     audio.addEventListener("ended", () => {
+      if (cinematic || !audio.ended || !wantsPlayback) return;
+      if (endlessRandom) {
+        playRandomTrack();
+        return;
+      }
       wantsPlayback = false;
       updatePlayButton();
     });
     audio.addEventListener("error", () => {
       if (audio.error && audio.hasAttribute("src")) {
         wantsPlayback = false;
-        showStatus(trackError);
-        updatePlayButton();
+        if (!cinematic) {
+          showStatus(trackError);
+          updatePlayButton();
+        }
       }
     });
     controls["music-play"].addEventListener("click", () => {
+      if (cinematic) {
+        wantsSoundtrack = !wantsSoundtrack;
+        updateSoundtrack();
+        return;
+      }
       wantsPlayback = !wantsPlayback;
       if (wantsPlayback && !gamePaused) playSelectedTrack();
       else {
@@ -3494,29 +3733,29 @@
       }
       updatePlayButton();
     });
-    tracks.addEventListener("change", () => {
-      savePreferences();
-      if (wantsPlayback && !gamePaused) {
-        playSelectedTrack();
-      } else {
-        playAttempt++;
-        showStatus(wantsPlayback ? pendingMessage : "");
-        if (audio.hasAttribute("src")) {
-          audio.removeAttribute("src");
-          audio.load();
-        }
-      }
+    tracks.addEventListener("change", changeTrack);
+    controls["music-random"].addEventListener("click", playRandomTrack);
+    endless.addEventListener("click", () => {
+      endlessRandom = !endlessRandom;
+      updatePlaybackMode();
+      if (endlessRandom) playRandomTrack();
+      else savePreferences();
     });
     volume.addEventListener("input", updateVolume);
     volume.addEventListener("change", savePreferences);
     loop.addEventListener("change", () => {
-      audio.loop = loop.checked;
+      if (loop.checked) endlessRandom = false;
+      updatePlaybackMode();
       savePreferences();
     });
 
-    return paused => {
+    function setPaused(paused) {
       if (paused === gamePaused) return;
       gamePaused = paused;
+      if (cinematic) {
+        updateSoundtrack();
+        return;
+      }
       if (!wantsPlayback) return;
       if (paused) {
         pausePlayback();
@@ -3524,10 +3763,16 @@
       } else {
         playSelectedTrack();
       }
-    };
+    }
+    return { setPaused, setCinematic };
   }
 
   function bindControls() {
+    controls["cheat-form"].addEventListener("submit", applyCheat);
+    controls["cheat-code"].addEventListener("input", event => {
+      event.target.removeAttribute("aria-invalid");
+      controls["cheat-feedback"].hidden = true;
+    });
     controls["airport-incident-focus"].addEventListener("click", () => {
       const incident = simulation?.getState().airportIncident;
       if (incident?.vehicle) focusAirportIncident(incident);
@@ -3579,6 +3824,12 @@
     });
     controls["advanced-gameplay-dialog"].addEventListener("close", () => {
       if (simulation && !controls.tower.hidden && !isBuilding()) renderHud(simulation.getState());
+    });
+    const cinematicSetting = controls["cinematic-aircraft-incidents"];
+    cinematicSetting.checked = cinematicAircraftIncidents;
+    cinematicSetting.addEventListener("change", () => {
+      setCinematicAircraftIncidents(cinematicSetting.checked);
+      updateCinematicIncident(simulation?.getState());
     });
     controls["schedule-priority"].addEventListener("click", event => {
       const priority = event.target.closest("button")?.dataset.schedulePriority;
@@ -3897,7 +4148,7 @@
     onReset: resetCustomAirport
   });
 
-  const syncMusicPause = bindMusicControls();
+  const { setPaused: syncMusicPause, setCinematic: syncCinematicMusic } = bindMusicControls();
   bindControls();
   renderProfileMenu();
   applyTheme(savedTheme());

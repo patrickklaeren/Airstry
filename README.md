@@ -19,7 +19,7 @@
 
 ## Play
 
-Open [`src/index.html`](src/index.html) in a recent browser. Start a custom airport from a blank site or take over a real-world airport. The main menu’s **What’s changed** link opens the [Airstry 0.8 release notes](src/whats-changed.html).
+Open [`src/index.html`](src/index.html) in a recent browser. Start a custom airport from a blank site or take over a real-world airport. The main menu’s **What’s changed** link opens the [Airstry 0.9 release notes](src/whats-changed.html).
 
 ### Build an airport
 
@@ -29,9 +29,13 @@ Runways cost **$20 per metre** and taxiways cost **$11 per metre**. Pick two end
 
 On an empty site, **Quick build simple airfield** creates a connected starter layout from your construction budget. You can edit it or choose **Finish building** to start playing.
 
+Custom airfields have a generated street map with fictional settlements and roads. The region stays the same when you reload or edit the site, and access roads adapt to your airport layout. The map works offline. In the tower’s display settings, you can switch to **Airport diagram**.
+
+Connect a terminal to a gate with a **jet bridge**, or link two terminals with a **ground walkway** or **suspended walkway**. Build small, medium, or large parking lots to add parking spaces. Terminals and parking increase passenger capacity, which improves airline relationships and raises rent on new or renewed leases. See the breakdown under **Manage airport**.
+
 **Build** pauses a running custom tower and opens construction tools on the same radar at the current pan and zoom. **Finish building** resumes traffic if the layout is unchanged. Applying a layout change starts fresh traffic and carries over your finances. Custom airports show terminals with skylights and glazed façades alongside tapered control towers with octagonal cabs.
 
-[![A custom airfield under construction, with the budget, Build tools, and opening checklist visible](src/assets/releases/0.8/builder-controls.png)](src/assets/releases/0.8/builder-controls.png)
+[![A custom airfield under construction with terminals, parking lots, and ground and suspended walkways](src/assets/releases/0.9/passenger-facilities.png)](src/assets/releases/0.9/passenger-facilities.png)
 
 ### Run a real-world airport
 
@@ -43,7 +47,7 @@ The interactive tutorial uses your live tower and highlights the controls as you
 
 ### Work the tower
 
-- **Departures** start at a stand. Clear pushback, route the aircraft along taxiways, then issue takeoff clearance. Aircraft queue behind traffic and yield at taxiway junctions. They continue once the route clears. Hand off a departure within 30 simulated seconds of liftoff to avoid a delay fee.
+- **Departures** start at a stand. Clear pushback, route the aircraft along taxiways, then issue takeoff clearance. Aircraft yield at taxiway junctions and move forward in the hold-short queue as space opens. Red stop bars mark runway entries, flanked by flashing amber guard lights. Hand off a departure within 30 simulated seconds of liftoff to avoid a delay fee.
 - **Standard arrivals** receive a stand slot on first contact. Click an aircraft flying inbound or holding to aim a heading. Assign a speed and approach as needed, then clear it to land and taxi to a stand. Aircraft bank into turns and divert after a third go-around. Hand a diversion off to the next controller.
 - **GA training** flights request one to three touch-and-goes. Clear each pass separately. The pilot stays in your circuit and requests a full-stop landing after the last pass.
 - **Traffic** includes general aviation and commercial flights, from piston singles and twins to turboprops and widebody jets. Radar silhouettes distinguish aircraft families. Weather, runway condition, and traffic separation affect how smoothly flights can operate.
@@ -53,7 +57,19 @@ The interactive tutorial uses your live tower and highlights the controls as you
 
 ### Sound options
 
-Open **Sound options** from the main menu or the tower header. Choose a music track, set separate music and spoken radio volumes, and manage your voice and Kokoro settings. The game saves your sound preferences in your browser. Music that was playing pauses and resumes with the game. See the [music credits](#music-from-pixabay) below.
+Open **Sound options** from the main menu or the tower header. Choose a track or press **Random** to play a different one. **Play endless random** keeps choosing another track each time one ends. **Loop track** repeats the selected track. Set separate music and spoken radio volumes and manage your voice and Kokoro settings in the same panel. The game saves your sound preferences in your browser. Music that was playing pauses and resumes with the game. See the [music credits](#music-from-pixabay) below.
+
+Enable **Cinematic aircraft incidents** in tower setup or **Settings → Advanced gameplay**. The radar eases toward a priority arrival and plays the emergency soundtrack until touchdown. Any music that was playing resumes from where it paused. The cue uses the Music volume setting.
+
+### Cheat codes
+
+Enter a code in **Settings → Cheat code** while running a tower. Codes can be used repeatedly with no cooldown. The first successful cheat freezes achievement progress for that save and preserves achievements already earned.
+
+| Code | Effect |
+| --- | --- |
+| `motherlode` | Adds $50,000 to the airport balance. |
+| `7700` | Spawns an aircraft declaring a random emergency and requesting a priority landing. |
+| `standstill` | Starts a random airport incident. Repeated movement holds extend the time remaining. |
 
 ### Keyboard controls
 
@@ -183,3 +199,6 @@ The soundtrack uses the [Pixabay Content License](https://pixabay.com/service/li
 | Funk | [Alexandr Kazantsev](https://pixabay.com/users/greenrocketaudio-57483102/?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=641488) | [Pixabay](https://pixabay.com/music//?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=641488) |
 | House | [fugu_vibes](https://pixabay.com/users/fugu_vibes-20193862/?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=641903) | [Pixabay](https://pixabay.com//?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=641903) |
 | Lo-fi | [Osynthw](https://pixabay.com/users/osynthw-50380892/?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=641460) | [Pixabay](https://pixabay.com/music//?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=641460) |
+| Synth | [JonasBlakewood](https://pixabay.com/users/jonasblakewood-48502311/?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=618629) | [Pixabay](https://pixabay.com/music//?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=618629) |
+| Future | [Dmitrii Kolesnikov](https://pixabay.com/users/the_mountain-3616498/?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=159125) | [Pixabay](https://pixabay.com//?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=159125) |
+| Tense (emergency soundtrack) | [Yevhen Astafiev](https://pixabay.com/users/yevhenastafiev-52618283/?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=415584) | [Pixabay](https://pixabay.com/music/build-up-scenes-tense-tense-thriller-415584/?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=415584) |

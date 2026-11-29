@@ -57,6 +57,7 @@ check_route /missing-page 404
 for asset in \
     assets/airstry-logo.svg assets/favicon.svg assets/airstry-social.png assets/roboto.woff2 \
     assets/music/hiphop1.mp3 assets/music/funk1.mp3 assets/music/house1.mp3 assets/music/lofi1.mp3 \
+    assets/music/synth1.mp3 assets/music/future1.mp3 assets/music/tense.mp3 \
     assets/releases/0.2/live-tutorial.png assets/releases/0.2/finances.png \
     assets/releases/0.2/airline-contracts.png assets/releases/0.2/runway-maintenance.png \
     assets/releases/0.3/banked-approach.png assets/releases/0.3/emergency-response.png \
@@ -64,6 +65,7 @@ for asset in \
     assets/releases/0.5/partial-runway-repair.png \
     assets/releases/0.6/snow-operations.png assets/releases/0.6/debris-operations.png \
     assets/releases/0.7/airport-construction.png assets/releases/0.7/custom-airport-operations.png \
-    assets/releases/0.8/builder-controls.png; do
+    assets/releases/0.8/builder-controls.png \
+    assets/releases/0.9/passenger-facilities.png assets/releases/0.9/suspended-walkway.png; do
   check_asset "/$asset" "$asset"
 done

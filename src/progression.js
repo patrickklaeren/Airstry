@@ -21,6 +21,7 @@
   const TRANSACTION_LIMIT = 240;
   const INCOME_BUCKET_LIMIT = 24;
   const RELATIONSHIP_HISTORY_LIMIT = 40;
+  const STARTER_PASSENGER_CAPACITY = 500;
   const DELAY_RELATIONSHIP_REASONS = {
     "arrival delay": "Scheduled stand time missed",
     "ground delay": "Departure ground deadline missed",
@@ -70,8 +71,9 @@
   const staffPrice = airport => 3250 + airport.staff * 950;
   const cancellationFee = contract => Math.round((contract?.rent || 0) * 1.5);
   const validOffer = percent => Number.isInteger(percent) && percent >= BID_MINIMUM && percent <= BID_MAXIMUM;
-  const rentFor = (airline, percent) => Math.round(airline.baseRent * percent / 100);
+  const rentFor = (baseRent, percent) => Math.round(baseRent * percent / 100);
   const airlineAt = (airport, key) => airport && Object.hasOwn(airport.airlines, key) ? airport.airlines[key] : null;
+  const baseRelationship = airline => airline.baseReputation ?? airline.reputation;
   const latestOffer = airline => airline.negotiation?.history.at(-1);
   const carrierStanding = prefix => Object.hasOwn(AIRLINE_STANDINGS, prefix) ? AIRLINE_STANDINGS[prefix] : 72;
 
@@ -94,6 +96,33 @@
     if (offered.every(code => signed.has(code))) career.allAirlineContracts = true;
   }
 
+  function achievementProgress({ departures, career }) {
+    let bestMarket;
+    for (const [airport, { offered, signed }] of Object.entries(career.contractMarkets)) {
+      const target = offered.length;
+      const current = offered.filter(code => signed.includes(code)).length;
+      if (!bestMarket || current / target > bestMarket.current / bestMarket.target) {
+        bestMarket = { airport, current, target };
+      }
+    }
+    return { departures, earnings: career.earnings, bestReputation: career.bestReputation,
+      allAirlineContracts: career.allAirlineContracts, bestMarket };
+  }
+
+  function savedAchievementProgress(value) {
+    const progress = record(value);
+    const market = record(progress.bestMarket);
+    const airport = normalizeAirportCode(market.airport);
+    const target = count(market.target);
+    return {
+      departures: count(progress.departures),
+      earnings: count(progress.earnings),
+      bestReputation: clamp(count(progress.bestReputation), 0, 100),
+      allAirlineContracts: progress.allAirlineContracts === true,
+      bestMarket: airport && target ? { airport, target, current: clamp(count(market.current), 0, target) } : undefined
+    };
+  }
+
   function leaseReputationImpact(airport, airline) {
     const standingImpact = clamp(Math.round((carrierStanding(airline.prefix) - 72) / 5), -3, 3);
     return clamp(airport.reputation + standingImpact, 0, 100) - airport.reputation;
@@ -105,7 +134,10 @@
   }
 
   function leaseQuote(airline, percent, kind) {
-    const rent = rentFor(airline, percent);
+    const negotiation = airline.negotiation;
+    const activeTalk = negotiation?.kind === kind && latestOffer(airline)?.status !== "walked";
+    const baseRent = activeTalk ? negotiation.baseRent : airline.baseRent;
+    const rent = rentFor(baseRent, percent);
     const fee = kind === "renew" ? RENEWAL_FEE : airline.signingFee;
     const gross = rent * Math.floor(CONTRACT_TERM / PAYMENT_INTERVAL);
     return { rent, fee, gross, net: gross - fee };
@@ -152,14 +184,15 @@
     return { ...offer, airlinePercent: null, status: "walked" };
   }
 
-  function savedNegotiation(value) {
+  function savedNegotiation(value, baseRent) {
     const negotiation = record(value);
     const { kind, initialOfferPercent, maxOfferPercent, maxRounds, responseDelay, history } = negotiation;
     if ((kind !== "bid" && kind !== "renew") || !validOffer(initialOfferPercent) || !validOffer(maxOfferPercent)
       || initialOfferPercent > maxOfferPercent || !Number.isInteger(maxRounds) || maxRounds < 2 || maxRounds > 5
       || !Array.isArray(history) || !history.length || history.length > maxRounds) return null;
 
-    const terms = { kind, initialOfferPercent, maxOfferPercent, maxRounds, responseDelay: clamp(number(responseDelay, 1200), 900, 1700) };
+    const terms = { kind, initialOfferPercent, maxOfferPercent, maxRounds, baseRent: count(negotiation.baseRent) || baseRent,
+      responseDelay: clamp(number(responseDelay, 1200), 900, 1700) };
     const offers = [];
     for (const entry of history) {
       if (!validOffer(entry?.playerPercent)) return null;
@@ -177,10 +210,10 @@
   function negotiationSnapshot(airport, airline) {
     const negotiation = airline.negotiation;
     if (!negotiation) return null;
-    const { kind, maxRounds, responseDelay, history } = negotiation;
+    const { kind, maxRounds, baseRent, responseDelay, history } = negotiation;
     const offer = history.at(-1);
     const quote = offer.status === "walked" ? {} : leaseQuote(airline, offer.airlinePercent, kind);
-    return { kind, maxRounds, responseDelay, ...offer, ...quote,
+    return { kind, maxRounds, baseRent, responseDelay, ...offer, ...quote,
       nextWalkRisk: offer.status === "counter"
         ? walkAwayRisk(airport, negotiation, negotiationOffer(negotiation, offer.playerPercent, offer.round + 1)) : 0,
       history: history.map(entry => ({ ...entry })) };
@@ -257,7 +290,22 @@
       .map(({ time, before, after, reason }) => ({ time, before, after, reason: reason.trim().slice(0, 160) }));
   }
 
-  function setAirlineReputation(airport, airline, reputation, reason) {
+  function passengerCapacity(airport) {
+    if (!airport.custom) return null;
+    const { terminals, parkingSpaces, passengersPerHour } = record(airport.capacity);
+    const capacity = count(passengersPerHour);
+    const extra = Math.max(0, capacity - STARTER_PASSENGER_CAPACITY);
+    return {
+      terminals: count(terminals), parkingSpaces: count(parkingSpaces), passengersPerHour: capacity,
+      relationshipBonus: Math.min(25, Math.round(extra / 80)),
+      rentPremiumPercent: Math.min(75, Math.round(extra / 40))
+    };
+  }
+
+  function setAirlineReputation(airport, airline, base, reason) {
+    base = clamp(base, 0, 100);
+    if (airport.capacity) airline.baseReputation = base;
+    const reputation = clamp(base + (airport.capacity?.relationshipBonus ?? 0), 0, 100);
     const before = airline.reputation;
     if (before === reputation) return;
     airline.reputation = reputation;
@@ -266,15 +314,17 @@
     if (history.length > RELATIONSHIP_HISTORY_LIMIT) history.shift();
   }
 
-  function createAirline(airline, saved, elapsed) {
+  function createAirline(airline, saved, elapsed, capacity) {
     const previous = record(saved);
     const hasWidebody = airline.types?.some(type => ["B77W", "B789", "A388"].includes(type));
-    const baseRent = 2500 + ((airline.types?.length || 1) - 1) * 650 + (hasWidebody ? 800 : 0);
+    const standardRent = 2500 + ((airline.types?.length || 1) - 1) * 650 + (hasWidebody ? 800 : 0);
+    const baseRent = rentFor(standardRent, 100 + (capacity?.rentPremiumPercent ?? 0));
+    const reputation = clamp(count(previous.reputation, 66), 0, 100);
     const contract = savedContract(previous.contract, elapsed);
     const cooldownUntil = previous.cooldownUntil > elapsed ? nonnegative(previous.cooldownUntil) : 0;
     const cooldownReason = cooldownUntil ? (Object.hasOwn(NEGOTIATION_COOLDOWNS, previous.cooldownReason)
       ? previous.cooldownReason : "cancelled") : null;
-    const negotiation = savedNegotiation(previous.negotiation);
+    const negotiation = savedNegotiation(previous.negotiation, count(previous.baseRent) || baseRent);
     let status = "available";
     if (contract) status = "active";
     else if (previous.status === "cancelled") status = "cancelled";
@@ -288,8 +338,9 @@
       prefix: airline.prefix,
       name: airline.name,
       baseRent,
-      signingFee: Math.round(baseRent * 0.9),
-      reputation: clamp(count(previous.reputation, 66), 0, 100),
+      signingFee: Math.round(standardRent * 0.9),
+      reputation,
+      ...(capacity ? { baseReputation: clamp(count(previous.baseReputation, reputation), 0, 100) } : {}),
       relationshipHistory: savedRelationshipHistory(previous.relationshipHistory, elapsed),
       status,
       cooldownUntil,
@@ -303,6 +354,12 @@
     static get startingBalance() { return STARTING_BALANCE; }
 
     static get startingAirportReputation() { return STARTING_AIRPORT_REPUTATION; }
+
+    static preserveSavedCheatLock(profile, saved) {
+      if (saved?.cheatsUsed !== true) return;
+      profile.cheatsUsed = true;
+      profile.achievementProgressBeforeCheats = savedAchievementProgress(saved.achievementProgressBeforeCheats);
+    }
 
     constructor(savedProfile, onSave = () => {}, random = Math.random) {
       const saved = record(savedProfile);
@@ -338,6 +395,8 @@
         landings: count(saved.landings),
         departures: count(saved.departures),
         incursions: count(saved.incursions),
+        cheatsUsed: saved.cheatsUsed === true,
+        achievementProgressBeforeCheats: saved.cheatsUsed === true ? savedAchievementProgress(saved.achievementProgressBeforeCheats) : null,
         transactions,
         incomeHistory: Array.isArray(saved.incomeHistory) ? saved.incomeHistory.filter(entry =>
           Number.isFinite(entry?.time) && entry.amount > 0 && Number.isFinite(entry.amount)
@@ -374,22 +433,26 @@
     }
 
     profileAchievements() {
-      const { departures, career } = this.profile;
+      const progress = this.profile.cheatsUsed ? this.profile.achievementProgressBeforeCheats : achievementProgress(this.profile);
+      const { departures, earnings, bestReputation, allAirlineContracts, bestMarket } = progress;
       const milestone = (category, current, target) => ({ category, current, target, earned: current >= target });
-      let bestMarket;
-      for (const [airport, { offered, signed }] of Object.entries(career.contractMarkets)) {
-        const target = offered.length;
-        const current = offered.filter(code => signed.includes(code)).length;
-        if (!bestMarket || current / target > bestMarket.current / bestMarket.target) {
-          bestMarket = { airport, current, target };
-        }
-      }
       return [
         ...TAKEOFF_MILESTONES.map(target => milestone("takeoffs", departures, target)),
-        ...EARNINGS_MILESTONES.map(target => milestone("earnings", career.earnings, target)),
-        { category: "contracts", ...bestMarket, earned: career.allAirlineContracts },
-        milestone("reputation", career.bestReputation, 100)
+        ...EARNINGS_MILESTONES.map(target => milestone("earnings", earnings, target)),
+        { category: "contracts", ...bestMarket, earned: allAirlineContracts },
+        milestone("reputation", bestReputation, 100)
       ];
+    }
+
+    recordCheat(icao, amount = 0) {
+      const firstCheat = !this.profile.cheatsUsed;
+      if (firstCheat) {
+        this.profile.achievementProgressBeforeCheats = achievementProgress(this.profile);
+        this.profile.cheatsUsed = true;
+      }
+      const bonus = count(amount);
+      if (bonus) this.post(icao, bonus, "cheat", "Cheat bonus");
+      if (firstCheat || bonus) this.save();
     }
 
     airportState(icao) {
@@ -422,6 +485,7 @@
 
     #createAirportState(airport, icao, airlines, saved) {
       const { name } = airport;
+      const capacity = passengerCapacity(airport);
       const elapsed = nonnegative(saved?.elapsed);
       const commercialStands = airport.gates?.filter(gate => gate.kind === "commercial").length ?? 0;
       const leaseCapacity = airlines.length ? Math.min(airlines.length, clamp(commercialStands, 2, 6)) : 0;
@@ -434,14 +498,19 @@
         return [key, { key, label: ends.join(" / "), ends, condition }];
       }));
       const data = {
-        icao, name, elapsed, leaseCapacity, maxShops, maxStaff, runways,
+        icao, name, elapsed, leaseCapacity, maxShops, maxStaff, runways, capacity,
         reputation: clamp(count(saved?.reputation, STARTING_AIRPORT_REPUTATION), 0, 100),
         shops: clamp(count(saved?.shops), 0, maxShops),
         staff: clamp(count(saved?.staff), 0, maxStaff),
         nextOperatingPayment: Math.max(elapsed, nonnegative(saved?.nextOperatingPayment, elapsed + PAYMENT_INTERVAL)),
         airlines: Object.fromEntries(airlines.map(airline => [airline.prefix,
-          createAirline(airline, saved?.airlines?.[airline.prefix], elapsed)]))
+          createAirline(airline, saved?.airlines?.[airline.prefix], elapsed, capacity)]))
       };
+      if (capacity) {
+        const change = capacity.relationshipBonus < count(saved?.capacity?.relationshipBonus) ? "reduced" : "improved";
+        const reason = `Passenger capacity ${change} · ${capacity.passengersPerHour} passengers per hour`;
+        for (const airline of Object.values(data.airlines)) setAirlineReputation(data, airline, baseRelationship(airline), reason);
+      }
       if (!saved && leaseCapacity) {
         const preferred = HOME_AIRLINES.find(region => icao.startsWith(region.region))?.prefixes ?? ["UAL", "DAL"];
         const starters = [...new Set([...preferred, ...Object.keys(data.airlines)])]
@@ -458,9 +527,13 @@
 
     #assignAirport(data) {
       const { icao } = data;
+      const previousBonus = this.airportState(icao)?.capacity?.relationshipBonus ?? 0;
       this.profile.airportCode = icao;
       this.profile.airports[icao] = data;
       if (!this.profile.managedAirports.includes(icao)) this.profile.managedAirports.push(icao);
+      if (data.capacity && data.capacity.relationshipBonus < previousBonus) {
+        for (const airline of Object.values(data.airlines)) this.#cancelUnhappyLease(data, airline);
+      }
       this.save();
       return data;
     }
@@ -508,6 +581,7 @@
       const airlines = Object.values(airport.airlines);
       return {
         icao, name, elapsed, reputation, shops, staff, leaseCapacity, maxShops, maxStaff,
+        capacity: airport.capacity ? { ...airport.capacity } : null,
         paymentInterval: PAYMENT_INTERVAL,
         contractTerm: CONTRACT_TERM,
         bidMinPercent: BID_MINIMUM,
@@ -549,7 +623,7 @@
       profile.balance += amount;
       if (kind === "construction-refund") {
         profile.expenses = Math.max(0, profile.expenses - amount);
-      } else if (amount > 0) {
+      } else if (amount > 0 && kind !== "cheat") {
         profile.income += amount;
         profile.career.earnings += amount;
         const time = Math.floor(profile.elapsed / PAYMENT_INTERVAL) * PAYMENT_INTERVAL;
@@ -557,7 +631,7 @@
         if (latest?.time === time) latest.amount += amount;
         else profile.incomeHistory.push({ time, amount });
         profile.incomeHistory = profile.incomeHistory.slice(-INCOME_BUCKET_LIMIT);
-      } else {
+      } else if (amount < 0) {
         profile.expenses -= amount;
       }
       profile.transactions.push({ time: profile.elapsed, amount, kind, note, balance: profile.balance, airport: icao });
@@ -636,8 +710,12 @@
     changeReputation(airport, airlineCode, points, reason = "Relationship adjustment") {
       const airline = airlineAt(airport, airlineCode);
       if (!airline?.contract) return;
-      setAirlineReputation(airport, airline, clamp(airline.reputation + points, 0, 100), reason);
-      if (airline.reputation > 25) return;
+      setAirlineReputation(airport, airline, baseRelationship(airline) + points, reason);
+      this.#cancelUnhappyLease(airport, airline);
+    }
+
+    #cancelUnhappyLease(airport, airline) {
+      if (!airline.contract || airline.reputation > 25) return;
       this.post(airport.icao, -cancellationFee(airline.contract), "termination", `${airline.name} early termination`);
       startCooldown(airport, airline, "cancelled");
       airline.contract = null;
@@ -806,7 +884,7 @@
         : terms.maxOfferPercent;
       const ask = kind === "renew" && offerPercent === undefined ? currentRate : offerPercent;
       if (!validOffer(ask)) return failure("Choose a gate rent offer between 50% and 100%.");
-      airline.negotiation = { ...terms, history: [negotiationOffer(terms, ask, 1)] };
+      airline.negotiation = { ...terms, baseRent: airline.baseRent, history: [negotiationOffer(terms, ask, 1)] };
       this.save();
       return success(`${airline.name} responded to your offer.`);
     }
@@ -849,7 +927,7 @@
       } else {
         airline.contract = newContract(rent, airport.elapsed);
       }
-      if (!renewal) setAirlineReputation(airport, airline, Math.max(airline.reputation, 45), "New gate lease signed");
+      if (!renewal) setAirlineReputation(airport, airline, Math.max(baseRelationship(airline), 45), "New gate lease signed");
       airline.cooldownUntil = 0;
       airline.cooldownReason = null;
       airline.status = "active";

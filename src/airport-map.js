@@ -209,6 +209,7 @@
   const handoffFadeDuration = 1000;
   const collisionEffectDuration = 1250;
   const cameraEdgeMargin = 48;
+  const cinematicZoom = 1.4;
   const incidentZoom = 2.3;
   const vectorMinimumLength = 12;
   const controlTowerLean = 0.38;
@@ -286,6 +287,15 @@
     if (!lengthSquared) return distance(point, start);
     const progress = clamp(((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared, 0, 1);
     return Math.hypot(point.x - start.x - dx * progress, point.y - start.y - dy * progress);
+  }
+
+  function footprintBounds(points) {
+    return {
+      left: Math.min(...points.map(point => point.x)),
+      right: Math.max(...points.map(point => point.x)),
+      top: Math.min(...points.map(point => point.y)),
+      bottom: Math.max(...points.map(point => point.y))
+    };
   }
 
   class AirstryMap {
@@ -395,6 +405,17 @@
       this.flightFocus = { id: flight.id };
     }
 
+    focusCinematicFlight(flight) {
+      if (!hasPosition(flight)) return;
+      if (this.vectorAim?.flight.id !== flight.id) this.cancelVector();
+      this.clearCameraFocus();
+      this.flightFocus = { id: flight.id, cinematic: true, zoom: Math.max(this.zoom, cinematicZoom) };
+    }
+
+    clearCinematicFocus() {
+      if (this.flightFocus?.cinematic) this.clearCameraFocus();
+    }
+
     focusIncident(incident) {
       if (!hasPosition(incident?.vehicle)) return;
       this.cancelVector();
@@ -406,12 +427,14 @@
       const focus = this.flightFocus;
       if (!focus) return;
       if (!hasPosition(flight) || flight.id !== focus.id) {
-        this.flightFocus = null;
+        if (focus.cinematic) this.clearCinematicFocus();
+        else this.flightFocus = null;
         return;
       }
       if (this.cursor || (this.vectorAim && !this.vectorAim.waitingForCamera)) return;
-      if (!focus.travel && this.visibleFlightPosition(flight, cameraEdgeMargin)) return;
-      this.advanceCamera(focus, flight, this.zoom, delta, reducedMotion);
+      const needsCentering = focus.cinematic && !focus.centered;
+      if (!needsCentering && !focus.travel && this.visibleFlightPosition(flight, cameraEdgeMargin)) return;
+      if (this.advanceCamera(focus, flight, focus.zoom ?? this.zoom, delta, reducedMotion) && needsCentering) focus.centered = true;
     }
 
     updateIncidentFocus(incident, delta, reducedMotion) {
@@ -550,6 +573,7 @@
       this.heldFitScale = this.fitScale;
       this.constructionViewPending = true;
       this.constructionInput = input;
+      this.terrainKey = null;
       this.constructionZoomPosition = null;
       this.cancelDrag();
     }
@@ -558,7 +582,11 @@
       const tolerance = 8 / this.scale;
       return items.findLast(item => {
         const { width, height } = dimensions(item.type, item.rotation);
-        if (item.end) return distanceToSegment(point, item.start, item.end) <= Math.max(width / 2, tolerance);
+        if (item.end) {
+          const radius = Math.max(width / 2, tolerance);
+          const [start, end] = this.airportLinkRoof(item);
+          return distanceToSegment(point, start, end) <= radius || distanceToSegment(point, item.start, item.end) <= radius;
+        }
         if (item.type === 'tower') {
           const rise = this.controlTowerRise(width, height);
           const cab = { x: item.start.x - rise * controlTowerLean, y: item.start.y - rise };
@@ -807,7 +835,8 @@
         } else this.cancelVector();
       }
       if (!this.constructionInput) {
-        this.updateFlightFocus(selected, delta, reducedMotion);
+        const focused = this.flightFocus?.cinematic ? flights.find(flight => flight.id === this.flightFocus.id) : selected;
+        this.updateFlightFocus(focused, delta, reducedMotion);
         this.updateIncidentFocus(state.airportIncident, delta, reducedMotion);
       }
       if (this.scale !== previousScale) this.terrainKey = null;
@@ -861,6 +890,9 @@
       context.drawImage(this.terrain, 0, 0, this.width, this.height);
       const passingTraffic = this.paintPassingTraffic(context, state.passingTraffic ?? [], reducedMotion);
       const now = frameTime;
+      if (!construction && state.runwayStopBars?.length) {
+        this.paintRunwayStopBars(context, state.runwayStopBars, state.elapsed, reducedMotion);
+      }
       this.paintEmergencyResponse(context, flights, now, reducedMotion);
       if (!construction && state.airportIncident?.vehicle) this.paintDisabledVehicle(context, state.airportIncident.vehicle);
       if (plow?.vehicle) this.paintSnowPlow(context, plow.vehicle);
@@ -950,8 +982,10 @@
       context.restore();
     }
 
-    paintConstructionShape(context, { type, start, end, width, height }, color, preview = false) {
-      const point = this.project(start);
+    paintConstructionShape(context, piece, color, preview = false) {
+      const { type, start, end, width, height } = piece;
+      const [roofStart, roofEnd] = end ? this.airportLinkRoof(piece) : [start];
+      const point = this.project(roofStart);
       context.save();
       context.translate(point.x, point.y);
       context.strokeStyle = color;
@@ -959,10 +993,10 @@
       if (preview) context.setLineDash([5, 3]);
       let x, y, w, h;
       if (end) {
-        const target = this.project(end);
+        const target = this.project(roofEnd);
         const length = distance(point, target);
         const thickness = type === 'runway' ? this.runwayWidth({ widthWorld: width }, length)
-          : clamp(this.worldSpan * 0.0065 * this.scale, 3, 13);
+          : type === 'taxiway' ? clamp(this.worldSpan * 0.0065 * this.scale, 3, 13) : Math.max(3, width * this.scale);
         context.rotate(Math.atan2(target.y - point.y, target.x - point.x));
         x = -2;
         y = -thickness / 2 - 2;
@@ -1014,10 +1048,24 @@
       const { width, height, pixelRatio, airport } = this;
       context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
       if (this.basemap === 'diagram') this.paintDiagramBackground(context, airport, snow);
-      else context.clearRect(0, 0, width, height);
+      else {
+        context.clearRect(0, 0, width, height);
+        if (this.constructionInput && airport.custom) {
+          const { minX, minY, maxX, maxY } = airport.bounds;
+          const corner = this.project({ x: minX, y: minY });
+          context.save();
+          context.beginPath();
+          context.rect(corner.x, corner.y, (maxX - minX) * this.scale, (maxY - minY) * this.scale);
+          context.clip();
+          this.paintGrid(context);
+          context.restore();
+        }
+      }
       if (snow) this.paintGroundSnow(context, airport, snow);
       this.paintTaxiways(context, airport.taxiways || []);
+      if (airport.links?.length) this.paintAirportLinks(context, airport.links);
       this.paintTerminals(context, airport.terminals || []);
+      if (airport.links?.length) this.paintSuspendedWalkways(context, airport.links);
       this.paintGates(context, airport.gates || []);
       const runwayEnds = airport.runways.flatMap((runway, index) => this.paintRunway(context, runway, active, runwaySurfaces[index]));
       const labels = this.paintRunwayEnds(context, runwayEnds);
@@ -1150,6 +1198,167 @@
         }
       }
       context.lineCap = 'butt';
+    }
+
+    paintRunwayStopBars(context, bars, elapsed, reducedMotion) {
+      const taxiwayHalfWidth = clamp(this.worldSpan * 0.0065 * this.scale, 3, 13) / 2 + 1;
+      const brightSide = Math.floor(elapsed / 0.625) % 2;
+      context.save();
+      for (const bar of bars) {
+        const point = this.project(bar);
+        if (point.x < -15 || point.x > this.width + 15 || point.y < -15 || point.y > this.height + 15) continue;
+        context.save();
+        context.translate(point.x, point.y);
+        context.rotate(bar.heading * Math.PI / 180);
+        context.fillStyle = this.colors.taxiwayLine;
+        context.fillRect(-taxiwayHalfWidth, -0.5, taxiwayHalfWidth * 2, 1);
+        context.fillStyle = bar.open ? this.colors.departure : this.colors.collisionWarning;
+        for (let lamp = 0; lamp < 3; lamp++) {
+          const x = bar.open ? 0 : (lamp - 1) * taxiwayHalfWidth * 0.78;
+          const y = bar.open ? -4 * (lamp + 1) : 0;
+          context.beginPath();
+          context.arc(x, y, Math.min(1.35, taxiwayHalfWidth / 3), 0, Math.PI * 2);
+          context.fill();
+        }
+        for (const side of [0, 1]) {
+          context.fillStyle = reducedMotion || side === brightSide ? '#f8b437' : '#a0783299';
+          context.beginPath();
+          context.arc((side ? 1 : -1) * (taxiwayHalfWidth + 2.5), 0, 1.55, 0, Math.PI * 2);
+          context.fill();
+        }
+        context.restore();
+      }
+      context.restore();
+    }
+
+    airportLinkRoof(link) {
+      const { type, start, end } = link;
+      const endpoints = [start, end];
+      if (type === 'jet-bridge') {
+        const rise = Math.min(7, 14 / this.scale);
+        return endpoints.map(point => ({ x: point.x - rise * 0.55, y: point.y - rise }));
+      }
+      if (type === 'walkway-suspended') return this.suspendedWalkwayEnds(link).map(end => end.roof);
+      return endpoints;
+    }
+
+    suspendedWalkwayEnds({ start, end, attachments = [] }) {
+      return [start, end].map((point, index) => {
+        const terminal = this.airport.terminals?.find(({ id }) => id === `B${attachments[index]}`);
+        const bounds = terminal?.points?.length ? footprintBounds(terminal.points) : null;
+        const lift = this.terminalLift(bounds);
+        return { bounds, lift, roof: { x: point.x + lift.x, y: point.y + lift.y } };
+      });
+    }
+
+    paintAirportLinks(context, links) {
+      context.save();
+      context.lineJoin = 'round';
+      for (const link of links) {
+        const { type, start, end, width } = link;
+        const size = Math.max(2.5, width * this.scale);
+        if (type !== 'walkway-ground') {
+          this.path(context, [start, end]);
+          context.strokeStyle = this.colors.terminalShadow;
+          context.lineWidth = size + 3;
+          context.stroke();
+        }
+        if (type !== 'walkway-suspended') this.paintAirportLinkDeck(context, this.airportLinkRoof(link), type, size);
+      }
+      context.restore();
+    }
+
+    paintSuspendedWalkways(context, links) {
+      for (const link of links) {
+        if (link.type !== 'walkway-suspended') continue;
+        const ends = this.suspendedWalkwayEnds(link);
+        const [{ roof: first }, { roof: last }] = ends;
+        const length = distance(first, last);
+        if (!length) continue;
+        const size = Math.max(2.5, link.width * this.scale);
+        const overlap = Math.min((size + 1.5) / this.scale, link.width * 2) / length;
+        const dx = (last.x - first.x) * overlap;
+        const dy = (last.y - first.y) * overlap;
+        const deck = [{ x: first.x - dx, y: first.y - dy }, { x: last.x + dx, y: last.y + dy }];
+
+        context.save();
+        context.beginPath();
+        context.rect(0, 0, this.width, this.height);
+        // Draw over the facade at the joint and stop flush with the roof.
+        for (const { bounds, lift } of ends) {
+          if (!bounds) continue;
+          const corner = this.project({ x: bounds.left + lift.x, y: bounds.top + lift.y });
+          const width = (bounds.right - bounds.left) * this.scale;
+          const height = (bounds.bottom - bounds.top) * this.scale;
+          context.rect(corner.x, corner.y, width, height);
+        }
+        context.clip('evenodd');
+        this.paintAirportLinkDeck(context, deck, link.type, size);
+        context.restore();
+      }
+    }
+
+    paintAirportLinkDeck(context, roof, type, size) {
+      const colors = this.colors;
+      const raised = type !== 'walkway-ground';
+      if (raised) {
+        const wall = roof.map(point => ({ x: point.x + 1.5 / this.scale, y: point.y + 2 / this.scale }));
+        this.path(context, wall);
+        context.strokeStyle = colors.towerGlassShade;
+        context.lineWidth = size + 1;
+        context.stroke();
+      }
+      this.path(context, roof);
+      context.strokeStyle = colors.terminalEdge;
+      context.lineWidth = size + 1.5;
+      context.stroke();
+      context.strokeStyle = type === 'jet-bridge' ? colors.terminalRoofShade : colors.terminalRoofLight;
+      context.lineWidth = size;
+      context.stroke();
+      if (size >= 4) {
+        context.setLineDash([raised ? 6 : 3, 2]);
+        context.lineWidth = 1;
+        context.strokeStyle = raised ? colors.towerGlass : colors.terminalEdge;
+        context.stroke();
+        context.setLineDash([]);
+      }
+    }
+
+    paintParkingLot(context, points) {
+      const projected = points.map(point => this.project(point));
+      const left = Math.min(...projected.map(point => point.x));
+      const right = Math.max(...projected.map(point => point.x));
+      const top = Math.min(...projected.map(point => point.y));
+      const bottom = Math.max(...projected.map(point => point.y));
+      const width = right - left;
+      const height = bottom - top;
+      const length = Math.max(width, height);
+      const rowDepth = Math.min(width, height);
+      context.save();
+      this.path(context, points, true);
+      context.fillStyle = this.colors.terminalRoofShade;
+      context.strokeStyle = this.colors.terminalEdge;
+      context.lineWidth = 0.8;
+      context.fill();
+      context.stroke();
+      if (rowDepth >= 11) {
+        context.translate((left + right) / 2, (top + bottom) / 2);
+        if (height > width) context.rotate(Math.PI / 2);
+        const slots = clamp(Math.floor(length / 5), 3, 28);
+        const spacing = (length - 6) / slots;
+        context.strokeStyle = this.colors.terminalRoofLight;
+        context.lineWidth = 0.85;
+        context.beginPath();
+        for (let index = 0; index <= slots; index++) {
+          const x = 3 - length / 2 + spacing * index;
+          context.moveTo(x, 2 - rowDepth / 2);
+          context.lineTo(x, -rowDepth / 7);
+          context.moveTo(x, rowDepth / 7);
+          context.lineTo(x, rowDepth / 2 - 2);
+        }
+        context.stroke();
+      }
+      context.restore();
     }
 
     paintTaxiwayLabels(context, occupied) {
@@ -1325,26 +1534,35 @@
       context.fill();
     }
 
+    terminalLift(bounds, passengerTerminal = true) {
+      const width = bounds ? bounds.right - bounds.left : Infinity;
+      const depth = bounds ? bounds.bottom - bounds.top : Infinity;
+      const rise = passengerTerminal
+        ? Math.min(this.worldSpan * 0.009, width * 0.26, depth * 0.26, 9 / this.scale)
+        : Math.min(this.worldSpan * 0.006, width * 0.2, depth * 0.2, 7 / this.scale);
+      return rise * this.scale >= 1 ? { x: -rise * 0.55, y: -rise } : { x: 0, y: 0 };
+    }
+
     paintTerminals(context, terminals) {
       const colors = this.colors;
-      for (const { points, type } of terminals) {
+      for (const { points, type, parkingSpaces } of terminals) {
         if (!points || points.length < 3) continue;
         if (type === 'tower') {
           this.paintControlTower(context, points);
           continue;
         }
-        const left = Math.min(...points.map(point => point.x));
-        const right = Math.max(...points.map(point => point.x));
-        const top = Math.min(...points.map(point => point.y));
-        const bottom = Math.max(...points.map(point => point.y));
+        if (parkingSpaces) {
+          this.paintParkingLot(context, points);
+          continue;
+        }
+        const bounds = footprintBounds(points);
+        const { left, right, top, bottom } = bounds;
         const passengerTerminal = !type || type === 'terminal';
-        const rise = passengerTerminal
-          ? Math.min(this.worldSpan * 0.009, (right - left) * 0.26, (bottom - top) * 0.26, 9 / this.scale)
-          : Math.min(this.worldSpan * 0.006, (right - left) * 0.2, (bottom - top) * 0.2, 7 / this.scale);
-        const lift = rise * this.scale >= 1 ? { x: -rise * 0.55, y: -rise } : { x: 0, y: 0 };
+        const lift = this.terminalLift(bounds, passengerTerminal);
         let roof = points;
         if (lift.y) {
           roof = points.map(point => ({ x: point.x + lift.x, y: point.y + lift.y }));
+          const rise = -lift.y;
           const shadow = points.map(point => ({ x: point.x + rise * 0.4, y: point.y + rise * 0.3 }));
           this.path(context, shadow, true);
           context.fillStyle = colors.terminalShadow;
