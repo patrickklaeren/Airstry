@@ -47,6 +47,7 @@
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14" stroke-width="2.5"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13M9 8l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="16" rx="3" ry="2"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
@@ -90,6 +91,7 @@
         <div class="masthead-divider clock-divider"></div>
         <div class="tower-clock" title="Local simulation time"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><time id="clock">--:--</time><span id="clock-zone">LOCAL</span></div>
         <button id="pause-button" class="pause-button" type="button" aria-keyshortcuts="Shift+Space" title="Pause or resume (Shift+Space)"><svg class="icon" aria-hidden="true"><use id="pause-icon" href="#i-pause"/></svg><span id="pause-label">Pause</span></button>
+        <button id="music-button" class="icon-button" type="button" popovertarget="music-player" aria-label="Music" title="Music"><svg class="icon" aria-hidden="true"><use href="#i-music"/></svg></button>
         <button id="settings-toggle" class="icon-button settings-toggle" type="button" popovertarget="tower-settings" aria-label="Settings" title="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
       </div>
     </div>
@@ -177,6 +179,47 @@
     </section>
   </header>
 
+  <section id="music-player" class="music-player" popover="auto" aria-labelledby="music-title">
+    <div class="settings-heading">
+      <h2 id="music-title">Music</h2>
+      <button class="icon-button" type="button" popovertarget="music-player" popovertargetaction="hide" aria-label="Close music"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="settings-section">
+      <fieldset id="music-tracks" class="setup-choice-group music-track-options">
+        <legend>Track</legend>
+        <div class="setup-tile-grid">
+          <label class="setup-tile">
+            <input type="radio" name="music-track" value="hiphop1" checked>
+            <span class="setup-tile-body"><strong class="setup-tile-name">Hip-hop</strong><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+          </label>
+          <label class="setup-tile">
+            <input type="radio" name="music-track" value="funk1">
+            <span class="setup-tile-body"><strong class="setup-tile-name">Funk</strong><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+          </label>
+          <label class="setup-tile">
+            <input type="radio" name="music-track" value="house1">
+            <span class="setup-tile-body"><strong class="setup-tile-name">House</strong><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+          </label>
+          <label class="setup-tile">
+            <input type="radio" name="music-track" value="lofi1">
+            <span class="setup-tile-body"><strong class="setup-tile-name">Lo-fi</strong><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+          </label>
+        </div>
+      </fieldset>
+      <div class="settings-row">
+        <button id="music-play" class="secondary-button" type="button" autofocus>Play</button>
+        <label class="music-loop"><input id="music-loop" type="checkbox" checked> Loop track</label>
+      </div>
+      <div class="settings-row">
+        <label for="music-volume">Volume</label>
+        <output id="music-volume-value" for="music-volume" aria-live="off">35%</output>
+      </div>
+      <input id="music-volume" type="range" min="0" max="100" value="35">
+      <p id="music-status" class="panel-note" role="status" hidden></p>
+    </div>
+  </section>
+  <audio id="music-audio" preload="none" loop></audio>
+
   <main id="main-menu" class="main-menu" aria-labelledby="menu-title">
     <div class="menu-scene" aria-hidden="true"><canvas id="menu-map"></canvas></div>
     <section id="menu-panel" class="menu-content" aria-labelledby="menu-title">
@@ -191,9 +234,10 @@
         <button id="about-button" class="secondary-button" type="button" aria-haspopup="dialog">About</button>
         <button id="help-button" class="secondary-button" type="button" aria-haspopup="dialog">Help</button>
         <button id="menu-theme-toggle" class="secondary-button theme-button" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg><span>Dark mode</span></button>
+        <button id="menu-music-button" class="secondary-button" type="button" popovertarget="music-player"><svg class="icon" aria-hidden="true"><use href="#i-music"/></svg>Music</button>
       </div>
       <nav class="menu-project-links" aria-label="Airstry project">
-        <a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.4 (opens in a new tab)">What’s changed <span class="airport-code">v0.4</span> <span aria-hidden="true">↗</span></a>
+        <a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.5 (opens in a new tab)">What’s changed <span class="airport-code">v0.5</span> <span aria-hidden="true">↗</span></a>
         <a id="source-link" href="https://github.com/patrickklaeren/Airstry" target="_blank" rel="noopener" aria-label="Open source on GitHub (opens in a new tab)">Open source on GitHub <span aria-hidden="true">↗</span></a>
       </nav>
     </section>
@@ -279,14 +323,33 @@
                   </div>
                   <p id="setup-collision-mode-note" class="panel-note">One collision ends the game.</p>
                 </fieldset>
-                <fieldset id="setup-incident-rate" class="setup-choice-group setup-incident-rate" aria-describedby="setup-incident-rate-note">
-                  <legend>Incident rate</legend>
+                <fieldset id="setup-incident-rate" class="setup-choice-group" aria-describedby="setup-incident-rate-note">
+                  <legend>Aircraft incidents</legend>
                   <div class="setup-tile-grid">
+                    <label class="setup-tile"><input type="radio" name="setup-incident-rate" value="off"><span class="setup-tile-body"><strong class="setup-tile-name">Off</strong></span></label>
                     <label class="setup-tile"><input type="radio" name="setup-incident-rate" value="low" checked><span class="setup-tile-body"><strong class="setup-tile-name">Low</strong></span></label>
                     <label class="setup-tile"><input type="radio" name="setup-incident-rate" value="medium"><span class="setup-tile-body"><strong class="setup-tile-name">Medium</strong></span></label>
                     <label class="setup-tile"><input type="radio" name="setup-incident-rate" value="high"><span class="setup-tile-body"><strong class="setup-tile-name">High</strong></span></label>
                   </div>
                   <p id="setup-incident-rate-note" class="panel-note">Controls arrival emergencies and takeoff configuration warnings.</p>
+                </fieldset>
+                <fieldset id="setup-airport-incident-rate" class="setup-choice-group" aria-describedby="setup-airport-incident-rate-note">
+                  <legend>Airport incidents</legend>
+                  <div class="setup-tile-grid">
+                    <label class="setup-tile"><input type="radio" name="setup-airport-incident-rate" value="off"><span class="setup-tile-body"><strong class="setup-tile-name">Off</strong></span></label>
+                    <label class="setup-tile"><input type="radio" name="setup-airport-incident-rate" value="low" checked><span class="setup-tile-body"><strong class="setup-tile-name">Low</strong></span></label>
+                    <label class="setup-tile"><input type="radio" name="setup-airport-incident-rate" value="medium"><span class="setup-tile-body"><strong class="setup-tile-name">Medium</strong></span></label>
+                    <label class="setup-tile"><input type="radio" name="setup-airport-incident-rate" value="high"><span class="setup-tile-body"><strong class="setup-tile-name">High</strong></span></label>
+                  </div>
+                  <p id="setup-airport-incident-rate-note" class="panel-note">Airfield hazards can halt aircraft movements for up to 30 seconds.</p>
+                </fieldset>
+                <fieldset id="setup-touch-and-go" class="setup-choice-group" aria-describedby="setup-touch-and-go-note">
+                  <legend>GA touch-and-go training</legend>
+                  <div class="setup-tile-grid">
+                    <label class="setup-tile"><input type="radio" name="setup-touch-and-go" value="on" checked><span class="setup-tile-body"><strong class="setup-tile-name">On</strong></span></label>
+                    <label class="setup-tile"><input type="radio" name="setup-touch-and-go" value="off"><span class="setup-tile-body"><strong class="setup-tile-name">Off</strong></span></label>
+                  </div>
+                  <p id="setup-touch-and-go-note" class="panel-note">Allows general aviation aircraft to request practice circuits.</p>
                 </fieldset>
                 <div class="setup-spoken-radio">
                   <label class="settings-row radio-speech-setting">
@@ -336,16 +399,20 @@
       <p id="map-status" class="map-status map-overlay" role="status" hidden></p>
       <div id="radar-paused" class="radar-paused" hidden><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>Simulation paused</div>
       <div id="collision-alert" class="collision-alert" role="status" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="collision-alert-text"></span></div>
+      <div id="airport-incident-alert" class="pilot-alert airport-incident-alert" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="airport-incident-alert-text"></span><span id="airport-incident-countdown"></span></div>
+      <div id="airport-incident-announcement" class="tower-alert-announcement" role="status"></div>
       <button id="emergency-alert" class="emergency-alert" type="button" title="Select the most urgent emergency" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="emergency-alert-text"></span></button>
       <button id="runway-response-alert" class="emergency-alert" type="button" title="Select the aircraft receiving emergency services" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="runway-response-alert-text"></span></button>
       <button id="departure-alert" class="pilot-alert" type="button" title="Select aircraft after a rejected takeoff" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="departure-alert-text"></span></button>
       <div id="go-around-alert" class="pilot-alert" role="status" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="go-around-alert-text"></span></div>
       <button id="diversion-alert" class="pilot-alert" type="button" title="Select aircraft awaiting diversion handoff" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="diversion-alert-text" aria-live="polite"></span></button>
+      <button id="runway-maintenance-alert" class="pilot-alert" type="button" title="Review runway maintenance" aria-haspopup="dialog" aria-controls="airport-management-dialog" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="runway-maintenance-alert-text"></span></button>
+      <div id="runway-maintenance-alert-status" class="tower-alert-announcement" role="status" aria-atomic="true"></div>
       <div id="contract-alert" class="pilot-alert contract-alert" hidden>
         <button id="contract-alert-open" type="button" title="Review airline contracts" aria-haspopup="dialog" aria-controls="airport-management-dialog"><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="contract-alert-text"></span></button>
         <button id="contract-alert-dismiss" class="icon-button" type="button" aria-label="Dismiss contract notices" title="Dismiss contract notices"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
-      <div id="contract-alert-status" class="contract-alert-announcement" role="status" aria-atomic="true"></div>
+      <div id="contract-alert-status" class="tower-alert-announcement" role="status" aria-atomic="true"></div>
       <aside id="tutorial-guide" class="tutorial-guide" aria-labelledby="tutorial-title" hidden>
         <div class="tutorial-copy" aria-live="polite" aria-atomic="true">
           <p id="tutorial-progress" class="tutorial-progress"></p>
@@ -386,6 +453,7 @@
       <details id="airport-stats-panel" class="map-overlay airport-stats" open>
         <summary class="panel-heading airport-stats-heading">
           <span>Airport</span>
+          <span id="airport-stats-contracts" class="airport-stats-contracts" title="Active airline contracts">—</span>
           <strong id="airport-stats-balance" class="airport-stats-balance" title="Total balance">—</strong>
           <svg class="icon collapse-icon" aria-hidden="true"><use href="#i-chevron"/></svg>
         </summary>
@@ -438,6 +506,7 @@
               <button type="button" data-approach="base" aria-pressed="false" aria-keyshortcuts="2">Base<kbd class="keycap" aria-hidden="true">2</kbd></button>
               <button type="button" data-approach="downwind" aria-pressed="false" aria-keyshortcuts="3">Downwind<kbd class="keycap" aria-hidden="true">3</kbd></button>
               <button type="button" data-approach="holding" aria-pressed="false" aria-keyshortcuts="4">Holding pattern<kbd class="keycap" aria-hidden="true">4</kbd></button>
+              <button type="button" data-approach="circuit" aria-pressed="false" hidden>Circuit</button>
             </div>
             <span id="approach-shortcut-note" class="approach-hint">Click Direct to join final. Press 1 to also clear to land.</span>
             <div class="approach-speed-row">
@@ -507,12 +576,30 @@
       </section>
       <section class="settings-section" aria-labelledby="incident-rate-title">
         <div class="settings-row">
-          <h3 id="incident-rate-title">Incident rate</h3>
+          <h3 id="incident-rate-title">Aircraft incidents</h3>
           <div id="incident-rate" class="segments" role="group" aria-labelledby="incident-rate-title" aria-describedby="incident-rate-note">
-            <button type="button" data-incident-rate="low" aria-pressed="true">Low</button><button type="button" data-incident-rate="medium" aria-pressed="false">Medium</button><button type="button" data-incident-rate="high" aria-pressed="false">High</button>
+            <button type="button" data-incident-rate="off" aria-pressed="false">Off</button><button type="button" data-incident-rate="low" aria-pressed="true">Low</button><button type="button" data-incident-rate="medium" aria-pressed="false">Medium</button><button type="button" data-incident-rate="high" aria-pressed="false">High</button>
           </div>
         </div>
         <p id="incident-rate-note" class="panel-note">Controls arrival emergencies and takeoff configuration warnings.</p>
+      </section>
+      <section class="settings-section" aria-labelledby="airport-incident-rate-title">
+        <div class="settings-row">
+          <h3 id="airport-incident-rate-title">Airport incidents</h3>
+          <div id="airport-incident-rate" class="segments" role="group" aria-labelledby="airport-incident-rate-title" aria-describedby="airport-incident-rate-note">
+            <button type="button" data-incident-rate="off" aria-pressed="false">Off</button><button type="button" data-incident-rate="low" aria-pressed="true">Low</button><button type="button" data-incident-rate="medium" aria-pressed="false">Medium</button><button type="button" data-incident-rate="high" aria-pressed="false">High</button>
+          </div>
+        </div>
+        <p id="airport-incident-rate-note" class="panel-note">Airfield hazards can halt aircraft movements for up to 30 seconds.</p>
+      </section>
+      <section class="settings-section" aria-labelledby="touch-and-go-title">
+        <div class="settings-row">
+          <h3 id="touch-and-go-title">GA touch-and-go training</h3>
+          <div id="touch-and-go" class="segments" role="group" aria-labelledby="touch-and-go-title" aria-describedby="touch-and-go-note">
+            <button type="button" data-touch-and-go="on" aria-pressed="true">On</button><button type="button" data-touch-and-go="off" aria-pressed="false">Off</button>
+          </div>
+        </div>
+        <p id="touch-and-go-note" class="panel-note">Allows general aviation aircraft to request practice circuits.</p>
       </section>
       <section class="settings-section" aria-labelledby="collision-mode-title">
         <div class="settings-row">
@@ -760,8 +847,8 @@
     </section>
     <div class="airport-operations-grid">
       <section class="economy-section" aria-labelledby="airport-runways-title">
-        <h3 id="airport-runways-title">Runway maintenance</h3>
-        <p>Repair worn pavement before approaches are disrupted or a runway closes.</p>
+        <h3 id="airport-runways-title" tabindex="-1">Runway maintenance</h3>
+        <p>Choose a target condition and check the cost before repairing each runway.</p>
         <ul id="airport-runways" class="economy-items"></ul>
       </section>
       <section class="economy-section" aria-labelledby="airport-investments-title">
@@ -848,7 +935,16 @@
   <dialog id="about-dialog" class="dialog help-dialog" aria-labelledby="about-title">
     <div class="dialog-heading"><div><h2 id="about-title">About Airstry</h2><p>Airstry is an endless tower management game set at real-world airports. Keep traffic moving by clearing aircraft for takeoff, landing, and taxi.</p></div><button class="icon-button dialog-close" type="button" data-close="about-dialog" aria-label="Close about Airstry"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <div class="help-section"><h3>Airports and conditions</h3><p>Airport locations and runways come from OurAirports. The game simulates weather and aircraft movements, with traffic levels set by your chosen difficulty.</p></div>
-    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.4 (opens in a new tab)">What’s changed in 0.4 <span aria-hidden="true">↗</span></a></p>
+    <section class="help-section" aria-labelledby="music-credits-title">
+      <h3 id="music-credits-title">Music from Pixabay</h3>
+      <ul class="music-credits">
+        <li><strong>Hip-hop.</strong> Music by <a href="https://pixabay.com/users/greenrocketaudio-57483102/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=641491">Alexandr Kazantsev</a> from <a href="https://pixabay.com//?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=641491">Pixabay</a></li>
+        <li><strong>Funk.</strong> Music by <a href="https://pixabay.com/users/greenrocketaudio-57483102/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=641488">Alexandr Kazantsev</a> from <a href="https://pixabay.com/music//?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=641488">Pixabay</a></li>
+        <li><strong>House.</strong> Music by <a href="https://pixabay.com/users/fugu_vibes-20193862/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=641903">fugu_vibes</a> from <a href="https://pixabay.com//?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=641903">Pixabay</a></li>
+        <li><strong>Lo-fi.</strong> Music by <a href="https://pixabay.com/users/osynthw-50380892/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=641460">Osynthw</a> from <a href="https://pixabay.com/music//?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=641460">Pixabay</a></li>
+      </ul>
+    </section>
+    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.5 (opens in a new tab)">What’s changed in 0.5 <span aria-hidden="true">↗</span></a></p>
     <form method="dialog"><button class="primary-button" type="submit">Done</button></form>
   </dialog>
 
@@ -877,12 +973,14 @@
       <p>If weather or another hazard prevents a cleared landing, the pilot reports a missed approach and goes around. The alert shows the reason. After either of its first two go-arounds, the aircraft flies straight until you give it a new approach or heading.</p>
       <p>On its third go-around, an arrival diverts to another airfield. Select the diversion alert and choose <strong>Hand off diversion</strong> to transfer it to the next controller.</p>
     </div>
+    <div class="help-section"><h3>GA touch-and-go training</h3><p>Training flights request one to three touch-and-goes. Clear each pass separately. After each pass the aircraft climbs out and flies another circuit under your control. When practice ends, clear it for a full-stop landing and taxi to its stand. Change this traffic in Advanced gameplay.</p></div>
     <div class="help-section">
       <h3><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg>Emergencies</h3>
-      <p>Select the emergency alert to jump to the most urgent aircraft. Give it priority and land it before the countdown ends. A missed deadline counts as one incursion. Set <strong>Incident rate</strong> before starting or in Advanced gameplay.</p>
+      <p>Select the emergency alert to jump to the most urgent aircraft. Give it priority and land it before the countdown ends. A missed deadline counts as one incursion. Set <strong>Aircraft incidents</strong> before starting or in Advanced gameplay.</p>
       <p>After landing, the emergency aircraft stops on the runway for up to 120 simulated seconds. Fire and medical vehicles respond, then escort it off the runway to a stand. The airport pays for the response and cleanup. Ground delay penalties still apply.</p>
       <p>While the runway is occupied, use another runway, hold arrivals, or send an aircraft around. You can still clear an aircraft to land on the occupied runway. A touchdown there while the emergency aircraft is on the runway causes a collision.</p>
     </div>
+    <div class="help-section"><h3>Airport incidents</h3><p>Drone sightings, bird activity, disabled vehicles, and other hazards temporarily halt taxiing, takeoffs, and landings. Use the countdown to plan approaches or assign holding to arriving traffic. Cleared ground traffic can continue when the airport reopens. Set the frequency or turn airport incidents off in Advanced gameplay.</p></div>
     <div class="help-section"><h3>Ground traffic</h3><p>Taxiing aircraft slow down and queue behind traffic on their route. They follow automatically when the traffic ahead moves. Use <strong>Return to stand</strong> to send a departure back to a reachable, free stand.</p></div>
     <div class="help-section"><h3>Runway incursions</h3><p>When two or more aircraft occupy the same runway at once, an incursion is recorded in Traffic and the radio log. Incursions lower your rating. Handling flights successfully raises it.</p></div>
     <div class="help-section"><h3>Airport finances</h3><p>Completed runway movements earn service fees. Incursions, missed arrival slots, and missed commercial departure deadlines incur charges. In the <strong>Airport</strong> panel, choose <strong>Finances</strong> to see your balance, forecast, and transactions.</p><p>Choose <strong>Manage airport</strong> to repair runways, invest in shops and staff, and negotiate airline gate leases. Successful movements improve your airport reputation. Incursions and delays lower it. A stronger reputation helps you negotiate higher rent across more rounds.</p></div>

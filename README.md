@@ -20,16 +20,22 @@
 
 Open [`src/index.html`](src/index.html) in a recent browser. Choose **New game**, search for an airport by name, city, or code, and configure your tower. The bundled data covers more than 13,000 airports. Choose **Airport diagram** to play offline, or use the street map to see nearby roads and places.
 
-Setup suggests runways based on wind. You can change the active runways, adjust the weather, set traffic difficulty and incident frequency, and choose a collision mode. **Realistic** ends the session at the first collision. **Passive** lets the session continue after a collision.
+Setup suggests runways based on wind. You can change the active runways, adjust the weather, and choose a traffic difficulty and collision mode. **Realistic** ends the session at the first collision. **Passive** lets the session continue after a collision. Set **Aircraft incidents** and **Airport incidents** independently to Off, Low, Medium, or High, and choose whether to allow **GA touch-and-go training**. These settings are also available in **Settings → Advanced gameplay** during play.
 
-The interactive tutorial uses your live tower and highlights the controls as you work through clearances and airport operations. Restart it from **Settings → How to play → Restart tutorial**. The main menu’s **What’s changed** link opens the [Airstry 0.4 release notes](src/whats-changed.html).
+The interactive tutorial uses your live tower and highlights the controls as you work through clearances and airport operations. Restart it from **Settings → How to play → Restart tutorial**. The main menu’s **What’s changed** link opens the [Airstry 0.5 release notes](src/whats-changed.html).
 
 ### Work the tower
 
 - **Departures** start at a stand. Clear pushback, route the aircraft along taxiways, then issue takeoff clearance. Aircraft queue behind traffic on their route. Hand off a departure within 30 simulated seconds of liftoff to avoid a delay fee.
-- **Arrivals** receive a stand slot on first contact. Click an aircraft flying inbound or holding to aim a heading. Assign a speed and approach as needed, then clear it to land and taxi to a stand. Aircraft bank into turns and divert after a third go-around. Hand a diversion off to the next controller.
+- **Standard arrivals** receive a stand slot on first contact. Click an aircraft flying inbound or holding to aim a heading. Assign a speed and approach as needed, then clear it to land and taxi to a stand. Aircraft bank into turns and divert after a third go-around. Hand a diversion off to the next controller.
+- **GA training** flights request one to three touch-and-goes. Clear each pass separately. The pilot stays in your circuit and requests a full-stop landing after the last pass.
 - **Traffic** includes general aviation and commercial flights, from piston singles and twins to turboprops and widebody jets. Radar silhouettes distinguish aircraft families. Weather, runway condition, and traffic separation affect how smoothly flights can operate.
-- **Incidents** include emergencies, missed approaches, rejected takeoffs, and runway incursions. Emergency landings occupy the runway while response crews attend and escort the aircraft. After a rejected takeoff, clear the pilot to vacate using the farthest available exit in their takeoff direction.
+- **Aircraft incidents** include random arrival emergencies and takeoff configuration warnings. Emergency landings occupy the runway while response crews attend and escort the aircraft. After a rejected takeoff, clear the pilot to vacate using the farthest available exit in their takeoff direction.
+- **Airport incidents** include drone sightings, bird activity, disabled vehicles, debris, and wildlife. The tower shows a countdown while taxiing, takeoffs, and landings are suspended for up to 30 simulated seconds. You can still assign headings and holding to airborne traffic.
+
+### Music
+
+Open **Music** from the main menu or the tower header and pick a tile for hip-hop, funk, house, or lo-fi. Press **Play** to start. The player saves your selected track, volume, and loop setting in your browser. See the [music credits](#music-from-pixabay) below.
 
 ### Keyboard controls
 
@@ -48,7 +54,9 @@ The interactive tutorial uses your live tower and highlights the controls as you
 
 Your controller profile starts with **$25,000**. Takeoffs and landings earn fees. Incursions and commercial aircraft delays cost money and can hurt airport reputation. Gate leases provide recurring rent, and airlines consider their relationship with your airport when negotiating or renewing a contract.
 
-Expand the **Airport** panel to open **Finances** or **Manage airport**. Review your balance, transactions, and forecast, or manage runway repairs, maintenance crews, terminal shops, and airline leases. Worn runway surfaces can cause missed approaches. A closed active runway can interrupt traffic and recurring income.
+The **Airport** panel shows your active airline contract count alongside your balance. Expand it to open **Finances** or **Manage airport** and review your transactions, forecast, maintenance crews, terminal shops, and leases.
+
+Worn runway surfaces can cause missed approaches. The tower alerts you at **35%** runway condition and links directly to maintenance. At **25%** or below, the runway closes and can interrupt traffic and recurring income. In **Runway maintenance**, choose the condition you want to restore and check the price before paying. A partial repair can reopen a runway when your budget is tight.
 
 Your saved profile continues at its assigned airport. Transferring to another airport resets the balance and reputation, and the new airport starts with fresh facilities and contracts. Your name, career record, and achievements carry over.
 
@@ -126,3 +134,14 @@ Airstry’s original project materials are available under the [MIT License](LIC
 - Airport and runway records come from the [public-domain OurAirports data](https://ourairports.com/data/). The source snapshot documents the airport records and derived time zones.
 - Street maps use [OpenFreeMap](https://openfreemap.org/) and [OpenMapTiles](https://openmaptiles.org/), with data from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Map attribution appears in the game.
 - The bundled [Roboto font](src/assets/roboto-OFL.txt) and [vector tile decoder](src/vendor/vector-tile-LICENSES.txt) have separate license notices. The optional [Kokoro ONNX voice model](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) is downloaded from its upstream distribution.
+
+### Music from Pixabay
+
+The soundtrack uses the [Pixabay Content License](https://pixabay.com/service/license-summary/). Track credits are also available in **About** and [alongside the music assets](src/assets/music/ATTRIBUTION.md).
+
+| Track | Artist | Source |
+| --- | --- | --- |
+| Hip-hop | [Alexandr Kazantsev](https://pixabay.com/users/greenrocketaudio-57483102/?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=641491) | [Pixabay](https://pixabay.com//?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=641491) |
+| Funk | [Alexandr Kazantsev](https://pixabay.com/users/greenrocketaudio-57483102/?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=641488) | [Pixabay](https://pixabay.com/music//?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=641488) |
+| House | [fugu_vibes](https://pixabay.com/users/fugu_vibes-20193862/?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=641903) | [Pixabay](https://pixabay.com//?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=641903) |
+| Lo-fi | [Osynthw](https://pixabay.com/users/osynthw-50380892/?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=641460) | [Pixabay](https://pixabay.com/music//?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=641460) |

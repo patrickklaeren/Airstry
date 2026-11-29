@@ -8,6 +8,7 @@
   const NEGOTIATION_COOLDOWNS = { cancelled: 300, withdrawn: 90, "airline-walked": 150 };
   const POOR_CONDITION = 55;
   const CLOSED_CONDITION = 25;
+  const RUNWAY_CLOSURE_WARNING = CLOSED_CONDITION + 10;
   const SHOP_INCOME = 740;
   const STAFF_WAGE = 340;
   const DELAY_FEE = 425;
@@ -196,9 +197,9 @@
     return "";
   }
 
-  function maintenancePrice(airport, runway) {
+  function maintenancePrice(airport, runway, targetCondition = 100) {
     const perPoint = airport.leaseCapacity ? 48 : 22;
-    const work = (airport.leaseCapacity ? 1250 : 600) + (100 - runway.condition) * perPoint;
+    const work = (airport.leaseCapacity ? 1250 : 600) + (targetCondition - runway.condition) * perPoint;
     return Math.ceil(work * (1 - 0.08 * airport.staff));
   }
 
@@ -449,6 +450,20 @@
       return conditionStatus(this.runwayCondition(icao, runwayEnd));
     }
 
+    runwaysNearClosure(icao) {
+      const airport = this.airportState(icao);
+      if (!airport) return [];
+      return Object.values(airport.runways)
+        .filter(runway => runway.condition <= RUNWAY_CLOSURE_WARNING)
+        .sort((a, b) => a.condition - b.condition)
+        .map(({ label, condition }) => ({ label, condition, closed: condition <= CLOSED_CONDITION }));
+    }
+
+    activeContractCount(icao) {
+      const airport = this.airportState(icao);
+      return airport ? activeContractCount(airport) : 0;
+    }
+
     snapshot(icao) {
       const airport = this.airportState(icao);
       if (!airport) return null;
@@ -643,15 +658,31 @@
       this.save();
     }
 
-    maintainRunway(icao, key) {
+    runwayRepairQuote(icao, key, targetCondition = 100) {
       const airport = this.airportState(icao);
       const runway = airport && Object.hasOwn(airport.runways, key) ? airport.runways[key] : null;
       if (!runway) return failure("Runway unavailable.");
       if (runway.condition >= 100) return failure("This runway is already at full condition.");
-      this.post(icao, -maintenancePrice(airport, runway), "maintenance", `Runway ${runway.label} maintenance`);
-      runway.condition = 100;
+      if (!Number.isInteger(targetCondition) || targetCondition < 1 || targetCondition > 100) {
+        return failure("Choose a whole percentage between 1% and 100%.");
+      }
+      if (targetCondition <= runway.condition) return failure("Choose a condition higher than the current condition.");
+      const cost = maintenancePrice(airport, runway, targetCondition);
+      return {
+        ok: true, condition: runway.condition, targetCondition, cost,
+        status: conditionStatus(targetCondition), affordable: this.profile.balance >= cost
+      };
+    }
+
+    maintainRunway(icao, key, targetCondition = 100) {
+      const quote = this.runwayRepairQuote(icao, key, targetCondition);
+      if (!quote.ok) return quote;
+      if (!quote.affordable) return failure("Insufficient balance for this repair.");
+      const runway = this.airportState(icao).runways[key];
+      this.post(icao, -quote.cost, "maintenance", `Runway ${runway.label} maintenance to ${quote.targetCondition}%`);
+      runway.condition = quote.targetCondition;
       this.save();
-      return success(`Runway ${runway.label} restored to full condition.`);
+      return success(`Runway ${runway.label} restored to ${quote.targetCondition === 100 ? "full condition" : `${quote.targetCondition}% condition`}.`);
     }
 
     buyShop(icao) {

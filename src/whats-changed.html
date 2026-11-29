@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#00a8ff">
-  <meta name="description" content="See what changed in Airstry 0.4, including taxi queues, arrival slots, handoff deadlines, airline contract notices, passing traffic, and career achievements.">
-  <title>What’s changed in Airstry 0.4</title>
+  <meta name="description" content="See what changed in Airstry 0.5, including partial runway repairs, airport movement holds, GA touch-and-go training, active contract counts, and music from Pixabay.">
+  <title>What’s changed in Airstry 0.5</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="stylesheet" href="styles.css">
   <script>
@@ -27,31 +27,71 @@
   <main class="release-shell">
     <header class="release-hero">
       <div>
-        <p class="release-version">Version 0.4</p>
+        <p class="release-version">Version 0.5</p>
         <h1>What’s changed</h1>
-        <p class="release-intro">Taxiing aircraft follow the traffic ahead. Plan around arrival slots and departure handoff deadlines, keep track of expiring airline leases, and earn achievements throughout your career.</p>
+        <p class="release-intro">Repair runways to suit your budget, plan around temporary airfield holds, and clear GA training flights through repeated touch-and-goes.</p>
       </div>
       <figure class="release-figure">
-        <a href="assets/releases/0.4/taxi-queue.png" aria-label="View the taxi queue screenshot at full size">
-          <img src="assets/releases/0.4/taxi-queue.png" width="1440" height="900" alt="Aircraft queueing on a Heathrow taxiway with the Airport panel and the selected aircraft’s clearance visible">
+        <a href="assets/releases/0.5/partial-runway-repair.png" aria-label="View the runway repair screenshot at full size">
+          <img src="assets/releases/0.5/partial-runway-repair.png" width="1440" height="900" alt="Heathrow runway maintenance showing a closed runway at 24% condition with a $2,306 repair quote to restore it to 46%">
         </a>
-        <figcaption>Taxiing aircraft keep their spacing and follow the aircraft ahead.</figcaption>
+        <figcaption>Choose the condition you can afford and see whether the repair will reopen the runway.</figcaption>
       </figure>
     </header>
 
     <div class="release-layout">
       <nav class="release-nav" aria-label="On this page">
-        <a href="#taxi-and-approaches">Taxi and approach controls</a>
-        <a href="#flight-scheduling">Flight scheduling</a>
-        <a href="#carrier-contracts">Airline contracts</a>
-        <a href="#career-achievements">Career achievements</a>
-        <a href="#radar-and-navigation">Radar and navigation</a>
+        <a href="#airport-upkeep">Runway repairs and contracts</a>
+        <a href="#airport-movement-holds">Airport movement holds</a>
+        <a href="#training-circuits">GA training circuits</a>
+        <a href="#music">Music</a>
+        <a href="#version-0-4">Version 0.4</a>
         <a href="#version-0-3">Version 0.3</a>
         <a href="#version-0-2">Version 0.2</a>
         <a href="#version-0-1">Version 0.1</a>
       </nav>
 
       <article class="release-notes" aria-label="Airstry release notes">
+        <section id="airport-upkeep" aria-labelledby="airport-upkeep-title">
+          <h2 id="airport-upkeep-title">Runway repairs and contracts</h2>
+          <ul>
+            <li>In <strong>Manage airport → Runway maintenance</strong>, pick a target condition and see the repair price before paying. A partial repair costs less and can reopen a runway when the budget is tight.</li>
+            <li>The tower warns you at <strong>35%</strong> runway condition, ahead of closure at <strong>25%</strong>. Select the warning to jump directly to Runway maintenance.</li>
+            <li>The <strong>Airport</strong> panel shows your active airline contract count, even when collapsed.</li>
+          </ul>
+        </section>
+
+        <section id="airport-movement-holds" aria-labelledby="airport-movement-holds-title">
+          <h2 id="airport-movement-holds-title">Airport movement holds</h2>
+          <ul>
+            <li>Drone sightings, bird activity, disabled vehicles, debris, and wildlife can halt taxiing, takeoffs, and landings for up to <strong>30 simulated seconds</strong>.</li>
+            <li>The tower posts a countdown and announces the hold and reopening over the radio. Assign headings or holding to airborne aircraft while the airfield is closed. Taxiing aircraft resume their routes after reopening.</li>
+            <li>Set <strong>Aircraft incidents</strong> and <strong>Airport incidents</strong> independently to Off, Low, Medium, or High in tower setup or <strong>Settings → Advanced gameplay</strong>.</li>
+          </ul>
+        </section>
+
+        <section id="training-circuits" aria-labelledby="training-circuits-title">
+          <h2 id="training-circuits-title">GA training circuits</h2>
+          <p>Training flights request one to three touch-and-goes. Clear each pass separately. The pilot returns to your circuit after each touch-and-go and requests a full-stop landing after the final pass. Toggle new training traffic in tower setup or Advanced gameplay.</p>
+        </section>
+
+        <section id="music" aria-labelledby="music-release-title">
+          <h2 id="music-release-title">Music from Pixabay</h2>
+          <p>Open <strong>Music</strong> from the main menu or tower header to select a hip-hop, funk, house, or lo-fi tile. Play or pause, adjust the volume, and toggle looping while you work. Find track credits in <strong>About</strong>.</p>
+        </section>
+
+        <section id="version-0-4" aria-labelledby="tower-release-title">
+          <p class="release-version">Version 0.4</p>
+          <h2 id="tower-release-title">Ground traffic and career milestones</h2>
+          <p>Taxiing aircraft follow the traffic ahead. Plan around arrival slots and departure handoff deadlines, keep track of expiring airline leases, and earn achievements throughout your career.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.4/taxi-queue.png" aria-label="View the taxi queue screenshot at full size">
+              <img src="assets/releases/0.4/taxi-queue.png" width="1440" height="900" loading="lazy" alt="Aircraft queueing on a Heathrow taxiway with the Airport panel and the selected aircraft’s clearance visible">
+            </a>
+            <figcaption>Taxiing aircraft keep their spacing and follow the aircraft ahead.</figcaption>
+          </figure>
+        </section>
+
         <section id="taxi-and-approaches" aria-labelledby="taxi-and-approaches-title">
           <h2 id="taxi-and-approaches-title">Taxi and approach controls</h2>
           <ul>
