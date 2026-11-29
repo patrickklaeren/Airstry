@@ -22,12 +22,12 @@ Open [`src/index.html`](src/index.html) in a recent browser. Choose **New game**
 
 Setup suggests runways based on wind. You can change the active runways, adjust the weather, set traffic difficulty and incident frequency, and choose a collision mode. **Realistic** ends the session at the first collision. **Passive** lets the session continue after a collision.
 
-The interactive tutorial uses your live tower and highlights the controls as you work through clearances and airport operations. Restart it from **Settings → How to play → Restart tutorial**. The main menu’s **What’s changed** link opens the [Airstry 0.3 release notes](src/whats-changed.html).
+The interactive tutorial uses your live tower and highlights the controls as you work through clearances and airport operations. Restart it from **Settings → How to play → Restart tutorial**. The main menu’s **What’s changed** link opens the [Airstry 0.4 release notes](src/whats-changed.html).
 
 ### Work the tower
 
-- **Departures** start at a stand. Clear pushback, route the aircraft along taxiways, then issue takeoff clearance. After the pilot calls ready for handoff, transfer the flight to departure control.
-- **Arrivals** enter the sector on a straight heading. Click an inbound aircraft to aim a heading on the radar. Assign a speed and approach as needed, then clear the aircraft to land and taxi to a stand. Aircraft bank into turns and divert after a third go-around. Hand a diversion off to the next controller.
+- **Departures** start at a stand. Clear pushback, route the aircraft along taxiways, then issue takeoff clearance. Aircraft queue behind traffic on their route. Hand off a departure within 30 simulated seconds of liftoff to avoid a delay fee.
+- **Arrivals** receive a stand slot on first contact. Click an aircraft flying inbound or holding to aim a heading. Assign a speed and approach as needed, then clear it to land and taxi to a stand. Aircraft bank into turns and divert after a third go-around. Hand a diversion off to the next controller.
 - **Traffic** includes general aviation and commercial flights, from piston singles and twins to turboprops and widebody jets. Radar silhouettes distinguish aircraft families. Weather, runway condition, and traffic separation affect how smoothly flights can operate.
 - **Incidents** include emergencies, missed approaches, rejected takeoffs, and runway incursions. Emergency landings occupy the runway while response crews attend and escort the aircraft. After a rejected takeoff, clear the pilot to vacate using the farthest available exit in their takeoff direction.
 
@@ -40,16 +40,17 @@ The interactive tutorial uses your live tower and highlights the controls as you
 | `Space` | Issue the selected aircraft’s next clearance when it is marked with that shortcut |
 | `Shift+Space` | Pause or resume the tower |
 | `1`, `2`, `3`, `4` | Clear direct to land, assign base, assign downwind, or assign holding |
-| `F` / `G` | Send an arrival around or start assigning a heading |
+| `F` | Hold a taxiing aircraft or send an arrival around |
+| `G` | Start assigning a heading |
 | `Esc` | Cancel heading selection |
 
 ## Airport management
 
 Your controller profile starts with **$25,000**. Takeoffs and landings earn fees. Incursions and commercial aircraft delays cost money and can hurt airport reputation. Gate leases provide recurring rent, and airlines consider their relationship with your airport when negotiating or renewing a contract.
 
-Use **Finances** to see your balance, recent transactions, and operating forecast. In **Airport**, repair worn runways, hire maintenance crews, invest in terminal shops, and compare airline offers. Worn runway surfaces can cause missed approaches. A closed active runway can interrupt traffic and recurring income.
+Expand the **Airport** panel to open **Finances** or **Manage airport**. Review your balance, transactions, and forecast, or manage runway repairs, maintenance crews, terminal shops, and airline leases. Worn runway surfaces can cause missed approaches. A closed active runway can interrupt traffic and recurring income.
 
-Your saved profile continues at its assigned airport. Transferring to another airport resets the balance and reputation, and the new airport starts with fresh facilities and contracts. Your name and career record carry over.
+Your saved profile continues at its assigned airport. Transferring to another airport resets the balance and reputation, and the new airport starts with fresh facilities and contracts. Your name, career record, and achievements carry over.
 
 | Airport finances | Airline negotiations |
 | --- | --- |

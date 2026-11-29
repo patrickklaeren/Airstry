@@ -170,7 +170,6 @@ button, select, input { -webkit-tap-highlight-color: transparent; }
 .settings-weather .weather-metrics { grid-column: 1 / -1; padding: 7px 0 0; }
 .settings-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .settings-actions button { display: flex; align-items: center; justify-content: center; gap: 6px; }
-.settings-actions #tower-profile-button { grid-column: 1 / -1; }
 
 .main-menu {
   --menu-edge: clamp(20px, 5vw, 80px);
@@ -201,10 +200,10 @@ button, select, input { -webkit-tap-highlight-color: transparent; }
 .menu-actions :is(#new-game, #resume-game, #transfer-game) { grid-column: 1 / -1; }
 .menu-actions :is(.primary-button, .theme-button) { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .menu-actions .theme-button .icon { width: 16px; height: 16px; }
-.menu-content .menu-release { margin-top: 14px; font-size: .875rem; }
-:is(.menu-release, .about-release) a { color: var(--blue); text-underline-offset: .2em; }
-.menu-release a { display: inline-flex; align-items: baseline; gap: 6px; }
-:is(.menu-release, .about-release) a:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.menu-project-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-top: 14px; font-size: .875rem; }
+:is(.menu-project-links, .about-release) a { color: var(--blue); text-underline-offset: .2em; }
+.menu-project-links a { display: inline-flex; align-items: baseline; gap: 6px; }
+:is(.menu-project-links, .about-release) a:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 .about-release { margin: 12px 0; font-size: .875rem; }
 .menu-scene-label {
   position: absolute;
@@ -236,6 +235,7 @@ button, select, input { -webkit-tap-highlight-color: transparent; }
   --tower-sidebar-gap: 6px;
   --airport-stats-heading-height: 36px;
   --airport-stats-body-height: 100px;
+  --airport-stats-actions-height: 43px;
   --traffic-heading-height: 42px;
   --traffic-width: clamp(265px, 23vw, 328px);
   --tower-sidebar-heading-space: calc(var(--airport-stats-heading-height) + var(--traffic-heading-height) + var(--tower-sidebar-gap) + 4px);
@@ -294,6 +294,13 @@ body:has(.dashboard:not([hidden])) .masthead-inner { min-height: 48px; padding-i
 .emergency-alert:hover { border-color: var(--red); }
 .pilot-alert { border-color: var(--amber-line); background: var(--amber-muted); color: var(--amber); }
 button.pilot-alert:hover { border-color: var(--amber); }
+.pilot-alert.contract-alert { max-width: min(400px, 100%); gap: 0; padding: 0; pointer-events: auto; }
+.contract-alert #contract-alert-open { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 9px; border: 0; border-radius: 4px; background: transparent; color: inherit; text-align: left; font: inherit; }
+.contract-alert #contract-alert-open .icon, .contract-alert .icon-button { flex: none; }
+.contract-alert #contract-alert-open:hover { background: var(--overlay-background); }
+.contract-alert :is(#contract-alert-open, .icon-button):focus-visible { outline-offset: -2px; }
+.contract-alert .icon-button { color: inherit; }
+.contract-alert-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .map-attribution { position: absolute; right: var(--edge); bottom: var(--edge); max-width: calc(100% - var(--edge) * 2); padding: 2px 4px; border-radius: 3px; background: var(--overlay-background); color: var(--muted); font-size: .625rem; line-height: 1.25; text-align: right; }
 .map-attribution:empty { display: none; }
 .map-attribution a { color: var(--attribution-link); }
@@ -341,9 +348,9 @@ button.pilot-alert:hover { border-color: var(--amber); }
 .radio-log :is(.radio-warning, .radio-incursion, .radio-missed, .radio-rejected, .radio-diversion) strong { color: var(--amber); }
 .radio-log .radio-collision strong, .radio-log .radio-emergency strong { color: var(--red); }
 
-.tower-sidebar { --airport-stats-body-space: 0px; position: absolute; z-index: 2; top: var(--hud-top); right: var(--edge); display: flex; flex-direction: column; gap: var(--tower-sidebar-gap); width: var(--traffic-width); }
-.tower-sidebar:has(.airport-stats[open]) { --airport-stats-body-space: clamp(0px, var(--tower-sidebar-body-space), var(--airport-stats-body-height)); }
-.tower-sidebar:has(.airport-stats[open]):has(.traffic[open]) { --airport-stats-body-space: clamp(0px, calc(var(--tower-sidebar-body-space) - 60px), var(--airport-stats-body-height)); }
+.tower-sidebar { --airport-stats-space: 0px; position: absolute; z-index: 2; top: var(--hud-top); right: var(--edge); display: flex; flex-direction: column; gap: var(--tower-sidebar-gap); width: var(--traffic-width); }
+.tower-sidebar:has(.airport-stats[open]) { --airport-stats-space: clamp(var(--airport-stats-actions-height), var(--tower-sidebar-body-space), calc(var(--airport-stats-body-height) + var(--airport-stats-actions-height))); }
+.tower-sidebar:has(.airport-stats[open]):has(.traffic[open]) { --airport-stats-space: clamp(var(--airport-stats-actions-height), calc(var(--tower-sidebar-body-space) - 60px), calc(var(--airport-stats-body-height) + var(--airport-stats-actions-height))); }
 .tower-sidebar > details { overflow: hidden; }
 .airport-stats-heading, .traffic-heading { justify-content: flex-start; font-size: .9375rem; font-weight: 625; cursor: pointer; list-style: none; }
 .airport-stats-heading { min-height: var(--airport-stats-heading-height); padding-inline: 10px; }
@@ -351,7 +358,9 @@ button.pilot-alert:hover { border-color: var(--amber); }
 .tower-sidebar > details > summary:focus-visible { outline-offset: -3px; }
 .tower-sidebar > details[open] > summary { box-shadow: inset 0 -1px var(--line); }
 .airport-stats-balance { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 .875rem var(--mono); }
-.airport-stats-body { max-height: var(--airport-stats-body-space); padding: 2px 10px 5px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.airport-stats-body { max-height: max(0px, calc(var(--airport-stats-space) - var(--airport-stats-actions-height))); padding-inline: 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.airport-stats-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; height: var(--airport-stats-actions-height); padding: 4px 10px; border-top: 1px solid var(--line-soft); }
+.airport-stats-actions button { padding-inline: 6px; font-size: .8125rem; }
 .airport-stats-reputation-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 26px; color: var(--muted); font-size: .75rem; }
 .airport-stats-transactions { display: grid; margin: 0; padding: 0; list-style: none; }
 .airport-stats-transactions li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 22px; padding-block: 2px; border-top: 1px solid var(--line-soft); font-size: .75rem; }
@@ -368,7 +377,7 @@ button.pilot-alert:hover { border-color: var(--amber); }
 .rating-value { font-size: .75rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .collapse-icon { flex: none; color: var(--muted); }
 .tower-sidebar > details[open] .collapse-icon { transform: rotate(180deg); }
-.traffic-body { display: flex; flex-direction: column; max-height: min(66dvh, max(0px, calc(var(--tower-sidebar-body-space) - var(--airport-stats-body-space)))); overflow-y: auto; overscroll-behavior: contain; }
+.traffic-body { display: flex; flex-direction: column; max-height: min(66dvh, max(0px, calc(var(--tower-sidebar-body-space) - var(--airport-stats-space)))); overflow-y: auto; overscroll-behavior: contain; }
 .traffic-filters { margin: 10px 12px; }
 .traffic-filters button { flex: 1; }
 .flight-list { position: relative; flex: 0 1 auto; min-height: 60px; display: flex; flex-direction: column; align-items: stretch; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; border-top: 1px solid var(--line-soft); }
@@ -463,6 +472,11 @@ button.pilot-alert:hover { border-color: var(--amber); }
 .dialog h2 { margin: 0; font-size: 1.25rem; font-weight: 650; line-height: 1.4; }
 .dialog p { margin: 5px 0 0; color: var(--muted); font-size: .875rem; line-height: 1.45; }
 .dialog-close { flex-shrink: 0; margin: -3px -4px 0 0; }
+.advanced-gameplay-dialog { width: min(440px, calc(100vw - 28px)); padding: clamp(12px, 4vw, 18px); overscroll-behavior: contain; }
+.advanced-gameplay-controls { border: 1px solid var(--line); border-radius: 6px; }
+.advanced-gameplay-controls .settings-row { flex-wrap: wrap; }
+.advanced-gameplay-controls .settings-row h3 { flex: 1; }
+.advanced-gameplay-controls .panel-note { font-size: .8125rem; }
 .economy-dialog { width: min(620px, calc(100vw - 28px)); overscroll-behavior: contain; }
 .profile-dialog { width: min(510px, calc(100vw - 28px)); }
 .delete-profile-dialog { width: min(420px, calc(100vw - 28px)); }
@@ -481,6 +495,14 @@ button.pilot-alert:hover { border-color: var(--amber); }
 .profile-form-controls input { flex: 1 1 auto; width: 100%; }
 .profile-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; }
 .dialog .profile-storage-note { margin: 0; font-size: .75rem; }
+.profile-achievements { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 192px), 1fr)); gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.profile-achievement { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: 7px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--subtle); }
+.profile-achievement > .icon { width: 16px; height: 16px; color: var(--muted); }
+.profile-achievement[data-earned="true"] > .icon, .profile-achievement-earned { color: var(--green); }
+.profile-achievement-content { display: grid; gap: 3px; }
+.profile-achievement-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 6px; font-size: .8125rem; }
+.profile-achievement-earned, .profile-achievement-progress { font-size: .75rem; }
+.profile-achievement-progress { color: var(--muted); overflow-wrap: anywhere; }
 .economy-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 0; }
 .economy-stats > div { padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--subtle); }
 .economy-stats dt { color: var(--muted); font-size: .75rem; line-height: 1.35; }
@@ -930,7 +952,7 @@ noscript { display: block; margin: 20px 24px; color: var(--amber); }
   .map-controls:has(:is(.pilot-alert, #runway-response-alert):not([hidden])) { z-index: 4; }
   .pilot-alert { padding: 5px 7px; font-size: .75rem; }
   .tower-sidebar { top: auto; bottom: var(--tower-sidebar-bottom); }
-  .traffic-body { max-height: min(35dvh, max(0px, calc(var(--tower-sidebar-body-space) - var(--airport-stats-body-space)))); }
+  .traffic-body { max-height: min(35dvh, max(0px, calc(var(--tower-sidebar-body-space) - var(--airport-stats-space)))); }
   .traffic-filters { margin: 6px 10px; }
   .flight-strip { min-height: 54px; padding: 6px 10px; }
   .clearance { padding: 6px 10px; }
@@ -1063,6 +1085,10 @@ noscript { display: block; margin: 20px 24px; color: var(--amber); }
 @media (max-width: 760px) and (max-height: 380px) {
   .negotiation-dialog:has(.negotiation-conversation:not([hidden])) { grid-template-rows: auto auto minmax(0, 1fr) auto; }
   .negotiation-dialog:has(.negotiation-conversation:not([hidden])) .negotiation-parties { display: none; }
+}
+
+@media (max-width: 480px) {
+  .tower-tool summary, .tower-tool-button { padding-inline: 5px; }
 }
 
 @media (max-width: 365px) {

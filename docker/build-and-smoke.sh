@@ -21,6 +21,7 @@ for asset in app.js progression.js tutorial.js styles.css whats-changed.html \
     assets/releases/0.2/live-tutorial.png assets/releases/0.2/finances.png \
     assets/releases/0.2/airline-contracts.png assets/releases/0.2/runway-maintenance.png \
     assets/releases/0.3/banked-approach.png assets/releases/0.3/emergency-response.png \
+    assets/releases/0.4/taxi-queue.png assets/releases/0.4/achievements.png \
     vendor/vector-tile.js; do
   check_asset "/$asset" "$asset"
 done

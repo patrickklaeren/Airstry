@@ -99,6 +99,22 @@
     return { icao, name, heading: compassHeading(Math.atan2(east, north) / degreesToRadians) };
   }
 
+  function passingTrafficAirports(origin) {
+    if (!Number.isFinite(origin?.lat) || !Number.isFinite(origin.lon)) return [];
+    const longitudeScale = Math.cos(origin.lat * degreesToRadians) * metersPerDegree;
+    const sectors = Array.from({ length: 8 }, () => []);
+    for (const { airport, scheduled } of entries) {
+      if (!scheduled || airport.icao === origin.icao) continue;
+      const x = wrapLongitude(airport.lon - origin.lon) * longitudeScale;
+      const y = (origin.lat - airport.lat) * metersPerDegree;
+      const distance = Math.hypot(x, y);
+      if (distance < 60000) continue;
+      const heading = compassHeading(Math.atan2(x, -y) / degreesToRadians);
+      sectors[Math.round(heading / 45) % sectors.length].push({ icao: airport.icao, x, y, heading, distance });
+    }
+    return sectors.flatMap(sector => sector.sort((a, b) => a.distance - b.distance).slice(0, 3));
+  }
+
   function projectRunways(airport, rows) {
     const latitudeScale = metersPerDegree;
     const longitudeScale = latitudeScale * Math.cos(airport.lat * degreesToRadians);
@@ -343,7 +359,7 @@
   }
 
   const api = {
-    defaultAirport: loadAirport("KSFO"), featured, search, loadAirport, findAlternate,
+    defaultAirport: loadAirport("KSFO"), featured, search, loadAirport, findAlternate, passingTrafficAirports,
     count: entries.length,
     source: "https://ourairports.com/data/",
   };

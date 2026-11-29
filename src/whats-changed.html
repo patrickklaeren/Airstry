@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#00a8ff">
-  <meta name="description" content="See what changed in Airstry 0.3, including banked approaches, click-to-vector controls, diversions, runway emergencies, and new aircraft silhouettes.">
-  <title>What’s changed in Airstry 0.3</title>
+  <meta name="description" content="See what changed in Airstry 0.4, including taxi queues, arrival slots, handoff deadlines, airline contract notices, passing traffic, and career achievements.">
+  <title>What’s changed in Airstry 0.4</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="stylesheet" href="styles.css">
   <script>
@@ -27,29 +27,90 @@
   <main class="release-shell">
     <header class="release-hero">
       <div>
-        <p class="release-version">Version 0.3</p>
+        <p class="release-version">Version 0.4</p>
         <h1>What’s changed</h1>
-        <p class="release-intro">Aircraft bank onto curved approaches, crews respond to runway emergencies, and pilots divert after three go-arounds. Spot a wider range of aircraft on a radar with raised terminal buildings.</p>
+        <p class="release-intro">Taxiing aircraft follow the traffic ahead. Plan around arrival slots and departure handoff deadlines, keep track of expiring airline leases, and earn achievements throughout your career.</p>
       </div>
       <figure class="release-figure">
-        <a href="assets/releases/0.3/banked-approach.png" aria-label="View the banked approach screenshot at full size">
-          <img src="assets/releases/0.3/banked-approach.png" width="1440" height="900" alt="An airliner banking onto a curved radar approach past other aircraft with distinct silhouettes">
+        <a href="assets/releases/0.4/taxi-queue.png" aria-label="View the taxi queue screenshot at full size">
+          <img src="assets/releases/0.4/taxi-queue.png" width="1440" height="900" alt="Aircraft queueing on a Heathrow taxiway with the Airport panel and the selected aircraft’s clearance visible">
         </a>
-        <figcaption>A banked approach with its remaining turns shown on the radar.</figcaption>
+        <figcaption>Taxiing aircraft keep their spacing and follow the aircraft ahead.</figcaption>
       </figure>
     </header>
 
     <div class="release-layout">
       <nav class="release-nav" aria-label="On this page">
-        <a href="#flight-paths">Flight paths and controls</a>
-        <a href="#runway-incidents">Runway incidents</a>
-        <a href="#aircraft-and-airports">Aircraft and airports</a>
-        <a href="#project-and-hosting">Project and hosting</a>
+        <a href="#taxi-and-approaches">Taxi and approach controls</a>
+        <a href="#flight-scheduling">Flight scheduling</a>
+        <a href="#carrier-contracts">Airline contracts</a>
+        <a href="#career-achievements">Career achievements</a>
+        <a href="#radar-and-navigation">Radar and navigation</a>
+        <a href="#version-0-3">Version 0.3</a>
         <a href="#version-0-2">Version 0.2</a>
         <a href="#version-0-1">Version 0.1</a>
       </nav>
 
       <article class="release-notes" aria-label="Airstry release notes">
+        <section id="taxi-and-approaches" aria-labelledby="taxi-and-approaches-title">
+          <h2 id="taxi-and-approaches-title">Taxi and approach controls</h2>
+          <ul>
+            <li>Aircraft on the same taxi route slow down, queue, and follow the aircraft ahead automatically. Traffic shows <strong>Taxi queue</strong>, and Clearance names the lead aircraft. Assigned routes and takeoff clearances stay active in the queue.</li>
+            <li>Press <kbd>Space</kbd> to clear a departure for takeoff while it taxis, <kbd>F</kbd> to hold position, and <kbd>Space</kbd> again to resume. <strong>Return to stand</strong> sends an eligible departure back to a reachable free stand and cancels its queued takeoff clearance.</li>
+            <li>Selecting an aircraft with an assigned Direct, Base, or Downwind approach keeps its path in view. Inbound and holding aircraft still enter heading selection automatically, and <kbd>G</kbd> lets you aim a heading manually.</li>
+            <li>The <kbd>1</kbd>–<kbd>4</kbd> approach shortcuts recognise number-row keys on layouts that produce symbols.</li>
+          </ul>
+        </section>
+
+        <section id="flight-scheduling" aria-labelledby="flight-scheduling-title">
+          <h2 id="flight-scheduling-title">Flight scheduling</h2>
+          <ul>
+            <li>Every general aviation and commercial arrival receives a <strong>Stand by</strong> slot from first radio contact. Missing it costs <strong>$425 every 30 simulated seconds</strong> until the aircraft parks or leaves your control.</li>
+            <li>Departures are ready for handoff as soon as they are airborne. Traffic and Clearance show the countdown. Going past <strong>30 simulated seconds</strong> after liftoff costs a one-time <strong>$425</strong> fee.</li>
+            <li><strong>Settings → Advanced gameplay</strong> groups traffic difficulty, incident rate, collision mode, and <strong>Prioritise to schedule</strong>. By default, Traffic and <kbd>Tab</kbd> cycling put the earliest deadlines first after emergencies. Deadlines apply in both priority modes.</li>
+          </ul>
+        </section>
+
+        <section id="carrier-contracts" aria-labelledby="carrier-contracts-title">
+          <h2 id="carrier-contracts-title">Airline contracts</h2>
+          <ul>
+            <li>The radar shows a dismissible notice two simulated minutes before a lease expires and again when it expires. Select the notice to review leases or bids. Signed renewals take effect automatically.</li>
+            <li>The negotiation dialog shows the walk-away risk for the current offer. Repeating or raising a rejected ask increases the risk over successive rounds. A meaningful concession lowers it.</li>
+          </ul>
+        </section>
+
+        <section id="career-achievements" aria-labelledby="career-achievements-title">
+          <h2 id="career-achievements-title">Career achievements</h2>
+          <p>Open <strong>Achievements</strong> from the tower toolbar or <strong>Profile</strong> to track eight milestones. Earn them at 25, 100, and 500 takeoffs, at $50,000, $250,000, and $1 million in gross career earnings, by signing every eligible airline at one airport over time, and by reaching 100/100 airport reputation. Progress carries over when you transfer airports.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.4/achievements.png" aria-label="View the career achievements screenshot at full size">
+              <img src="assets/releases/0.4/achievements.png" width="1440" height="900" loading="lazy" alt="The Achievements dialog showing earned milestones and progress toward remaining career goals">
+            </a>
+            <figcaption>See your career milestones and progress in Achievements.</figcaption>
+          </figure>
+        </section>
+
+        <section id="radar-and-navigation" aria-labelledby="radar-and-navigation-title">
+          <h2 id="radar-and-navigation-title">Radar and navigation</h2>
+          <ul>
+            <li>Passing aircraft under another controller fade in and out on the radar. Their labels show callsign, destination, altitude, and speed.</li>
+            <li>Open <strong>Finances</strong> and <strong>Manage airport</strong> from the <strong>Airport</strong> panel above Traffic. <strong>Profile</strong> and <strong>Achievements</strong> have dedicated tower buttons.</li>
+            <li>The homepage links to the public <a href="https://github.com/patrickklaeren/Airstry">Airstry repository on GitHub</a>.</li>
+          </ul>
+        </section>
+
+        <section id="version-0-3" aria-labelledby="flight-release-title">
+          <p class="release-version">Version 0.3</p>
+          <h2 id="flight-release-title">Banked approaches and runway emergencies</h2>
+          <p>Aircraft bank onto curved approaches, crews respond to runway emergencies, and pilots divert after three go-arounds. Spot a wider range of aircraft on a radar with raised terminal buildings.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.3/banked-approach.png" aria-label="View the banked approach screenshot at full size">
+              <img src="assets/releases/0.3/banked-approach.png" width="1440" height="900" loading="lazy" alt="An airliner banking onto a curved radar approach past other aircraft with distinct silhouettes">
+            </a>
+            <figcaption>A banked approach with its remaining turns shown on the radar.</figcaption>
+          </figure>
+        </section>
+
         <section id="flight-paths" aria-labelledby="flight-paths-title">
           <h2 id="flight-paths-title">Flight paths and controls</h2>
           <ul>

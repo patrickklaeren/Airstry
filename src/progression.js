@@ -25,6 +25,9 @@
     { name: "Senior controller", target: 30 },
     { name: "Tower supervisor", target: 75 }
   ];
+  const TAKEOFF_MILESTONES = [25, 100, 500];
+  const EARNINGS_MILESTONES = [50000, 250000, 1000000];
+  const LEASE_HISTORY_STATUSES = new Set(["active", "expired", "cancelled"]);
   const MOVEMENT_FEES = {
     commercial: { landing: 360, takeoff: 180 },
     ga: { landing: 120, takeoff: 80 }
@@ -63,6 +66,25 @@
   const latestOffer = airline => airline.negotiation?.history.at(-1);
   const carrierStanding = prefix => Object.hasOwn(AIRLINE_STANDINGS, prefix) ? AIRLINE_STANDINGS[prefix] : 72;
 
+  function savedCarrierCodes(values) {
+    return Array.isArray(values) ? [...new Set(values.filter(code => typeof code === "string" && code))] : [];
+  }
+
+  function recordCareerAirport(career, icao, airport) {
+    if (!airport) return;
+    career.bestReputation = Math.max(career.bestReputation, clamp(count(airport.reputation), 0, 100));
+    const airlines = Object.entries(record(airport.airlines));
+    if (!airlines.length) return;
+
+    const signed = new Set(career.contractMarkets[icao]?.signed);
+    const offered = airlines.map(([code, airline]) => {
+      if (airline?.contract || LEASE_HISTORY_STATUSES.has(airline?.status)) signed.add(code);
+      return code;
+    });
+    career.contractMarkets[icao] = { offered, signed: [...signed] };
+    if (offered.every(code => signed.has(code))) career.allAirlineContracts = true;
+  }
+
   function leaseReputationImpact(airport, airline) {
     const standingImpact = clamp(Math.round((carrierStanding(airline.prefix) - 72) / 5), -3, 3);
     return clamp(airport.reputation + standingImpact, 0, 100) - airport.reputation;
@@ -99,8 +121,22 @@
     return { round, playerPercent, airlinePercent, status };
   }
 
-  function walkAwayRisk(airport, round) {
-    return (round - 1) * (0.55 - airport.reputation * 0.004) * 0.36;
+  function walkAwayRisk(airport, negotiation, offer) {
+    if (offer.status === "agreement") return 0;
+
+    let stalledRounds = 0;
+    let ask = offer.playerPercent;
+    for (let index = negotiation.history.length - 1; index >= 0; index--) {
+      const previous = negotiation.history[index];
+      const concession = Math.min(3, previous.playerPercent - previous.airlinePercent);
+      if (previous.playerPercent - ask >= concession) break;
+      stalledRounds++;
+      ask = previous.playerPercent;
+    }
+    const baseRisk = (offer.round - 1) * (0.55 - airport.reputation * 0.004) * 0.36;
+    const gap = offer.playerPercent - offer.airlinePercent;
+    const pressure = stalledRounds * (0.12 + gap * 0.006) * (1 - airport.reputation / 400);
+    return Math.min(0.95, baseRisk + pressure);
   }
 
   function walkedOffer(offer) {
@@ -136,7 +172,8 @@
     const offer = history.at(-1);
     const quote = offer.status === "walked" ? {} : leaseQuote(airline, offer.airlinePercent, kind);
     return { kind, maxRounds, responseDelay, ...offer, ...quote,
-      nextWalkRisk: offer.status === "counter" ? walkAwayRisk(airport, offer.round + 1) : 0,
+      nextWalkRisk: offer.status === "counter"
+        ? walkAwayRisk(airport, negotiation, negotiationOffer(negotiation, offer.playerPercent, offer.round + 1)) : 0,
       history: history.map(entry => ({ ...entry })) };
   }
 
@@ -252,6 +289,16 @@
       const airportCode = normalizeAirportCode(saved.airportCode)
         || normalizeAirportCode(latestAirport?.airport) || Object.keys(airports).at(-1) || "";
       const savedHistory = Array.isArray(saved.managedAirports) ? saved.managedAirports.map(normalizeAirportCode) : [];
+      const savedCareer = record(saved.career);
+      const career = {
+        earnings: Math.max(count(savedCareer.earnings), count(saved.income)),
+        bestReputation: clamp(count(savedCareer.bestReputation), 0, 100),
+        allAirlineContracts: savedCareer.allAirlineContracts === true,
+        contractMarkets: Object.fromEntries(Object.entries(record(savedCareer.contractMarkets)).map(([code, market]) => [
+          normalizeAirportCode(code), { offered: savedCarrierCodes(market?.offered), signed: savedCarrierCodes(market?.signed) }
+        ]).filter(([code, market]) => code && market.offered.length))
+      };
+      for (const [code, airport] of Object.entries(airports)) recordCareerAirport(career, code, airport);
       this.profile = {
         name: normalizeName(saved.name),
         airportCode,
@@ -267,7 +314,7 @@
         incomeHistory: Array.isArray(saved.incomeHistory) ? saved.incomeHistory.filter(entry =>
           Number.isFinite(entry?.time) && entry.amount > 0 && Number.isFinite(entry.amount)
         ).slice(-INCOME_BUCKET_LIMIT) : [],
-        airports
+        airports, career
       };
       this.onSave = onSave;
       this.random = random;
@@ -275,6 +322,8 @@
     }
 
     save() {
+      const { airportCode, career } = this.profile;
+      recordCareerAirport(career, airportCode, this.airportState(airportCode));
       this.lastSavedAt = this.profile.elapsed;
       if (typeof this.onSave === "function") this.onSave(this.profile);
     }
@@ -294,6 +343,25 @@
       const next = RANKS[nextIndex];
       const rank = next ? RANKS[nextIndex - 1] : RANKS.at(-1);
       return { rank: rank.name, nextRank: next?.name ?? null, completed, target: next?.target ?? null };
+    }
+
+    profileAchievements() {
+      const { departures, career } = this.profile;
+      const milestone = (category, current, target) => ({ category, current, target, earned: current >= target });
+      let bestMarket;
+      for (const [airport, { offered, signed }] of Object.entries(career.contractMarkets)) {
+        const target = offered.length;
+        const current = offered.filter(code => signed.includes(code)).length;
+        if (!bestMarket || current / target > bestMarket.current / bestMarket.target) {
+          bestMarket = { airport, current, target };
+        }
+      }
+      return [
+        ...TAKEOFF_MILESTONES.map(target => milestone("takeoffs", departures, target)),
+        ...EARNINGS_MILESTONES.map(target => milestone("earnings", career.earnings, target)),
+        { category: "contracts", ...bestMarket, earned: career.allAirlineContracts },
+        milestone("reputation", career.bestReputation, 100)
+      ];
     }
 
     airportState(icao) {
@@ -429,6 +497,7 @@
       profile.balance += amount;
       if (amount > 0) {
         profile.income += amount;
+        profile.career.earnings += amount;
         const time = Math.floor(profile.elapsed / PAYMENT_INTERVAL) * PAYMENT_INTERVAL;
         const latest = profile.incomeHistory.at(-1);
         if (latest?.time === time) latest.amount += amount;
@@ -565,12 +634,12 @@
       this.save();
     }
 
-    recordDelay(icao, flight) {
+    recordDelay(icao, flight, reason = flight?.direction === "arrival" ? "arrival delay" : "ground delay") {
       const airport = this.airportState(icao);
-      if (!airport || flight?.kind !== "commercial") return;
+      if (!airport || !flight) return;
       airport.reputation = Math.max(0, airport.reputation - 2);
-      this.post(icao, -DELAY_FEE, "delay", `${flight.callsign || "Commercial flight"} ground delay`);
-      this.changeReputation(airport, flight.airlineCode, -10);
+      this.post(icao, -DELAY_FEE, "delay", `${flight.callsign || "Flight"} ${reason}`);
+      if (flight.kind === "commercial") this.changeReputation(airport, flight.airlineCode, -10);
       this.save();
     }
 
@@ -618,6 +687,15 @@
       return airline && validOffer(percent) ? leaseQuote(airline, percent, kind) : null;
     }
 
+    quoteWalkAwayRisk(icao, key, percent) {
+      const airport = this.airportState(icao);
+      const airline = airlineAt(airport, key);
+      const negotiation = airline?.negotiation;
+      if (!validOffer(percent) || negotiation?.history.at(-1).status !== "counter") return null;
+      const offer = negotiationOffer(negotiation, percent, negotiation.history.length + 1);
+      return walkAwayRisk(airport, negotiation, offer);
+    }
+
     renew(icao, key, offerPercent) {
       return this.startNegotiation(icao, key, "renew", offerPercent);
     }
@@ -651,7 +729,7 @@
       if (status !== "counter") return failure("Sign the terms on offer or end the negotiation.");
       if (!validOffer(offerPercent)) return failure("Choose a gate rent offer between 50% and 100%.");
       const offer = negotiationOffer(negotiation, offerPercent, negotiation.history.length + 1);
-      const walked = offer.status !== "agreement" && this.random() < walkAwayRisk(airport, offer.round);
+      const walked = offer.status !== "agreement" && this.random() < walkAwayRisk(airport, negotiation, offer);
       if (walked) {
         negotiation.history.push(walkedOffer(offer));
         startCooldown(airport, airline, "airline-walked");

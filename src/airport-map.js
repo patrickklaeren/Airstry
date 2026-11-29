@@ -715,6 +715,7 @@
       context.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0);
       if (basemap !== 'diagram') context.clearRect(0, 0, this.width, this.height);
       context.drawImage(this.terrain, 0, 0, this.width, this.height);
+      const passingTraffic = this.paintPassingTraffic(context, state.passingTraffic ?? [], reducedMotion);
       const now = frameTime;
       this.paintEmergencyResponse(context, flights, now, reducedMotion);
       const warnedFlights = new Set(state.collisionWarnings);
@@ -750,6 +751,13 @@
         for (const target of routine.filter(target => target.airborne)) this.labelTarget(context, target);
         for (const target of routine.filter(target => !target.airborne)) this.labelTarget(context, target);
         for (const { point, opacity } of fadingHandoffs) this.labelTarget(context, point, false, opacity);
+        if (passingTraffic.length) {
+          const labels = this.targets.map(target => target.label).filter(Boolean);
+          for (const { point, opacity } of passingTraffic) {
+            this.labelTarget(context, point, false, opacity, labels);
+            if (point.label) labels.push(point.label);
+          }
+        }
       }
       if (!this.cursor && this.hoverPoint) this.updatePointerTarget(this.hoverPoint);
     }
@@ -1569,6 +1577,25 @@
       return fading;
     }
 
+    paintPassingTraffic(context, flights, reducedMotion) {
+      const visible = [];
+      const color = this.colors.ground;
+      for (const flight of flights) {
+        const point = this.project(flight);
+        if (!contains(this.usableArea, point, -10)) continue;
+        const opacity = reducedMotion ? 1 : clamp(Math.min(flight.progress, 1 - flight.progress) * 4, 0, 1);
+        if (!opacity) continue;
+        context.save();
+        context.globalAlpha = opacity * 0.65;
+        context.translate(point.x, point.y);
+        context.rotate(flight.heading * radians);
+        this.paintAircraft(context, color, flight.type, 'commercial');
+        context.restore();
+        visible.push({ point: { ...point, flight, color, airborne: true, passing: true }, opacity: opacity * 0.9 });
+      }
+      return visible;
+    }
+
     paintFlight(context, flight, selected, showRoutes, warning, opacity = 1) {
       const actual = this.project(flight);
       const { left, top, right, bottom } = this.usableArea;
@@ -1747,8 +1774,9 @@
       }
     }
 
-    labelTarget(context, point, selected = false, opacity = 1) {
+    labelTarget(context, point, selected = false, opacity = 1, labels = this.targets.map(target => target.label).filter(Boolean)) {
       const { flight, color, airborne, warning, emergency, disruption } = point;
+      const name = point.passing ? `${flight.callsign} → ${flight.destination}` : flight.callsign;
       const highlighted = warning || emergency || disruption;
       const hasDetail = airborne || selected || highlighted;
       const flightDetails = airborne ? `${Math.round(flight.altitude || 0).toLocaleString('en-US')} FT  ·  ${Math.round(flight.speed || 0)} KT` : flight.type;
@@ -1767,7 +1795,7 @@
       if (maxWidth <= padding || maxHeight < 19 * scale) return;
       context.save();
       context.font = callFont;
-      const callWidth = context.measureText(flight.callsign).width;
+      const callWidth = context.measureText(name).width;
       context.font = detailFont;
       const detailWidth = hasDetail && details ? context.measureText(details).width : 0;
       const showDetail = detailWidth > 0 && detailWidth + padding <= maxWidth && 33 * scale <= maxHeight;
@@ -1783,9 +1811,17 @@
         { x: point.x + 15, y: point.y + height + 10, above: false, right: true },
         { x: point.x - width - 15, y: point.y + height + 10, above: false, right: false }
       ];
+      if (point.passing) {
+        const x = clamp(point.x - width / 2, left + 3, right - width - 3);
+        positions.push(
+          { x, y: point.y - height - 13, above: true, centered: true },
+          { x, y: point.y + 13, above: false, centered: true },
+          { x, y: point.y - height * 2 - 12, above: true, centered: true },
+          { x, y: point.y + height + 12, above: false, centered: true }
+        );
+      }
       const within = positions.filter(position => position.x >= left + 3 && position.x + width <= right - 3 &&
         position.y >= top + 3 && position.y + height <= bottom - 3);
-      const labels = this.targets.filter(target => target.label).map(target => target.label);
       let fallback;
       const available = within.find(position => {
         const { x, y } = position;
@@ -1793,7 +1829,7 @@
         if (labels.some(label => overlaps(bounds, label, 3))) return false;
         fallback ??= position;
         return !this.surfaceLabels.some(label => overlaps(bounds, label, 3));
-      }) || fallback;
+      }) || (!point.passing && fallback);
       if (!available && !selected) {
         context.restore();
         return;
@@ -1801,13 +1837,13 @@
       const position = available || within[0] || positions[0];
       const x = clamp(position.x, left + 3, Math.max(left + 3, right - width - 3));
       const y = clamp(position.y, top + 3, Math.max(top + 3, bottom - height - 3));
-      const leaderX = position.right ? x : x + width;
+      const leaderX = position.centered ? clamp(point.x, x + 5, x + width - 5) : position.right ? x : x + width;
       const leaderY = position.above ? y + height - 3 : y + 3;
       context.strokeStyle = color;
       context.globalAlpha = (selected ? 0.68 : 0.34) * opacity;
       context.lineWidth = 1;
       context.beginPath();
-      context.moveTo(point.x + (position.right ? 5 : -5), point.y + (position.above ? -5 : 5));
+      context.moveTo(point.x + (position.centered ? 0 : position.right ? 5 : -5), point.y + (position.above ? -5 : 5));
       context.lineTo(leaderX, leaderY);
       context.stroke();
       context.globalAlpha = opacity;
@@ -1822,7 +1858,7 @@
       context.font = callFont;
       context.textAlign = 'left';
       context.textBaseline = 'alphabetic';
-      context.fillText(flight.callsign, x + 6 * scale, y + 13 * scale, width - padding);
+      context.fillText(name, x + 6 * scale, y + 13 * scale, width - padding);
       if (showDetail) {
         context.fillStyle = highlighted ? color : this.colors.ground;
         context.font = detailFont;

@@ -87,8 +87,8 @@
       accept: (command, flight) => command === "handoff" && isDeparture(flight),
       describe(context) {
         const { selectedFlight } = context;
-        const ready = findFlight(context, flight => isDeparture(flight) && flight.status === "handoff-ready");
-        if (ready && ready === selectedFlight) return flightGuide("Choose Hand off to departure when the pilot calls ready. The flight leaves your control and fades from the radar.", ready, commandTarget("handoff"));
+        const ready = findFlight(context, flight => isDeparture(flight) && ["climbing", "handoff-ready"].includes(flight.status));
+        if (ready && ready === selectedFlight) return flightGuide("Choose Hand off to departure within 30 simulated seconds of takeoff to avoid a delay fee. The flight fades from the radar after handoff.", ready, commandTarget("handoff"));
         if (ready) return flightGuide(`Select ${ready.callsign} in Traffic. It is ready to hand off to departure.`, ready);
         if (isDeparture(selectedFlight) && selectedFlight.status === "takeoff-rejected") {
           return flightGuide("The aircraft rejected its takeoff. Clear it to vacate the runway, then assign another taxi route. You can also hand off a different departure.", selectedFlight, commandTarget("vacate-runway"));
@@ -97,7 +97,7 @@
           || (selectedFlight.status === "taxiing-out" && !selectedFlight.takeoffCleared))) {
           return flightGuide("The departure needs takeoff clearance before it can climb and hand off.", selectedFlight, commandTarget("takeoff"));
         }
-        return flightGuide("The pilot will fly straight while climbing. Wait for Ready for handoff, then select the departure and hand it off.", isDeparture(selectedFlight) ? selectedFlight : null);
+        return flightGuide("Once the departure is airborne, select it and hand it off to departure control.", isDeparture(selectedFlight) ? selectedFlight : null);
       }
     },
     {
@@ -154,7 +154,7 @@
           };
         }
         if (dialog === "airport-management-dialog") return { detail: "Open Finances from Airport management to see your balance and recent transactions.", target: "#airport-finances-button" };
-        return { detail: "Open Finances to see how each movement affects your balance. The simulation pauses while you review it.", target: "#finances-tool" };
+        return { detail: "In the Airport panel, choose Finances to see how each movement affects your balance. The simulation pauses while you review it.", target: "#finances-tool", fallbackTarget: "#airport-stats-panel > summary" };
       }
     },
     {
@@ -170,7 +170,7 @@
             nextLabel: "Next lesson"
           };
         }
-        return { detail: "Open Airport to find active gate leases and airline bids. Commercial contracts pay rent over their term.", target: "#airport-tool" };
+        return { detail: "In the Airport panel, choose Manage airport to find active gate leases and airline bids. Commercial contracts pay rent over their term.", target: "#airport-tool", fallbackTarget: "#airport-stats-panel > summary" };
       }
     },
     {
@@ -186,7 +186,7 @@
             nextLabel: "Next lesson"
           };
         }
-        return { detail: "Open Airport to inspect runway condition and repair costs.", target: "#airport-tool" };
+        return { detail: "In the Airport panel, choose Manage airport to inspect runway condition and repair costs.", target: "#airport-tool", fallbackTarget: "#airport-stats-panel > summary" };
       }
     },
     {
@@ -198,9 +198,16 @@
         }
         if (dialog === "tower-settings") {
           return {
-            detail: "Simulation rate changes how fast time moves. Traffic difficulty changes how busy your airspace gets. Weather settings control wind and visibility. You can also adjust the map, label size, theme and spoken radio.",
+            detail: "Simulation rate changes how fast time moves. Open Advanced gameplay to adjust traffic difficulty, schedule priority, incidents and collisions. Weather settings control wind and visibility.",
             target: "#speed-buttons",
-            fallbackTarget: "#difficulty-slider",
+            fallbackTarget: "#advanced-gameplay",
+            nextLabel: "Finish tutorial"
+          };
+        }
+        if (dialog === "advanced-gameplay-dialog") {
+          return {
+            detail: "Prioritise to schedule puts flights with the earliest deadlines first, after emergencies. Watch arrival stand slots and commercial departure times to avoid late fees.",
+            target: "#schedule-priority",
             nextLabel: "Finish tutorial"
           };
         }
