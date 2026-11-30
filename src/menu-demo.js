@@ -108,8 +108,7 @@
         const clearance = this.simulation.getActions(flight.id)
           .find(action => action.enabled && !["approach", "go-around"].includes(action.id));
         if (!clearance) continue;
-        const steps = clearance.id === "taxi" ? this.simulation.automaticTaxiSteps(flight.id) : undefined;
-        if (this.simulation.command(flight.id, clearance.id, steps)) break;
+        if (this.simulation.command(flight.id, clearance.id)) break;
       }
       return state;
     }

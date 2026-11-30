@@ -21,6 +21,13 @@
   const TRANSACTION_LIMIT = 240;
   const INCOME_BUCKET_LIMIT = 24;
   const RELATIONSHIP_HISTORY_LIMIT = 40;
+  const PASSENGER_REVIEW_LIMIT = 12;
+  const PASSENGER_REVIEW_FIRST_INTERVAL = [180, 360];
+  const PASSENGER_REVIEW_INTERVAL = [240, 480];
+  const PASSENGER_FIRST_NAMES = ["Amara", "Anika", "Clara", "Elias", "Hana", "Imani", "Jonas", "Leila", "Maya", "Mei", "Nadia", "Noah", "Ravi", "Sofia", "Theo", "Yusuf"];
+  const PASSENGER_LAST_NAMES = ["Almeida", "Bennett", "Chen", "Cruz", "Das", "Diallo", "Haddad", "Ito", "Kaur", "Kim", "Mendes", "Nguyen", "Okafor", "Patel", "Reed", "Sato"];
+  const PASSENGER_PROFESSIONS = ["Architect", "Baker", "Designer", "Electrician", "Engineer", "Florist", "Librarian", "Mechanic", "Nurse", "Photographer", "Teacher", "Translator"];
+  const PASSENGER_FALLBACK_DESTINATIONS = ["Harbor Point", "Lakeside", "Ridgehaven", "Westhaven"];
   const STARTER_PASSENGER_CAPACITY = 500;
   const DELAY_RELATIONSHIP_REASONS = {
     "arrival delay": "Scheduled stand time missed",
@@ -67,6 +74,12 @@
   const runwayRolesOpen = roles => roles.length > 0
     && roles.every(runways => runways.some(runway => runway.condition > CLOSED_CONDITION));
   const activeContractCount = airport => Object.values(airport.airlines).filter(airline => airline.contract).length;
+  const operatingRates = ({ airlines, shops, staff }) => ({
+    paymentInterval: PAYMENT_INTERVAL,
+    gateRent: Object.values(airlines).reduce((sum, { contract }) => sum + (contract?.rent ?? 0), 0),
+    shopIncome: shops * SHOP_INCOME,
+    staffWage: staff * STAFF_WAGE
+  });
   const shopPrice = airport => 6000 + airport.shops * 1600;
   const staffPrice = airport => 3250 + airport.staff * 950;
   const cancellationFee = contract => Math.round((contract?.rent || 0) * 1.5);
@@ -290,6 +303,61 @@
       .map(({ time, before, after, reason }) => ({ time, before, after, reason: reason.trim().slice(0, 160) }));
   }
 
+  function savedPassengerReviews(entries, elapsed) {
+    if (!Array.isArray(entries)) return [];
+    return entries.filter(entry => Number.isFinite(entry?.time) && entry.time >= 0 && entry.time <= elapsed
+      && Number.isInteger(entry.age) && entry.age >= 18 && entry.age <= 90
+      && Number.isInteger(entry.stars) && entry.stars >= 0 && entry.stars <= 5
+      && [entry.name, entry.profession, entry.destination, entry.text].every(value => typeof value === "string" && value.trim()))
+      .slice(-PASSENGER_REVIEW_LIMIT)
+      .map(({ time, name, age, profession, destination, stars, text }) => ({
+        time, name: name.trim().slice(0, 64), age, profession: profession.trim().slice(0, 48),
+        destination: destination.trim().slice(0, 100), stars, text: text.trim().slice(0, 220)
+      }));
+  }
+
+  const pickReviewItem = items => items[Math.floor(Math.random() * items.length)];
+
+  function nextPassengerReview(elapsed, [minimum, maximum]) {
+    return elapsed + minimum + Math.random() * (maximum - minimum);
+  }
+
+  function makePassengerReview(airport, profile, runwayRoles) {
+    const feedback = [
+      [3, "A straightforward trip. Clearer signs for the gates would help."],
+      [4, "I had no trouble finding my gate and boarding was straightforward."],
+      [5, "I had a great time travelling with my family. We would fly from here again."]
+    ];
+    if (airport.shops) feedback.push([4, "The terminal shops made the wait before boarding much nicer."]);
+    else feedback.push([2, "It would be good to have a shop for snacks or something to read before boarding."]);
+    if (!airport.staff) feedback.push([1, "The toilets were dirty. I wish the terminal got a bit more attention."]);
+    if (airport.capacity?.parkingSpaces) feedback.push([5, "Finding parking and getting to the terminal was easy."]);
+    if (runwayRoles.some(runways => runways.length && runways.every(runway => runway.condition <= POOR_CONDITION))) {
+      feedback.push([2, "The runway was bumpy. A smoother surface would make a difference."]);
+    }
+    if (runwayRoles.length && !runwayRolesOpen(runwayRoles)) {
+      feedback.push([0, "The runway closure held up our trip and I missed my connection."]);
+    }
+    const recentDelay = profile.transactions.findLast(entry => entry.kind === "delay" && entry.airport === airport.icao
+      && entry.time > profile.elapsed - PASSENGER_REVIEW_FIRST_INTERVAL[1]);
+    if (recentDelay) feedback.push([1, "We waited far too long on the ground. I wish the turnaround had been quicker."]);
+
+    const recentComments = new Set(airport.passengerReviews.slice(-3).map(review => review.text));
+    const different = feedback.filter(([, text]) => !recentComments.has(text));
+    const [stars, text] = pickReviewItem(different.length ? different : feedback);
+    const age = 18 + Math.floor(Math.random() * 63);
+    const jobs = age < 26 ? [...PASSENGER_PROFESSIONS, "Student", "Apprentice"]
+      : age >= 65 ? [...PASSENGER_PROFESSIONS, "Retired"] : PASSENGER_PROFESSIONS;
+    const destinations = (root.AirstryAirports?.featured ?? []).filter(target => target.icao !== airport.icao && target.city);
+    const target = pickReviewItem(destinations);
+    return {
+      time: airport.elapsed, stars, text, age,
+      name: `${pickReviewItem(PASSENGER_FIRST_NAMES)} ${pickReviewItem(PASSENGER_LAST_NAMES)}`,
+      profession: pickReviewItem(jobs),
+      destination: target ? `${target.city} (${target.iata || target.icao})` : pickReviewItem(PASSENGER_FALLBACK_DESTINATIONS)
+    };
+  }
+
   function passengerCapacity(airport) {
     if (!airport.custom) return null;
     const { terminals, parkingSpaces, passengersPerHour } = record(airport.capacity);
@@ -497,8 +565,13 @@
         const condition = clamp(number(saved?.runways?.[key]?.condition, 100), 0, 100);
         return [key, { key, label: ends.join(" / "), ends, condition }];
       }));
+      const passengerReviews = savedPassengerReviews(saved?.passengerReviews, elapsed);
       const data = {
         icao, name, elapsed, leaseCapacity, maxShops, maxStaff, runways, capacity,
+        passengerReviews,
+        nextPassengerReviewAt: Number.isFinite(saved?.nextPassengerReviewAt) && saved.nextPassengerReviewAt >= elapsed
+          ? saved.nextPassengerReviewAt
+          : nextPassengerReview(elapsed, passengerReviews.length ? PASSENGER_REVIEW_INTERVAL : PASSENGER_REVIEW_FIRST_INTERVAL),
         reputation: clamp(count(saved?.reputation, STARTING_AIRPORT_REPUTATION), 0, 100),
         shops: clamp(count(saved?.shops), 0, maxShops),
         staff: clamp(count(saved?.staff), 0, maxStaff),
@@ -560,6 +633,14 @@
       return runwayRolesOpen(this.activeRunwayRecords(this.airportState(icao), activeRunways));
     }
 
+    operatingForecast(icao, activeRunways) {
+      const airport = this.airportState(icao);
+      if (!airport) return null;
+      const rates = operatingRates(airport);
+      const incomePaused = !this.runwayOperationsAvailable(icao, activeRunways);
+      return { ...rates, incomePaused, income: incomePaused ? 0 : rates.gateRent + rates.shopIncome };
+    }
+
     runwaysNearClosure(icao) {
       const airport = this.airportState(icao);
       if (!airport) return [];
@@ -582,7 +663,7 @@
       return {
         icao, name, elapsed, reputation, shops, staff, leaseCapacity, maxShops, maxStaff,
         capacity: airport.capacity ? { ...airport.capacity } : null,
-        paymentInterval: PAYMENT_INTERVAL,
+        ...operatingRates(airport),
         contractTerm: CONTRACT_TERM,
         bidMinPercent: BID_MINIMUM,
         bidMaxPercent: BID_MAXIMUM,
@@ -590,9 +671,6 @@
         closedThreshold: CLOSED_CONDITION,
         shopPrice: shopPrice(airport),
         staffPrice: staffPrice(airport),
-        shopIncome: shops * SHOP_INCOME,
-        staffWage: staff * STAFF_WAGE,
-        gateRent: airlines.reduce((sum, airline) => sum + (airline.contract?.rent ?? 0), 0),
         activeContracts: activeContractCount(airport),
         runways: Object.values(airport.runways).map(runway => ({
           ...runway,
@@ -651,7 +729,7 @@
         for (const { contract } of airlines) {
           if (contract) nextPayment = Math.min(nextPayment, contract.nextRentAt, contract.expiresAt);
         }
-        const next = Math.min(until, nextPayment);
+        const next = Math.min(until, nextPayment, airport.nextPassengerReviewAt);
         const interval = Math.max(0, next - airport.elapsed);
         airport.elapsed = next;
         this.profile.elapsed += interval;
@@ -659,6 +737,12 @@
           runway.condition = Math.max(0, runway.condition - 0.033 * interval * (1 - 0.17 * airport.staff));
         }
         if (next === nextPayment && this.settleAirport(airport, runwayRolesOpen(runwayRoles), airlines)) changed = true;
+        if (next === airport.nextPassengerReviewAt) {
+          const review = makePassengerReview(airport, this.profile, runwayRoles);
+          airport.passengerReviews = [...airport.passengerReviews, review].slice(-PASSENGER_REVIEW_LIMIT);
+          airport.nextPassengerReviewAt = nextPassengerReview(airport.elapsed, PASSENGER_REVIEW_INTERVAL);
+          changed = true;
+        }
       }
       for (const airline of airlines) {
         if (!airline.cooldownUntil || airline.cooldownUntil > airport.elapsed) continue;

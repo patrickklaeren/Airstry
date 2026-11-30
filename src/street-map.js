@@ -2,24 +2,24 @@
   "use strict";
 
   const lightColors = {
-    land: "#f6f7f4",
-    settlement: "#e9eeeb",
-    water: "#e5eff6",
-    majorRoad: "#b8c2ca",
-    secondaryRoad: "#c7cfd3",
-    localRoad: "#d5dcd9",
-    label: "#5b6871",
-    labelOutline: "#f8faf7"
+    land: "#f4f2ea",
+    settlement: "#ebe8de",
+    water: "#e2eaeb",
+    majorRoad: "#a9afa9",
+    secondaryRoad: "#b9beb5",
+    localRoad: "#d3d5ca",
+    label: "#52605d",
+    labelOutline: "#f7f6f1"
   };
   const darkColors = {
-    land: "#1b252d",
-    settlement: "#252f37",
-    water: "#102432",
-    majorRoad: "#53616d",
-    secondaryRoad: "#45515c",
-    localRoad: "#36434e",
-    label: "#aabecb",
-    labelOutline: "#17232c"
+    land: "#17191c",
+    settlement: "#202329",
+    water: "#101a23",
+    majorRoad: "#626a76",
+    secondaryRoad: "#505865",
+    localRoad: "#414750",
+    label: "#acb2bc",
+    labelOutline: "#17191c"
   };
   const settlementClasses = new Set(["residential", "commercial", "industrial", "retail", "suburb", "quarter", "neighbourhood"]);
   const roadClasses = {

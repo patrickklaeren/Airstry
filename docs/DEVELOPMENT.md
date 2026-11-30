@@ -19,9 +19,9 @@ Airstry is a static browser game. `src/index.html` loads the styles and scripts 
 
 Keep the diagram, generated custom map, and bundled airport data usable without a network connection. Test the real-world street map and Kokoro separately with network access. Browser preferences and downloaded voice assets belong to the browser profile and site origin.
 
-Only live tower sessions advance progression. When testing a new airport, confirm the starting profile, complete a runway movement, and check the ledger. Opening Finances or Airport pauses the live session. After reloading, Continue keeps the profile at its assigned airport with its existing balance and assets. Check that cancelling a transfer preserves that save and that confirming one resets the finances and airport operations. Delete profile in the Profile dialog clears the saved career after confirmation.
+Only live tower sessions advance progression. When testing a new airport, confirm the starting profile, complete a runway movement, and check the ledger. The Airport dialog pauses the live session across its tabs. After reloading, Continue keeps the profile at its assigned airport with its existing balance and assets. Check that cancelling a transfer preserves that save and that confirming one resets the finances and airport operations. Delete profile in the Profile dialog clears the saved career after confirmation.
 
-The tutorial uses the active session. Verify flight lessons using successful clearances and check that review lessons highlight the controls in Finances, Airport management, and Settings. Completion and skipping are stored separately from the profile under `airstry-tutorial`. Bump `AirstryTutorial.version` when a release should show the tutorial again to players who completed or skipped a previous version.
+The tutorial uses the active session. Verify flight lessons using successful clearances and check that review lessons highlight Finances and Airline contracts in the Airport dialog, runway maintenance in Operations, and the controls in Settings. Completion and skipping are stored separately from the profile under `airstry-tutorial`. Bump `AirstryTutorial.version` when a release should show the tutorial again to players who completed or skipped a previous version.
 
 ## Verify a change
 

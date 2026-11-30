@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#00a8ff">
-  <meta name="description" content="See what changed in Airstry 0.9. Build passenger facilities, explore generated street maps, and manage runway queues with stop bars.">
-  <title>What’s changed in Airstry 0.9</title>
+  <meta name="description" content="See what changed in Airstry 0.10. Replay collisions, work from a redesigned tower chart, and review airport finances and passenger feedback.">
+  <title>What’s changed in Airstry 0.10</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="stylesheet" href="styles.css">
   <script>
@@ -25,27 +25,28 @@
   </header>
 
   <main class="release-shell">
-    <header class="release-hero" id="version-0-9">
+    <header class="release-hero" id="version-0-10">
       <div>
-        <p class="release-version">Version 0.9</p>
+        <p class="release-version">Version 0.10</p>
         <h1>What’s changed</h1>
-        <p class="release-intro">Connect terminals and grow passenger capacity, build an airport amid its own towns and roads, and watch departures move up to the runway stop bars.</p>
+        <p class="release-intro">Step back after a collision, work from a redesigned tower chart, and see how your airport is doing through its finances and passenger reviews.</p>
       </div>
       <figure class="release-figure">
-        <a href="assets/releases/0.9/passenger-facilities.png" aria-label="View the passenger facilities screenshot at full size">
-          <img src="assets/releases/0.9/passenger-facilities.png" width="1440" height="900" alt="Custom airport with three terminals, parking lots, ground and suspended walkways, and the passenger facilities tools open">
+        <a href="assets/releases/0.10/collision-replay.png" aria-label="View the collision replay screenshot at full size">
+          <img src="assets/releases/0.10/collision-replay.png" width="1440" height="900" alt="The replay at Heathrow showing two aircraft at impact, their heading tracks, and recent radio calls beside the radar">
         </a>
-        <figcaption>Build passenger facilities alongside the airport’s generated roads and settlements.</figcaption>
+        <figcaption>Review the moment of impact and step back through the radar and radio history.</figcaption>
       </figure>
     </header>
 
     <div class="release-layout">
       <nav class="release-nav" aria-label="On this page">
-        <a href="#passenger-facilities">Passenger facilities</a>
-        <a href="#generated-street-maps">Generated street maps</a>
-        <a href="#runway-stop-bars">Runway queues</a>
-        <a href="#music-and-emergencies">Music and emergencies</a>
-        <a href="#cheat-codes">Cheat codes</a>
+        <a href="#collision-replay">Collision replay</a>
+        <a href="#tower-chart">Tower chart</a>
+        <a href="#tower-clearances">Clearances and emergencies</a>
+        <a href="#passenger-reviews">Passenger reviews</a>
+        <a href="#airport-tools">Airport tools</a>
+        <a href="#version-0-9">Version 0.9</a>
         <a href="#version-0-8">Version 0.8</a>
         <a href="#version-0-7">Version 0.7</a>
         <a href="#version-0-6">Version 0.6</a>
@@ -57,6 +58,57 @@
       </nav>
 
       <article class="release-notes" aria-label="Airstry release notes">
+        <section id="collision-replay" aria-labelledby="collision-replay-title">
+          <h2 id="collision-replay-title">Review what led to a collision</h2>
+          <p>Choose <strong>Replay collision</strong> on the radar in Passive mode or on the <strong>Game over</strong> screen in Realistic mode. The replay opens at impact. Use <strong>Back</strong> or <kbd>←</kbd> to inspect up to two earlier moments, roughly one and two simulated seconds before contact. Aircraft positions, routes, and recent radio calls follow the selected moment.</p>
+          <p>Use <strong>Forward</strong> or <kbd>→</kbd> to return to impact. The replay is read-only. Closing it resumes Passive play or takes you back to Game over.</p>
+        </section>
+
+        <section id="tower-chart" aria-labelledby="tower-chart-title">
+          <h2 id="tower-chart-title">A clearer chart from setup to tower</h2>
+          <ul>
+            <li>The main menu fades into the live airport preview. Setup, the tower, and Build mode share a flatter layout. Night mode uses neutral dark grays, and the footer fits its tools and attribution into less space.</li>
+            <li>Flight strips use arrival and departure icons and the clearance panel takes up less room. Dialogs stay open when you click outside them. Use the close control or <kbd>Esc</kbd> where available.</li>
+            <li>Runway thresholds, numbers, aiming points, and taxiway lines are easier to distinguish. Terminal models have raised roofs and clearer joins, including the connected concourses at San Francisco.</li>
+            <li>Open <strong>Runways</strong> to see current weather, wind direction and speed, and visibility alongside the active runway choices.</li>
+          </ul>
+        </section>
+
+        <section id="tower-clearances" aria-labelledby="tower-clearances-title">
+          <h2 id="tower-clearances-title">Issue clearances directly from the radar</h2>
+          <ul>
+            <li>With a ground aircraft selected, click a runway label, a taxiway label, or a waypoint to issue taxi clearance. While an aircraft is holding, choose a new target to replace its taxi instructions or select <strong>Resume taxi</strong> to keep the previous route.</li>
+            <li>Selecting an arrival leaves the clearance controls ready for your next action. Choose <strong>Assign heading</strong> or press <kbd>G</kbd> to vector it.</li>
+            <li>Emergency arrivals are exempt from arrival delay fees. An unresolved emergency stays marked even after its timer expires. Fuel and flight-control emergencies can end in a crash 30 to 90 simulated seconds after the deadline. The crash counts as a collision.</li>
+          </ul>
+        </section>
+
+        <section id="passenger-reviews" aria-labelledby="passenger-reviews-title">
+          <h2 id="passenger-reviews-title">Hear from passengers</h2>
+          <p>Fictional passengers leave zero- to five-star reviews every few simulated minutes. Open <strong>Reviews</strong> in the tower sidebar to see each traveller’s name, age, profession, and destination. Feedback reflects conditions such as delays, closed runways, and the shops or staff you’ve invested in. Recent reviews stay with the airport when you reload.</p>
+        </section>
+
+        <section id="airport-tools" aria-labelledby="airport-tools-title">
+          <h2 id="airport-tools-title">Find finances, contracts, and maintenance</h2>
+          <ul>
+            <li>The <strong>Airport</strong> sidebar shows your total balance, active leases, reputation, and recurring income and expenses per operating cycle.</li>
+            <li>Open <strong>Airport</strong> in the footer for <strong>Finances</strong>, <strong>Manage airport</strong>, and <strong>Airline contracts</strong>. Find recent transactions below the income chart, and review existing leases and new bids together.</li>
+            <li>Runway maintenance is in <strong>Operations</strong>. Achievements are in <strong>Profile → Achievements</strong>. The tutorial points to the updated tools.</li>
+          </ul>
+        </section>
+
+        <section id="version-0-9" aria-labelledby="passenger-facilities-release-title">
+          <p class="release-version">Version 0.9</p>
+          <h2 id="passenger-facilities-release-title">Passenger facilities and runway queues</h2>
+          <p>Connect terminals and grow passenger capacity, build an airport amid its own towns and roads, and watch departures move up to the runway stop bars.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.9/passenger-facilities.png" aria-label="View the passenger facilities screenshot at full size">
+              <img src="assets/releases/0.9/passenger-facilities.png" width="1440" height="900" loading="lazy" alt="Custom airport with three terminals, parking lots, ground and suspended walkways, and the passenger facilities tools open">
+            </a>
+            <figcaption>Build passenger facilities alongside the airport’s generated roads and settlements.</figcaption>
+          </figure>
+        </section>
+
         <section id="passenger-facilities" aria-labelledby="passenger-facilities-title">
           <h2 id="passenger-facilities-title">Connect terminals and grow passenger capacity</h2>
           <ul>

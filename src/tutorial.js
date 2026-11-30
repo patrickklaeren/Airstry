@@ -51,7 +51,7 @@
       id: "taxi",
       title: "Taxi to the runway",
       accept: (command, flight, destination) => isDeparture(flight)
-        && (command === "taxi" || (command === "progressive-taxi" && destination?.kind === "runway")),
+        && command === "progressive-taxi" && destination?.kind === "runway",
       describe(context) {
         const { state, selectedFlight } = context;
         const departures = activeDepartures(state);
@@ -61,11 +61,11 @@
         const selectedDeparture = isDeparture(selectedFlight) ? selectedFlight : null;
         if (selectedDeparture?.status === "pushing-back") return flightGuide("Wait for pushback to finish. Then you can send the aircraft to a taxiway or the runway holding point.", selectedDeparture);
         if (selectedDeparture?.status === "taxiing-to-point") return flightGuide(`The aircraft will hold at the taxiway point. Once it stops, send it to ${runway}.`, selectedDeparture);
-        if (selectedDeparture?.status === "taxi-held") return flightGuide("Choose Resume taxi to let the aircraft continue to its assigned point. You can then clear it to the runway.", selectedDeparture, commandTarget("resume-taxi"));
+        if (selectedDeparture?.status === "taxi-held") return flightGuide("Choose Resume taxi to continue, or click a highlighted taxi target on the radar to replace the route.", selectedDeparture, commandTarget("resume-taxi"));
         const flight = findFlight(context, ready);
         if (!flight) return flightGuide("Choose a departure that reads Ready to taxi. Clear pushback first if it is still at its stand.");
-        if (flight !== selectedFlight) return flightGuide(`Select ${flight.callsign} in Traffic to assign a taxi route.`, flight);
-        return flightGuide(`Click the highlighted label for ${runway}, or choose it under Taxi destination and select Clear taxi. The aircraft will hold short. Use taxiway labels for progressive taxi or Build a custom route to choose each leg.`, flight, "#progressive-taxi:not([hidden])");
+        if (flight !== selectedFlight) return flightGuide(`Select ${flight.callsign} in Traffic to issue taxi clearance.`, flight);
+        return flightGuide(`Click the highlighted label for ${runway} to taxi there and hold short. For a shorter leg, click a taxiway label or waypoint first.`, flight, "#airport-map");
       }
     },
     {
@@ -146,8 +146,8 @@
     {
       id: "finances",
       title: "Review your finances",
-      describe({ dialog }) {
-        if (dialog === "finances-dialog") {
+      describe({ dialog, airportTab }) {
+        if (airportTab === "airport-finances-tab") {
           return {
             detail: "You earn fees for takeoffs and landings. Incursions and missed commercial ground deadlines cost money. Check the ledger for actual transactions and the operating forecast for regular income and wages.",
             target: ".finance-stats",
@@ -155,16 +155,15 @@
             nextLabel: "Next lesson"
           };
         }
-        if (dialog === "airport-management-dialog") return { detail: "Open Finances from Airport management to see your balance and recent transactions.", target: "#airport-finances-button" };
-        return { detail: "In the Airport panel, choose Finances to see how each movement affects your balance. The simulation pauses while you review it.", target: "#finances-tool", fallbackTarget: "#airport-stats-panel > summary" };
+        if (dialog === "airport-management-dialog") return { detail: "Choose the Finances tab to see your balance and recent transactions.", target: "#airport-finances-tab" };
+        return { detail: "Choose Airport in the footer to see how each movement affects your balance. The simulation pauses while you review it.", target: "#airport-tool" };
       }
     },
     {
       id: "contracts",
       title: "Review airline contracts",
-      describe({ dialog }) {
-        if (dialog === "finances-dialog") return { detail: "Choose Manage airport to see gate leases and airline bids.", target: "#finance-airport-button" };
-        if (dialog === "airport-management-dialog") {
+      describe({ dialog, airportTab }) {
+        if (airportTab === "airport-contracts-tab") {
           return {
             detail: "Airlines pay recurring rent for gate leases at commercial airports. Check expiry dates for renewals and use Browse bids to compare new deals. Negotiate rent and review fees, expected income and reputation impact before signing.",
             target: "#airport-contracts-title",
@@ -172,15 +171,16 @@
             nextLabel: "Next lesson"
           };
         }
-        return { detail: "In the Airport panel, choose Manage airport to find active gate leases and airline bids. Commercial contracts pay rent over their term.", target: "#airport-tool", fallbackTarget: "#airport-stats-panel > summary" };
+        if (dialog === "airport-management-dialog") return { detail: "Choose Airline contracts to review gate leases and bids.", target: "#airport-contracts-tab" };
+        return { detail: "Open Airport in the footer, then choose Airline contracts.", target: "#airport-tool" };
       }
     },
     {
       id: "maintenance",
       title: "Check runway maintenance",
-      describe({ dialog }) {
-        if (dialog === "finances-dialog") return { detail: "Choose Manage airport to view runway maintenance.", target: "#finance-airport-button" };
-        if (dialog === "airport-management-dialog") {
+      describe({ dialog, operationsOpen }) {
+        if (dialog) return { detail: "Close this dialog, then open Operations in the footer.", target: closeTarget(dialog) };
+        if (operationsOpen) {
           return {
             detail: "Traffic and time wear down runways. Worn pavement can cause missed approaches and a closed runway stops movements. Repair restores condition for a fee. Maintenance crews slow wear and earn recurring wages.",
             target: "#airport-runways-title",
@@ -188,14 +188,14 @@
             nextLabel: "Next lesson"
           };
         }
-        return { detail: "In the Airport panel, choose Manage airport to inspect runway condition and repair costs.", target: "#airport-tool", fallbackTarget: "#airport-stats-panel > summary" };
+        return { detail: "Open Operations in the footer to check runway condition and repair costs.", target: "#operations-summary" };
       }
     },
     {
       id: "settings",
       title: "Adjust your settings",
       describe({ dialog }) {
-        if (dialog === "airport-management-dialog" || dialog === "finances-dialog") {
+        if (dialog === "airport-management-dialog") {
           return { detail: "Close this panel, then open Settings in the top bar.", target: closeTarget(dialog) };
         }
         if (dialog === "tower-settings") {
