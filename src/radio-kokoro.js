@@ -18,6 +18,8 @@
     ...voices.map((voice) => [`voices/${voice}.bin`, `${modelBase}voices/${voice}.bin`, 522240, "application/octet-stream"]),
   ];
   const totalBytes = files.reduce((sum, [, , size]) => sum + size, 0);
+  const idleWorkerTimeout = 60_000;
+  const pendingSynthesisLimit = 2;
 
   function validFiles(assets) {
     return assets && files.every(([key, , size]) => assets[key]?.size === size);
@@ -178,6 +180,7 @@
         await cachedFiles("put", assets);
         this.assets = assets;
         this.update("ready", 1);
+        this.scheduleWorkerIdle();
       } catch (error) {
         this.stopWorker(error);
         this.update("error", null, error.message || String(error));
@@ -216,32 +219,48 @@
 
       const script = new Blob([`(${runVoiceWorker.toString()})()`], { type: "text/javascript" });
       const workerUrl = URL.createObjectURL(script);
+      let worker;
       try {
-        this.worker = new Worker(workerUrl, { name: "Airstry radio" });
+        worker = new Worker(workerUrl, { name: "Airstry radio" });
       } catch (error) {
         URL.revokeObjectURL(workerUrl);
         throw error;
       }
-      this.worker.onmessage = ({ data }) => {
+      this.worker = worker;
+      worker.onmessage = ({ data }) => {
+        if (this.worker !== worker) return;
         const request = this.pending.get(data.id);
         if (!request) return;
         this.pending.delete(data.id);
         clearTimeout(request.timeout);
+        this.scheduleWorkerIdle();
         if (data.error) request.reject(new Error(data.error));
         else request.resolve(data.audio);
       };
-      this.worker.onerror = (event) => {
+      worker.onerror = (event) => {
         event.preventDefault();
-        this.stopWorker(new Error(event.message || "The radio voice worker could not start."));
+        if (this.worker === worker) this.stopWorker(new Error(event.message || "The radio voice worker could not start."));
       };
       this.workerReady = this.request({ assets, model: modelId }).catch((error) => {
-        this.stopWorker(error);
+        if (this.worker === worker) this.stopWorker(error);
         throw error;
       }).finally(() => URL.revokeObjectURL(workerUrl));
       return this.workerReady;
     }
 
+    scheduleWorkerIdle() {
+      clearTimeout(this.idleTimer);
+      if (this.status !== "ready" || this.pending.size) return;
+      // Release the resident inference model without removing the saved voice pack.
+      this.idleTimer = setTimeout(() => this.release(), idleWorkerTimeout);
+    }
+
+    release() {
+      if (this.status === "ready" && !this.downloading) this.stopWorker(new Error("Spoken radio stopped."));
+    }
+
     stopWorker(error) {
+      clearTimeout(this.idleTimer);
       this.worker?.terminate();
       this.worker = null;
       this.workerReady = null;
@@ -253,6 +272,7 @@
     }
 
     request(data) {
+      clearTimeout(this.idleTimer);
       return new Promise((resolve, reject) => {
         const id = ++this.nextId;
         const timeout = setTimeout(() => this.stopWorker(new Error("The radio voice worker timed out.")), 90000);
@@ -262,6 +282,7 @@
         } catch (error) {
           clearTimeout(timeout);
           this.pending.delete(id);
+          if (this.worker) this.scheduleWorkerIdle();
           reject(error);
         }
       });
@@ -275,6 +296,7 @@
     async generate(text, voice) {
       if (!voices.includes(voice)) throw new Error(`Radio voice ${voice} is unavailable.`);
       await this.prepare();
+      if (!this.worker || this.pending.size >= pendingSynthesisLimit) throw new Error("Spoken radio is busy.");
       return this.request({ text, voice });
     }
   }

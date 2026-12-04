@@ -6,6 +6,9 @@
   const CONTRACT_TERM = 1080;
   const RENEWAL_FEE = 900;
   const NEGOTIATION_COOLDOWNS = { cancelled: 300, withdrawn: 90, "airline-walked": 150 };
+  const MARKETING_COOLDOWN = 300;
+  const MARKETING_BUDGET = { min: 1000, max: 150000, step: 1000 };
+  const MARKETING_SENTIMENT = { negative: -1, mixed: 0, positive: 1 };
   const POOR_CONDITION = 55;
   const CLOSED_CONDITION = 25;
   const RUNWAY_CLOSURE_WARNING = CLOSED_CONDITION + 10;
@@ -90,6 +93,24 @@
   const baseRelationship = airline => airline.baseReputation ?? airline.reputation;
   const latestOffer = airline => airline.negotiation?.history.at(-1);
   const carrierStanding = prefix => Object.hasOwn(AIRLINE_STANDINGS, prefix) ? AIRLINE_STANDINGS[prefix] : 72;
+
+  function validMarketingBudget(budget) {
+    const { min, max, step } = MARKETING_BUDGET;
+    return Number.isSafeInteger(budget) && budget >= min && budget <= max && (budget - min) % step === 0;
+  }
+
+  function savedMarketingCampaign(value, elapsed) {
+    const { time, budget, local, publicResponse, airportChange, airlineChange, affectedAirlines } = record(value);
+    if (!Number.isFinite(time) || time < 0 || time > elapsed
+      || !Object.hasOwn(MARKETING_SENTIMENT, local) || !Object.hasOwn(MARKETING_SENTIMENT, publicResponse)) return null;
+    return { time, budget: validMarketingBudget(budget) ? budget : 0, local, publicResponse,
+      airportChange: clamp(number(airportChange), -6, 6),
+      airlineChange: clamp(number(airlineChange), -4, 4), affectedAirlines: count(affectedAirlines) };
+  }
+
+  function marketingCooldown(airport) {
+    return airport.marketingCampaign ? Math.max(0, airport.marketingCampaign.time + MARKETING_COOLDOWN - airport.elapsed) : 0;
+  }
 
   function savedCarrierCodes(values) {
     return Array.isArray(values) ? [...new Set(values.filter(code => typeof code === "string" && code))] : [];
@@ -580,6 +601,7 @@
       const data = {
         icao, name, elapsed, leaseCapacity, maxShops, maxStaff, runways, capacity,
         passengerReviews,
+        marketingCampaign: savedMarketingCampaign(saved?.marketingCampaign, elapsed),
         nextPassengerReviewAt: Number.isFinite(saved?.nextPassengerReviewAt) && saved.nextPassengerReviewAt >= elapsed
           ? saved.nextPassengerReviewAt
           : nextPassengerReview(elapsed, passengerReviews.length ? PASSENGER_REVIEW_INTERVAL : PASSENGER_REVIEW_FIRST_INTERVAL),
@@ -682,6 +704,8 @@
       return {
         icao, name, elapsed, reputation, shops, staff, leaseCapacity, maxShops, maxStaff,
         capacity: airport.capacity ? { ...airport.capacity } : null,
+        marketing: { latest: airport.marketingCampaign ? { ...airport.marketingCampaign } : null,
+          cooldownRemaining: marketingCooldown(airport) },
         ...operatingRates(airport),
         contractTerm: CONTRACT_TERM,
         bidMinPercent: BID_MINIMUM,
@@ -961,6 +985,59 @@
       airport.staff++;
       this.save();
       return success("Maintenance crew hired.");
+    }
+
+    quoteMarketingCampaign(icao, budget) {
+      const airport = this.airportState(icao);
+      const cooldownRemaining = airport ? marketingCooldown(airport) : 0;
+      const valid = validMarketingBudget(budget);
+      let reason = "";
+      if (!airport) reason = "Airport unavailable.";
+      else if (!valid) reason = "Choose a campaign budget from $1,000 to $150,000.";
+      else if (cooldownRemaining > 0) reason = "Wait for the marketing campaign cooldown to end.";
+      else if (this.profile.balance < budget) reason = "Insufficient balance for this campaign budget.";
+      if (!valid) return { reason, cooldownRemaining };
+
+      const { min, max } = MARKETING_BUDGET;
+      const weight = (budget - min) / (max - min);
+      const negative = (1 - weight) / 3 + weight * 0.15;
+      const positive = (1 - weight) / 3 + weight * 0.60;
+      const mixed = 1 - negative - positive;
+      const positiveChance = positive ** 2 + 2 * positive * mixed;
+      return { reason, cooldownRemaining, negative, positive, positiveChance };
+    }
+
+    startMarketingCampaign(icao, budget) {
+      const { reason, negative, positive } = this.quoteMarketingCampaign(icao, budget);
+      if (reason) return failure(reason);
+      const airport = this.airportState(icao);
+
+      const sample = () => {
+        const roll = this.random();
+        return roll < negative ? "negative" : roll >= 1 - positive ? "positive" : "mixed";
+      };
+      const local = sample();
+      const publicResponse = sample();
+      const sentiment = MARKETING_SENTIMENT[local] + MARKETING_SENTIMENT[publicResponse];
+      this.post(icao, -budget, "marketing", "Airport marketing campaign");
+      const before = airport.reputation;
+      airport.reputation = clamp(before + sentiment * 3, 0, 100);
+      const campaign = { time: airport.elapsed, budget, local, publicResponse, airportChange: airport.reputation - before,
+        airlineChange: 0, affectedAirlines: 0 };
+      if (sentiment) {
+        const reason = `Marketing campaign · Local response ${local}, public response ${publicResponse}`;
+        for (const airline of Object.values(airport.airlines)) {
+          const original = airline.reputation;
+          setAirlineReputation(airport, airline, baseRelationship(airline) + sentiment * 2, reason);
+          const change = airline.reputation - original;
+          if (change) campaign.affectedAirlines++;
+          if (Math.abs(change) > Math.abs(campaign.airlineChange)) campaign.airlineChange = change;
+          this.#cancelUnhappyLease(airport, airline);
+        }
+      }
+      airport.marketingCampaign = campaign;
+      this.save();
+      return success("Marketing campaign published.");
     }
 
     bid(icao, key, offerPercent) {

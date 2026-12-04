@@ -762,6 +762,7 @@ button.pilot-alert:hover { border-color: var(--amber); }
 .clearance p { margin: 4px 0 6px; color: var(--muted); font-size: .8125rem; line-height: 1.35; }
 .clearance-announcement { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
 .clearance p.clearance-runway-advisory { margin: 0 0 5px; padding: 3px 6px; border-inline-start: 2px solid var(--red-line); background: var(--red-muted); color: var(--red); font-size: .75rem; }
+.clearance p.clearance-runway-advisory[data-tone="wake"] { border-color: var(--amber-line); background: var(--amber-muted); color: var(--amber); }
 .clearance .clearance-ground-timer { margin: 0 0 5px; padding: 3px 6px; border-inline-start: 2px solid var(--line); background: var(--surface); color: var(--text); font: 600 .75rem/1.35 var(--mono); }
 .clearance .clearance-ground-timer[data-overdue="true"] { border-color: var(--red-line); background: var(--red-muted); color: var(--red); }
 .runway-condition-note { margin: 0; padding: 8px 12px; border-top: 1px solid var(--amber-line); background: var(--amber-muted); color: var(--amber); font-size: .75rem; line-height: 1.4; }
@@ -783,9 +784,9 @@ button.pilot-alert:hover { border-color: var(--amber); }
 .approach-choices button:focus-visible { outline-offset: -2px; }
 .keycap { display: inline-grid; flex: 0 0 auto; place-items: center; min-width: 1.3rem; padding: 1px 3px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--muted); font: 600 .6875rem/1.1 var(--mono); vertical-align: middle; }
 .clearance-actions .keycap, .approach-vector-row .keycap { margin-inline-start: 4px; }
-.approach-speed-row { display: grid; grid-template-columns: auto minmax(0, 1fr) 3.5rem; align-items: center; gap: 7px; }
-.approach-speed-row input { width: 100%; min-width: 0; height: 22px; margin: 0; accent-color: var(--blue); cursor: pointer; }
-.approach-speed-row output { font: 600 .75rem var(--mono); text-align: right; white-space: nowrap; }
+.approach-slider-row { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) 4.25rem; align-items: center; gap: 7px; }
+.approach-slider-row input { width: 100%; min-width: 0; height: 22px; margin: 0; accent-color: var(--blue); cursor: pointer; }
+.approach-slider-row output { font: 600 .75rem var(--mono); text-align: right; white-space: nowrap; }
 .approach-vector-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; }
 .approach-vector-row .secondary-button { min-height: 30px; padding: 4px 8px; font-size: .8125rem; }
 .approach-vector-row .secondary-button[aria-pressed="true"] { border-color: var(--selection-line); background: var(--selection); color: var(--blue); }
@@ -933,6 +934,10 @@ button.pilot-alert:hover { border-color: var(--amber); }
 .economy-lease-items .economy-item-details { grid-column: 1; }
 .economy-lease-items .economy-card-metrics { grid-column: 2; grid-row: 1 / 3; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .economy-lease-items .economy-item-actions { grid-column: 2; }
+.airline-lease-details { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; }
+.airline-standing-guide { margin-top: 12px; padding: 8px 0; border-block: 1px solid var(--line-soft); }
+.airline-standing-guide summary { width: fit-content; color: var(--blue); cursor: pointer; font-size: .8125rem; font-weight: 650; }
+.airline-standing-guide ul { display: grid; gap: 5px; margin: 8px 0 0; padding-inline-start: 1.15rem; color: var(--muted); font-size: .8125rem; }
 .economy-card-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; align-self: start; }
 .economy-item-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; font-size: .875rem; }
 :is(.dialog, .airport-operations-panel) .economy-item-details { margin: 0; font-size: .8125rem; }
@@ -954,9 +959,9 @@ button.pilot-alert:hover { border-color: var(--amber); }
 .airline-market { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
 .airline-market :is(th, td) { min-width: 0; padding: 7px 9px; overflow-wrap: anywhere; }
 .airline-market thead th { background: var(--subtle); color: var(--muted); text-align: start; font-size: .75rem; font-weight: 650; }
-.airline-market thead th:first-child { width: 24%; }
+.airline-market thead th:first-child { width: 22%; }
 .airline-market thead th:nth-child(2), .airline-market thead th:nth-child(4) { width: 10%; }
-.airline-market thead th:nth-child(3) { width: 11%; }
+.airline-market thead th:nth-child(3) { width: 13%; }
 .airline-market thead th:nth-child(5), .airline-market thead th:nth-child(6) { width: 12%; }
 .airline-market thead th:last-child { width: 21%; }
 .airline-market thead small { display: block; margin-top: 2px; font-size: .6875rem; font-weight: 500; }
@@ -964,7 +969,12 @@ button.pilot-alert:hover { border-color: var(--amber); }
 .airline-market tbody tr:focus-within, .airline-market tbody tr:hover { background: var(--subtle); }
 .airline-market thead th:nth-child(n+2):nth-child(-n+6), .airline-market td[data-label] { text-align: end; }
 .airline-market td[data-label] { color: var(--text); font: 650 .8125rem var(--mono); font-variant-numeric: tabular-nums; }
-.airline-market-relationship { padding: 4px 0; font: inherit; }
+.airline-relationship-button.text-button { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 3px 0; font: inherit; }
+.airline-relationship-score { display: inline-flex; align-items: center; gap: 5px; color: var(--text); font: 650 .8125rem var(--mono); white-space: nowrap; }
+.airline-relationship-score .icon { width: 16px; height: 16px; color: var(--muted); }
+.airline-relationship-score[data-mood="happy"] .icon { color: var(--green); }
+.airline-relationship-score[data-mood="unhappy"] .icon { color: var(--red); }
+.airline-relationship-button:hover .airline-relationship-score { color: var(--blue); text-decoration: underline; }
 .airline-market td[data-tone="good"], #negotiation-impact[data-tone="good"] { color: var(--green); }
 .airline-market td[data-tone="bad"], #negotiation-impact[data-tone="bad"] { color: var(--red); }
 .airline-market-carrier { text-align: start; font-size: .875rem; }
@@ -972,6 +982,16 @@ button.pilot-alert:hover { border-color: var(--amber); }
 .airline-market-actions .economy-badge { display: inline-block; margin-inline-end: 4px; vertical-align: middle; }
 .airline-market-actions button { min-height: 29px; padding: 4px 7px; font-size: .75rem; vertical-align: middle; }
 .airline-market-actions small { font-size: .75rem; color: var(--muted); }
+.airport-campaign-budget { margin-block-start: 6px; max-width: 440px; }
+.airport-newspaper { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-block-start: 3px double var(--muted); background: var(--subtle); }
+.dialog .airport-newspaper-masthead { margin: 0; color: var(--muted); font: 650 .6875rem var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.airport-newspaper h4 { margin: 5px 0 10px; font-size: clamp(1rem, 3vw, 1.4rem); line-height: 1.18; }
+.airport-newspaper h5 { margin: 0; font-size: .8125rem; }
+.airport-newspaper-stories { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: 9px 15px; }
+.dialog .airport-newspaper-stories p { margin: 3px 0 0; color: var(--muted); font-size: .8125rem; }
+.airport-newspaper-impact { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 10px; }
+.airport-newspaper-impact [data-tone="good"] { color: var(--green); }
+.airport-newspaper-impact [data-tone="bad"] { color: var(--red); }
 .negotiation-dialog { width: min(1020px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); }
 .negotiation-dialog[open] { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; gap: 10px; }
 .negotiation-dialog:has(.negotiation-conversation:not([hidden])) { min-height: min(400px, calc(100dvh - 24px)); }
@@ -1014,6 +1034,7 @@ button.pilot-alert:hover { border-color: var(--amber); }
 .dialog .negotiation-history p { margin: 0; color: var(--text); font-size: .8125rem; }
 .negotiation-footer { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
 .negotiation-form { display: grid; flex: 1 1 260px; gap: 4px; min-width: 0; }
+.negotiation-match { grid-column: 1 / -1; justify-self: start; padding: 2px 0; font-size: .8125rem; text-align: start; }
 .negotiation-offer-controls, .negotiation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .negotiation-offer-controls input { width: 6rem; max-width: 100%; }
 .dialog .negotiation-form .panel-note { margin: 0; font-size: .75rem; }

@@ -2,6 +2,8 @@
   'use strict';
 
   const startupTimeout = 4000;
+  const pendingCallLimit = 10;
+  const priorityCallKinds = new Set(['emergency', 'collision', 'incursion']);
   const clipCacheLimit = 20;
   const kokoroPlaybackRate = 1.06;
   const kokoroTowerVoice = 'bf_emma';
@@ -93,7 +95,10 @@
       this.enabled = active;
       if (active && this.browserSupported) this.synthesis.getVoices();
       if (active) this.warmKokoro();
-      else this.stop();
+      else {
+        this.stop();
+        this.releaseKokoro();
+      }
     }
 
     setVoiceMode(mode) {
@@ -101,11 +106,12 @@
       if (nextMode === this.voiceMode) return;
       this.voiceMode = nextMode;
       if (nextMode === 'kokoro') this.warmKokoro();
-      else this.kokoroClips.clear();
+      else this.releaseKokoro();
     }
 
     setRadioEffects(enabled) {
       this.radioEffects = Boolean(enabled);
+      if (!this.radioEffects && !this.current?.usingRadioEffects) this.closeAudioContext();
     }
 
     setVolume(value) {
@@ -116,9 +122,10 @@
       else this.current?.setVolume(this.volume);
     }
 
-    async unlockAudio() {
+    async unlockAudio({ forDownload = false } = {}) {
       const AudioContext = global.AudioContext || global.webkitAudioContext;
       if (!this.enabled || !this.radioEffects || !this.kokoroSupported || !AudioContext) return false;
+      if (this.voiceMode !== 'kokoro' && !forDownload) return false;
       try {
         const context = this.audioContext ||= new AudioContext();
         if (!this.radioInput) {
@@ -158,6 +165,20 @@
       }
     }
 
+    releaseKokoro() {
+      this.kokoroClips.clear();
+      this.kokoro?.release?.();
+      this.closeAudioContext();
+    }
+
+    closeAudioContext() {
+      const context = this.audioContext;
+      this.audioContext = null;
+      this.radioInput = null;
+      this.radioGain = null;
+      if (context && context.state !== 'closed') context.close().catch(() => {});
+    }
+
     reset(entriesNewestFirst = []) {
       this.latestEntry = entriesNewestFirst[0];
       this.stop();
@@ -167,7 +188,10 @@
       if (keepNewCalls) this.queueNewCalls(entriesNewestFirst);
       else this.latestEntry = entriesNewestFirst[0];
       const interrupted = this.interrupt();
-      if (interrupted) this.queue.unshift(interrupted.entry);
+      if (interrupted) {
+        this.queue.unshift(interrupted.entry);
+        this.trimPendingCalls(interrupted.entry);
+      }
     }
 
     queueNewCalls(entriesNewestFirst) {
@@ -179,6 +203,16 @@
 
       const newCount = previousIndex === -1 ? entriesNewestFirst.length : previousIndex;
       this.queue.push(...entriesNewestFirst.slice(0, newCount).reverse());
+      this.trimPendingCalls();
+    }
+
+    trimPendingCalls(interrupted) {
+      // Drop older routine calls first while preserving the order of the remaining calls.
+      while (this.queue.length > pendingCallLimit) {
+        const oldestRoutine = this.queue.findIndex(entry => entry !== interrupted && !priorityCallKinds.has(entry.kind));
+        const oldestPriority = priorityCallKinds.has(interrupted?.kind) ? 1 : 0;
+        this.queue.splice(oldestRoutine === -1 ? oldestPriority : oldestRoutine, 1);
+      }
     }
 
     sync(entriesNewestFirst) {
@@ -197,6 +231,7 @@
       const active = this.current;
       this.current = null;
       active?.stop();
+      if (!this.radioEffects) this.closeAudioContext();
       return active;
     }
 
@@ -256,8 +291,8 @@
     prefetchKokoro() {
       const playback = this.current;
       const next = this.queue[0];
-      if (!playback?.playingKokoro || !next || playback.prefetched === next || this.kokoro.status !== 'ready') return;
-      playback.prefetched = next;
+      if (!playback?.playingKokoro || !next || playback.prefetched || this.kokoro.status !== 'ready') return;
+      playback.prefetched = true;
       this.kokoroClip(next);
     }
 
@@ -299,6 +334,7 @@
           try {
             source = this.audioContext.createMediaElementSource(audio);
             source.connect(this.radioInput);
+            playback.usingRadioEffects = true;
           } catch {
             source?.disconnect();
             source = null;

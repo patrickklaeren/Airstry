@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#00a8ff">
-  <meta name="description" content="See what changed in Airstry 0.11. Dispatch runway repair crews, use a closer airport map, choose your animation setting, and try four tower scenarios.">
-  <title>What’s changed in Airstry 0.11</title>
+  <meta name="description" content="See what changed in Airstry 0.12. Manage wake turbulence, assign arrival altitudes, route around military exercises, and run marketing campaigns on a faster radar.">
+  <title>What’s changed in Airstry 0.12</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="stylesheet" href="styles.css">
   <script>
@@ -25,22 +25,27 @@
   </header>
 
   <main class="release-shell">
-    <header class="release-hero" id="version-0-11">
+    <header class="release-hero" id="version-0-12">
       <div>
-        <p class="release-version">Version 0.11</p>
+        <p class="release-version">Version 0.12</p>
         <h1>What’s changed</h1>
-        <p class="release-intro">Dispatch a crew for runway repairs, see more detail on the airport map, and practice tower operations with four repeatable scenarios.</p>
+        <p class="release-intro">Space departures around wake turbulence, manage arrivals from every direction, and build your airport’s reputation while the radar runs more efficiently.</p>
       </div>
       <figure class="release-figure">
-        <a href="assets/releases/0.11/runway-repair-crew.png" aria-label="View the runway repair screenshot at full size">
-          <img src="assets/releases/0.11/runway-repair-crew.png" width="1440" height="900" alt="A repair vehicle working on a closed runway at Heathrow with the remaining closure time shown on the radar">
+        <a href="assets/releases/0.12/military-airspace.png" aria-label="View the military exercise screenshot at full size">
+          <img src="assets/releases/0.12/military-airspace.png" width="1440" height="900" alt="The Heathrow radar showing a temporary military exercise area and an arriving aircraft">
         </a>
-        <figcaption>The radar marks the closed runway, the repair vehicle, and the time until the crew clears.</figcaption>
+        <figcaption>Select the military exercise alert to find the restricted area and vector arrivals around it.</figcaption>
       </figure>
     </header>
 
     <div class="release-layout">
       <nav class="release-nav" aria-label="On this page">
+        <a href="#flight-control-0-12">Flight control</a>
+        <a href="#airspace-0-12">Airspace and handoffs</a>
+        <a href="#airline-marketing-0-12">Airline contracts and marketing</a>
+        <a href="#tower-performance-0-12">Radar and radio performance</a>
+        <a href="#version-0-11">Version 0.11</a>
         <a href="#timed-runway-repairs">Runway repair crews</a>
         <a href="#radar-scale">Closer airport map</a>
         <a href="#animation-controls">Animation controls</a>
@@ -58,6 +63,53 @@
       </nav>
 
       <article class="release-notes" aria-label="Airstry release notes">
+        <section id="flight-control-0-12" aria-labelledby="flight-control-0-12-title">
+          <h2 id="flight-control-0-12-title">Space departures and manage arrival altitudes</h2>
+          <ul>
+            <li>Closely spaced departures on the same runway can encounter wake turbulence. The advisory shows how long to wait based on both aircraft classes. Affected pilots report turbulence and climb more slowly until clear.</li>
+            <li>Aircraft turn smoothly along mapped taxiways. Arrivals enter from all directions, and off-axis Direct approaches use a shorter join to final.</li>
+            <li>Assign an arrival an altitude from 1,000 to 10,000 feet alongside its speed. Climbs and descents are gradual. Aircraft go around if they are too high to land, and can be cleared again once they have climbed clear of the missed approach runway.</li>
+            <li>After a runway reopens, a landing clearance takes a holding arrival direct to final. <strong>Clear takeoff</strong> resumes a held departure’s assigned taxi route and authorizes takeoff at the holding point. <kbd>Space</kbd> still works as <strong>Resume taxi</strong> for a held departure.</li>
+          </ul>
+        </section>
+
+        <section id="airspace-0-12" aria-labelledby="airspace-0-12-title">
+          <h2 id="airspace-0-12-title">Route arrivals around military exercises</h2>
+          <ul>
+            <li>Military exercises temporarily restrict part of the airspace away from the airport. Select the exercise alert to locate it on radar, then vector arrivals around it. A cleared arrival can go around if its route conflicts with the area.</li>
+            <li>Aircraft stay on radar for 32 simulated seconds after handoff. Under <strong>Settings → Advanced gameplay → Ambient traffic</strong>, choose Off, Low, Normal, or High for passing traffic.</li>
+          </ul>
+        </section>
+
+        <section id="airline-marketing-0-12" aria-labelledby="airline-marketing-0-12-title">
+          <h2 id="airline-marketing-0-12-title">Improve airline relationships and run campaigns</h2>
+          <ul>
+            <li><strong>Airport → Airline contracts</strong> shows a happy, neutral, or unhappy face alongside each relationship score. Open the score to view its history, or use the standing guide to see how to improve it.</li>
+            <li>During negotiations, fill the offer field with the airline’s counteroffer plus 10 percentage points, up to the bid limit. Review the offer and walk-away risk before sending.</li>
+            <li>In <strong>Manage airport</strong>, set a marketing budget from $1,000 to $150,000. The chance of a positive reception rises from 33% to 66%, and any campaign can hurt reputation. The newspaper shows how local residents and the wider public reacted and how the airport and its airline relationships changed. The expense appears in <strong>Finances</strong>, and the next campaign becomes available after five minutes of live tower time.</li>
+          </ul>
+        </section>
+
+        <section id="tower-performance-0-12" aria-labelledby="tower-performance-0-12-title">
+          <h2 id="tower-performance-0-12-title">Less radar and radio work during long sessions</h2>
+          <ul>
+            <li>The radar reuses aircraft label measurements, redraws less often when idle, and releases map and weather buffers when you leave the view. The street map keeps a smaller tile cache, and collision forecasts refresh less frequently.</li>
+            <li>When spoken radio falls behind, urgent calls take priority and older routine audio can be dropped. Recent calls remain visible in the radio log. Kokoro releases its voice model after a minute of inactivity and loads it again on the next call.</li>
+          </ul>
+        </section>
+
+        <section id="version-0-11" aria-labelledby="tower-operations-release-title">
+          <p class="release-version">Version 0.11</p>
+          <h2 id="tower-operations-release-title">Runway repair crews and tower scenarios</h2>
+          <p>Dispatch a crew for runway repairs, see more detail on the airport map, and practice tower operations with four repeatable scenarios.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.11/runway-repair-crew.png" aria-label="View the runway repair screenshot at full size">
+              <img src="assets/releases/0.11/runway-repair-crew.png" width="1440" height="900" loading="lazy" alt="A repair vehicle working on a closed runway at Heathrow with the remaining closure time shown on the radar">
+            </a>
+            <figcaption>The radar marks the closed runway, the repair vehicle, and the time until the crew clears.</figcaption>
+          </figure>
+        </section>
+
         <section id="timed-runway-repairs" aria-labelledby="timed-runway-repairs-title">
           <h2 id="timed-runway-repairs-title">Dispatch a runway repair crew</h2>
           <ul>

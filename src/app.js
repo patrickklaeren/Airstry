@@ -31,7 +31,8 @@
     "openmap-background", "geography-layer", "map-status", "map-attribution", "fullscreen-toggle", "tower-sidebar", "tower-operations", "traffic-panel",
     "zoom-in", "zoom-out", "reset-map", "active-count", "traffic-filters",
     "flight-list", "clearance-callsign", "clearance-description", "clearance-actions", "taxi-target-announcement",
-    "approach-options", "approach-choices", "approach-speed", "approach-speed-value", "approach-vector", "approach-vector-hint",
+    "approach-options", "approach-choices", "approach-speed", "approach-speed-value",
+    "approach-altitude", "approach-altitude-value", "approach-vector", "approach-vector-hint",
     "approach-runway", "approach-runway-row", "handled-count", "collision-count", "collision-mode", "collision-mode-note",
     "airport-stats-panel", "airport-stats-balance", "airport-stats-contracts", "airport-stats-stars", "airport-stats-reputation", "airport-stats-transactions", "airport-stats-empty",
     "airport-stats-cycle-interval", "airport-stats-income-label", "airport-stats-cycle-income", "airport-stats-cycle-expenses",
@@ -40,6 +41,7 @@
     "airport-capacity-terminals", "airport-capacity-parking", "airport-capacity-rent", "airport-capacity-impact",
     "incursion-count", "incident-rate", "emergency-alert", "emergency-alert-text",
     "airport-incident-rate", "touch-and-go", "airport-incident-alert", "airport-incident-alert-text", "airport-incident-countdown", "airport-incident-announcement",
+    "ambient-traffic", "military-exercise-alert", "military-exercise-text",
     "airport-incident-detail", "airport-incident-focus",
     "operations-tool", "operations-summary", "snow-plow-order", "snow-plow-status", "snow-plow-error", "runway-snow-list",
     "snow-runway-alert", "snow-runway-alert-text", "snow-runway-countdown", "snow-runway-announcement",
@@ -76,6 +78,10 @@
     "airport-tool", "airport-management-dialog", "airport-heading", "airport-balance", "airport-runways", "airport-investments",
     "airport-contracts", "airport-offers", "airport-feedback", "airport-lease-capacity", "clearance-ground-timer", "runway-condition-note",
     "airport-reputation", "airport-reputation-meter", "airport-bids-button", "airport-offers-title",
+    "airport-campaign-start", "airport-campaign-availability", "airport-campaign-paper", "airport-campaign-headline",
+    "airport-campaign-budget", "airport-campaign-budget-value", "airport-campaign-chance", "airport-campaign-spend",
+    "airport-campaign-local", "airport-campaign-public", "airport-campaign-reputation", "airport-campaign-airlines",
+    "airline-standing-capacity",
     "airline-relationship-dialog", "airline-relationship-name", "airline-relationship-score", "airline-relationship-history",
     "airline-relationship-empty",
     ...["airport-operating", "finance-forecast"].flatMap(prefix => ["net", "interval", "gates", "shops", "wages", "note"]
@@ -84,7 +90,7 @@
     "negotiation-status", "negotiation-wait", "negotiation-history", "negotiation-terms", "negotiation-terms-title",
     "negotiation-payment-interval", "negotiation-rent", "negotiation-term", "negotiation-gross", "negotiation-fee", "negotiation-net",
     "negotiation-impact", "negotiation-risk",
-    "negotiation-form", "negotiation-offer", "negotiation-offer-hint", "negotiation-send", "negotiation-accept",
+    "negotiation-form", "negotiation-offer", "negotiation-offer-hint", "negotiation-send", "negotiation-accept", "negotiation-match-plus-ten",
     "negotiation-withdraw", "negotiation-close", "negotiation-result", "negotiation-result-title", "negotiation-result-detail", "negotiation-done",
     ...labelTypes.flatMap(type => [`label-size-${type}`, `label-size-${type}-value`])
   ].map(id => [id, byId(id)]));
@@ -133,7 +139,7 @@
     "1": ["direct-land"], "2": ["approach", "base"], "3": ["approach", "downwind"],
     "4": ["approach", "holding"]
   };
-  const nonButtonClearances = new Set(["approach", "approach-speed", "arrival-runway", "vector", "taxi"]);
+  const nonButtonClearances = new Set(["approach", "approach-speed", "approach-altitude", "arrival-runway", "vector", "taxi"]);
   const nextClearances = {
     "at-gate": "pushback", "taxi-held": "resume-taxi", "taxiing-out": "takeoff", "holding-short": "takeoff",
     "lined-up": "takeoff",
@@ -165,6 +171,8 @@
   const incidentRateStorageKey = "airstry-incident-rate";
   const cinematicIncidentsStorageKey = "airstry-cinematic-aircraft-incidents";
   const airportIncidentRateStorageKey = "airstry-airport-incident-rate";
+  const ambientTrafficStorageKey = "airstry-ambient-traffic";
+  const ambientTrafficLevels = new Set(["off", "low", "normal", "high"]);
   const touchAndGoStorageKey = "airstry-touch-and-go";
   const schedulePriorityStorageKey = "airstry-schedule-priority";
   const incidentRates = new Set(["off", "low", "medium", "high"]);
@@ -207,6 +215,7 @@
   let selectedFlightId;
   let vectorFlightId;
   let lastApproachSpeed;
+  let lastApproachAltitude;
   let filter = "all";
   let prioritiseSchedule = savedSchedulePriority();
   let cinematicAircraftIncidents = savedCinematicAircraftIncidents();
@@ -238,6 +247,9 @@
   let weatherEdit;
   let lastFrame = 0;
   let lastHud = 0;
+  let lastRadarFrame = 0;
+  let nextRadarFrame = 0;
+  let radarFrameInterval = 0;
   let preferredRadioVoiceMode = "device";
   let kokoroRemoved = false;
   let negotiationView;
@@ -706,7 +718,9 @@
   function startAirport(airport, options, mapDisplay) {
     const saveTransfer = options.transferProfile && hasSavedProfile;
     const nextProgression = saveTransfer ? new window.AirstryProgression(progression.profile, saveProfile) : progression;
-    const nextSimulation = new window.AirstrySimulation(airport, { ...options, progression: nextProgression });
+    const nextSimulation = new window.AirstrySimulation(airport, {
+      ambientTraffic: savedAmbientTraffic(), ...options, progression: nextProgression
+    });
     if (saveTransfer && savedAirportCode !== airport.icao) {
       renderTransferNote("The transfer could not be saved. Your current assignment is still active.");
       return;
@@ -775,6 +789,7 @@
 
   function showTowerWindow() {
     controls["main-menu"].hidden = true;
+    menuMap.releaseBuffers();
     controls.tower.hidden = false;
     controls["session-nav"].hidden = false;
     controls["session-controls"].hidden = false;
@@ -813,6 +828,9 @@
     controls["collision-replay-dialog"].close();
     hideTutorialGuide();
     controls.tower.hidden = true;
+    map.releaseBuffers();
+    basemap.releaseBuffers();
+    weatherEffects.releaseBuffers();
     updateCinematicIncident(null);
     syncMusicPause(false);
     controls["session-nav"].hidden = true;
@@ -1104,6 +1122,9 @@
     for (const button of controls["airport-incident-rate"].children) {
       button.setAttribute("aria-pressed", button.dataset.incidentRate === state.airportIncidentRate);
     }
+    for (const button of controls["ambient-traffic"].children) {
+      button.setAttribute("aria-pressed", button.dataset.ambientTraffic === state.ambientTraffic);
+    }
     for (const button of controls["touch-and-go"].children) {
       button.setAttribute("aria-pressed", button.dataset.touchAndGo === (state.touchAndGoEnabled ? "on" : "off"));
     }
@@ -1283,6 +1304,16 @@
     return "low";
   }
 
+  function savedAmbientTraffic() {
+    try {
+      const level = localStorage.getItem(ambientTrafficStorageKey);
+      if (ambientTrafficLevels.has(level)) return level;
+    } catch {
+      // The default applies when browser storage is unavailable.
+    }
+    return "normal";
+  }
+
   function savedCinematicAircraftIncidents() {
     try {
       return localStorage.getItem(cinematicIncidentsStorageKey) === "true";
@@ -1459,6 +1490,7 @@
     if (flight.emergency || flight.response) return "emergency";
     if (flight.missedApproachReason) return "missed";
     if (hasRejectedTakeoff(flight)) return "rejected";
+    if (flight.wakeEncounter) return "hold";
     if (flight.taxiFollowing || ["holding-short", "lined-up", "runway-exit", "taxi-held", "at-taxi-point"].includes(flight.status)) return "hold";
     if (flight.status === "approaching" && flight.approachMode === "holding") return "hold";
     if (approachStatuses.has(flight.status)) return "arrival";
@@ -1478,6 +1510,7 @@
     if (flight.status === "diverting") return "Emergency diversion";
     if (flight.emergency) return "Emergency";
     if (flight.missedApproachReason) return "Missed approach";
+    if (flight.wakeEncounter) return "Wake turbulence";
     if (flight.taxiFollowing) return flight.speed === 0 ? "Waiting for traffic" : "Taxi queue";
     if (flight.status === "holding-short" && flight.route.length) return "Departure queue";
     if (flight.touchAndGoActive) return "Touch-and-go";
@@ -1677,7 +1710,7 @@
         if (flight.approachMode === "circuit") return `Flying the circuit for runway ${runway}. ${requested} Clear each pass separately.`;
         return `${requested} Choose an approach for runway ${runway} and clear the next touch-and-go.`;
       }
-      if (flight.approachMode === "holding") return "Holding pattern assigned. Choose another approach to leave the pattern.";
+      if (flight.approachMode === "holding") return "In the holding pattern. Clear to land to join final, or assign another approach.";
       if (flight.landingCleared) return `Cleared to land on runway ${runway}. The aircraft will follow its assigned approach.`;
       if (flight.approachMode === "inbound") return `Inbound for runway ${runway}, maintaining heading.`;
       if (flight.approachMode === "vector") return `Awaiting approach clearance for runway ${runway}.`;
@@ -1766,6 +1799,13 @@
     speed.setAttribute("aria-valuetext", `${speed.value} knots`);
   }
 
+  function showApproachAltitude() {
+    const input = controls["approach-altitude"];
+    const altitude = localNumbers.format(Number(input.value));
+    setText("approach-altitude-value", `${altitude} ft`);
+    input.setAttribute("aria-valuetext", `${altitude} feet`);
+  }
+
   function renderVectorStatus(flight) {
     const drawing = Boolean(vectorFlightId && vectorFlightId === flight?.id);
     const button = controls["approach-vector"];
@@ -1798,6 +1838,7 @@
     controls["approach-options"].hidden = !enabled;
     if (!enabled) {
       lastApproachSpeed = undefined;
+      lastApproachAltitude = undefined;
       return;
     }
     const canAssignRunway = actions.some(action => action.id === "arrival-runway" && action.enabled);
@@ -1822,6 +1863,19 @@
       speed.step = step;
       speed.value = target;
       showApproachSpeed();
+    }
+    const altitude = controls["approach-altitude"];
+    altitude.disabled = !actions.some(action => action.id === "approach-altitude" && action.enabled);
+    const range = simulation.approachAltitudeRange();
+    const altitudeTarget = simulation.approachAltitudeTarget(flight);
+    const altitudeState = `${flight.id}/${altitudeTarget}`;
+    if (lastApproachAltitude !== altitudeState) {
+      lastApproachAltitude = altitudeState;
+      altitude.min = range.min;
+      altitude.max = range.max;
+      altitude.step = range.step;
+      altitude.value = altitudeTarget;
+      showApproachAltitude();
     }
     renderVectorStatus(flight);
   }
@@ -1881,7 +1935,7 @@
   function issueSelectedCommand(command, details) {
     if (!selectedFlightId || controls.tower.hidden || isTowerSuspended()) return false;
     if (!issueCommand(selectedFlightId, command, details)) return false;
-    if (command !== "approach-speed") map.cancelVector();
+    if (command !== "approach-speed" && command !== "approach-altitude") map.cancelVector();
     renderHud(simulation.getState());
     return true;
   }
@@ -1950,10 +2004,17 @@
     renderFlightDeadline(controls["clearance-ground-timer"], flight, state.elapsed);
     const obstruction = flight?.direction === "arrival" && approachStatuses.has(flight.status)
       ? occupied.get(flight.runway) : null;
-    controls["clearance-runway-advisory"].hidden = !obstruction;
-    setText("clearance-runway-advisory", obstruction
-      ? `Runway ${flight.runway} is occupied by ${obstruction.callsign}. Landing while occupied will cause a collision.` : "");
     const actions = flight ? simulation.getActions(flight.id) : [];
+    const checkingWake = actions.some(action => ["takeoff", "cancel-takeoff"].includes(action.id)) || flight?.status === "taking-off";
+    const wake = checkingWake ? simulation.departureWakeAdvisory(flight) : null;
+    const encounter = flight?.wakeEncounter;
+    const advisory = controls["clearance-runway-advisory"];
+    advisory.hidden = !obstruction && !wake && !encounter;
+    advisory.dataset.tone = obstruction ? "collision" : "wake";
+    setText("clearance-runway-advisory", obstruction
+      ? `Runway ${flight.runway} is occupied by ${obstruction.callsign}. Landing while occupied will cause a collision.`
+      : encounter ? `Wake turbulence from ${encounter.callsign}. Climb rate reduced for ${Math.ceil(encounter.until - state.elapsed)} s.`
+        : wake ? `Wake caution after ${wake.callsign} (${wake.aircraftClass}). Allow ${Math.ceil(wake.secondsLeft)} s before liftoff.` : "");
     renderApproachOptions(flight, actions, state);
     const canTaxi = actions.some(action => action.id === "taxi" && action.enabled);
     const hasTaxiTarget = renderTaxiTargets(canTaxi ? flight.id : undefined, state.activeRunways.departure) > 0;
@@ -1978,11 +2039,12 @@
       ? document.activeElement.dataset.command : null;
     const buttons = actions.filter(action => !nonButtonClearances.has(action.id)).map(action => {
       const primary = !["go-around", "hold-taxi", "cancel-takeoff"].includes(action.id)
+        && (action.id !== "takeoff" || flight.status !== "taxi-held")
         && (action.id !== "taxi-in" || flight.direction === "arrival");
       const button = makeElement("button", primary ? "primary-button" : "secondary-button", action.label);
       button.type = "button";
       button.dataset.command = action.id;
-      if (action.id === "land") button.setAttribute("aria-describedby", "clearance-runway-advisory");
+      if (action.id === "land" || action.id === "takeoff") button.setAttribute("aria-describedby", "clearance-runway-advisory");
       if (action.id === "go-around" || action.id === "hold-taxi") {
         button.setAttribute("aria-keyshortcuts", "F");
         const key = makeElement("kbd", "keycap", "F");
@@ -2135,11 +2197,12 @@
   }
 
   async function downloadKokoro() {
-    radioSpeech.unlockAudio();
+    radioSpeech.unlockAudio({ forDownload: true });
     kokoroRemoved = false;
     try {
       await kokoro.download();
     } catch {
+      radioSpeech.closeAudioContext();
       // The download status provides the error and retry control.
     }
     if (kokoro.status === "ready") {
@@ -2339,6 +2402,14 @@
       ? `${incident.title}.${location} Taxiing, takeoffs and landings are on hold.` : "");
     if (vehicle && incident !== lastAirportIncident && !state.gameOver && !cinematicFlight) focusAirportIncident(incident);
     lastAirportIncident = incident;
+  }
+
+  function renderMilitaryExercise(state) {
+    const exercise = state.militaryExercise;
+    controls["military-exercise-alert"].hidden = !exercise;
+    if (!exercise) return;
+    const seconds = Math.max(0, Math.ceil(exercise.endsAt - state.elapsed));
+    setText("military-exercise-text", `Military exercise · ${exercise.sector} · ${seconds}s`);
   }
 
   function focusAirportIncident(incident) {
@@ -2738,9 +2809,22 @@
     return button;
   }
 
-  function airlineRelationshipButton(airline, label) {
-    const button = economyButton(label, "relationship", airline.key);
-    button.setAttribute("aria-label", `Relationship history for ${airline.name}, ${airline.reputation} out of 100`);
+  function airlineRelationshipScore(reputation) {
+    const mood = reputation >= 70 ? "happy" : reputation < 45 ? "unhappy" : "neutral";
+    const score = makeElement("span", "airline-relationship-score");
+    score.dataset.mood = mood;
+    score.title = { happy: "Good relationship", neutral: "Neutral relationship", unhappy: "Strained relationship" }[mood];
+    score.append(makeIcon(`relationship-${mood}`), makeElement("span", "", `${reputation} / 100`));
+    return score;
+  }
+
+  function airlineRelationshipButton(airline, showLabel = false) {
+    const score = airlineRelationshipScore(airline.reputation);
+    const button = economyButton("", "relationship", airline.key);
+    button.className = "text-button airline-relationship-button";
+    if (showLabel) button.append(makeElement("span", "", "Relationship"));
+    button.append(score);
+    button.setAttribute("aria-label", `Relationship history for ${airline.name}. ${score.title}, ${airline.reputation} out of 100`);
     button.setAttribute("aria-haspopup", "dialog");
     button.setAttribute("aria-controls", "airline-relationship-dialog");
     return button;
@@ -2750,7 +2834,7 @@
     const airline = progression.snapshot(icao)?.airlines.find(item => item.key === key);
     if (!airline) return;
     setText("airline-relationship-name", `${airline.name} · ${airline.prefix}`);
-    setText("airline-relationship-score", `${airline.reputation} / 100`);
+    controls["airline-relationship-score"].replaceChildren(airlineRelationshipScore(airline.reputation));
     const changes = [...(airline.relationshipHistory ?? [])].reverse();
     controls["airline-relationship-empty"].hidden = Boolean(changes.length);
     controls["airline-relationship-history"].replaceChildren(...changes.map(({ time, before, after, reason }) => {
@@ -2805,9 +2889,7 @@
       }
     }
     const relationship = metric("Relationship", "");
-    const relationshipButton = airlineRelationshipButton(airline, `${airline.reputation} / 100`);
-    relationshipButton.className = "text-button airline-market-relationship";
-    relationship.append(relationshipButton);
+    relationship.append(airlineRelationshipButton(airline));
     row.append(carrier, metric("Standing", `${airline.standing} / 100`), relationship,
       metric("Airport impact", reputationImpact(airline.airportImpact), impactTone(airline.airportImpact)),
       metric(`Rent / ${snapshot.paymentInterval / 60} min`, money.format(quote.rent)), metric("Net per term", money.format(quote.net)), actions);
@@ -2842,12 +2924,78 @@
     staff.actions.append(economyButton(`Hire crew · ${money.format(snapshot.staffPrice)}`, "staff", "",
       snapshot.staff >= snapshot.maxStaff || balance < snapshot.staffPrice));
     controls["airport-investments"].replaceChildren(shop.item, staff.item);
+    renderAirportMarketing(snapshot.marketing);
+  }
+
+  function renderMarketingBudget() {
+    const input = controls["airport-campaign-budget"];
+    const budget = input.valueAsNumber;
+    const { reason, cooldownRemaining, positiveChance } = progression.quoteMarketingCampaign(simulation.getState().airport.icao, budget);
+    const amount = money.format(budget);
+    input.setAttribute("aria-valuetext", amount);
+    setText("airport-campaign-budget-value", amount);
+    const chance = Math.round(positiveChance * 100);
+    setText("airport-campaign-chance", `${chance}% chance of a positive reception. A campaign can hurt reputation.`);
+    controls["airport-campaign-start"].disabled = Boolean(reason);
+    const availability = cooldownRemaining > 0
+      ? `Next campaign in ${formatElapsed(Math.ceil(cooldownRemaining))} of live tower time.` : reason;
+    controls["airport-campaign-availability"].hidden = !availability;
+    setText("airport-campaign-availability", availability);
+  }
+
+  function renderAirportMarketing({ latest }) {
+    renderMarketingBudget();
+    controls["airport-campaign-paper"].hidden = !latest;
+    if (!latest) return;
+
+    const local = {
+      positive: "Nearby businesses praised the airport’s plans for more travel and trade.",
+      mixed: "Neighbours welcomed the news but want more details about future flights.",
+      negative: "Residents criticised the campaign over noise and traffic near the airport."
+    };
+    const publicResponse = {
+      positive: "Travellers welcomed the campaign and said they would recommend the airport.",
+      mixed: "Travellers said they would wait to see how the airport performs on their next trip.",
+      negative: "Travellers questioned whether the campaign reflected their experience at the airport."
+    };
+    const { airportChange, airlineChange, affectedAirlines } = latest;
+    const positive = Number(latest.local === "positive") + Number(latest.publicResponse === "positive");
+    const negative = Number(latest.local === "negative") + Number(latest.publicResponse === "negative");
+    setText("airport-campaign-headline", positive > negative ? "Airport campaign lands well"
+      : positive < negative ? "Airport campaign draws criticism" : "Airport campaign gets a mixed reception");
+    setText("airport-campaign-local", local[latest.local]);
+    setText("airport-campaign-public", publicResponse[latest.publicResponse]);
+    setText("airport-campaign-spend", money.format(latest.budget));
+    setText("airport-campaign-reputation", reputationImpact(airportChange));
+    setText("airport-campaign-airlines", affectedAirlines > 1 ? `Up to ${reputationImpact(airlineChange)} · ${affectedAirlines} airlines`
+      : reputationImpact(airlineChange));
+    controls["airport-campaign-reputation"].dataset.tone = impactTone(airportChange);
+    controls["airport-campaign-airlines"].dataset.tone = impactTone(airlineChange);
+  }
+
+  function startAirportMarketing() {
+    const budget = controls["airport-campaign-budget"].valueAsNumber;
+    const result = progression.startMarketingCampaign(simulation.getState().airport.icao, budget);
+    if (!result.ok) {
+      showEconomyFeedback("airport-feedback", result);
+      return;
+    }
+    controls["airport-feedback"].hidden = true;
+    renderAirportManagement();
+    renderHud(simulation.getState());
+    const paper = controls["airport-campaign-paper"];
+    if (!animationsReduced()) paper.animate([
+      { opacity: 0.4, transform: "translateY(8px) rotate(-1.5deg) scale(.98)" },
+      { opacity: 1, transform: "none" }
+    ], { duration: 420, easing: "ease-out" });
+    controls["airport-campaign-headline"].focus();
   }
 
   function renderAirlineContracts() {
     const snapshot = progression.snapshot(simulation.getState().airport.icao);
     const { balance } = progression.profile;
     const interval = snapshot.paymentInterval / 60;
+    controls["airline-standing-capacity"].hidden = !snapshot.capacity;
     setText("airport-lease-capacity", snapshot.leaseCapacity ? `${snapshot.activeContracts} of ${snapshot.leaseCapacity} airline leases active` : "");
     const contracts = [];
     const offers = [];
@@ -2856,13 +3004,13 @@
         offers.push(airlineMarketRow(snapshot, airline, balance));
         continue;
       }
-      const reputation = `Relationship ${airline.reputation} / 100`;
       const title = `${airline.name} · ${airline.prefix}`;
       const continuing = airline.negotiation && airline.negotiation.status !== "walked";
       const { rent, remaining, nextPaymentIn, remainingRevenue, renewal } = airline.contract;
-      const { item, actions } = economyItem(title,
-        `${reputation} · Next payment ${formatElapsed(Math.ceil(nextPaymentIn))} · Expires ${formatElapsed(Math.ceil(remaining))}`,
-        renewal ? "Renewal signed" : continuing ? "In talks" : "Active");
+      const { item, actions, details } = economyItem(title, "", renewal ? "Renewal signed" : continuing ? "In talks" : "Active");
+      details.classList.add("airline-lease-details");
+      details.append(airlineRelationshipButton(airline, true), makeElement("span", "",
+        `Next payment ${formatElapsed(Math.ceil(nextPaymentIn))} · Expires ${formatElapsed(Math.ceil(remaining))}`));
       actions.before(economyMetrics([[`Rent / ${interval} min`, money.format(rent)], ["Remaining gate rent", money.format(remainingRevenue)],
         ["Carrier standing", `${airline.standing} / 100`]]));
       if (renewal) {
@@ -2874,7 +3022,6 @@
       } else {
         actions.append(airlineAction(airline, continuing ? "Continue talks" : "Negotiate renewal", "renew", !continuing && balance < airline.renewFee));
       }
-      actions.append(airlineRelationshipButton(airline, "Relationship history"));
       contracts.push(item);
     }
     controls["airport-contracts"].replaceChildren(...(contracts.length ? contracts : [makeElement("li", "economy-empty", "No active gate leases.")]));
@@ -3173,6 +3320,14 @@
     controls["negotiation-form"].hidden = !canCounter && !waiting;
     controls["negotiation-offer"].disabled = waiting || !canCounter;
     controls["negotiation-send"].disabled = waiting || !canCounter;
+    const shortcut = controls["negotiation-match-plus-ten"];
+    shortcut.hidden = waiting || !canCounter || talk?.status !== "counter";
+    if (!shortcut.hidden) {
+      const requested = talk.airlinePercent + 10;
+      const percent = Math.min(snapshot.bidMaxPercent, requested);
+      shortcut.dataset.percent = percent;
+      setText("negotiation-match-plus-ten", `Use ${percent}% (counteroffer +10 pts${percent < requested ? ", capped" : ""})`);
+    }
     setText("negotiation-send", waiting ? "Waiting for reply…" : talk ? "Send counteroffer" : "Send opening offer");
     controls["negotiation-accept"].hidden = !talk || !!signed || ended;
     controls["negotiation-accept"].disabled = waiting;
@@ -3291,6 +3446,7 @@
     renderRadio(state);
     renderCollisionAlert(state);
     renderAirportIncident(state);
+    renderMilitaryExercise(state);
     renderSnowOperations(state);
     renderDebrisOperations(state);
     renderRunwayMaintenance(state);
@@ -3570,6 +3726,9 @@
     setupForecast = undefined;
     setupDemo = undefined;
     setupWeatherEffects.reset();
+    setupMap.releaseBuffers();
+    setupBasemap.releaseBuffers();
+    setupWeatherEffects.releaseBuffers();
   }
 
   function cancelNewGameSetup() {
@@ -3836,6 +3995,8 @@
       };
       showAirportResult(actions[economyAction]());
     });
+    controls["airport-campaign-budget"].addEventListener("input", renderMarketingBudget);
+    controls["airport-campaign-start"].addEventListener("click", startAirportMarketing);
     const negotiationDialog = controls["negotiation-dialog"];
     negotiationDialog.addEventListener("close", restoreAirportContracts);
     controls["negotiation-close"].addEventListener("click", () => negotiationDialog.close());
@@ -3845,6 +4006,15 @@
     controls["negotiation-form"].addEventListener("submit", event => {
       event.preventDefault();
       submitNegotiationOffer();
+    });
+    controls["negotiation-match-plus-ten"].addEventListener("click", () => {
+      const shortcut = controls["negotiation-match-plus-ten"];
+      if (shortcut.hidden) return;
+      const offer = controls["negotiation-offer"];
+      offer.value = shortcut.dataset.percent;
+      const { snapshot, airline } = negotiationData();
+      renderNegotiationQuote(snapshot, airline, airline.negotiation);
+      offer.focus();
     });
     controls["negotiation-offer"].addEventListener("input", () => {
       const { snapshot, airline } = negotiationData();
@@ -4085,6 +4255,10 @@
       const incident = simulation?.getState().airportIncident;
       if (incident?.vehicle) focusAirportIncident(incident);
     });
+    controls["military-exercise-alert"].addEventListener("click", () => {
+      const exercise = simulation?.getState().militaryExercise;
+      if (exercise) map.focusMilitaryExercise(exercise);
+    });
     bindProgressionControls();
     bindTutorialControls();
     const operations = controls["operations-tool"];
@@ -4245,6 +4419,7 @@
     });
     replayDialog.addEventListener("close", () => {
       collisionReplay = undefined;
+      collisionReplayMap.releaseBuffers();
       if (!simulation || controls.tower.hidden) return;
       const state = simulation.getState();
       syncMusicPause(state.paused);
@@ -4346,6 +4521,16 @@
       saveIncidentRate(rate, airportIncidentRateStorageKey);
       renderHud(simulation.getState());
     });
+    controls["ambient-traffic"].addEventListener("click", event => {
+      const level = event.target.closest("button")?.dataset.ambientTraffic;
+      if (!simulation.setAmbientTraffic(level)) return;
+      try {
+        localStorage.setItem(ambientTrafficStorageKey, level);
+      } catch {
+        // The selected level still applies for the current game.
+      }
+      renderTransport(simulation.getState());
+    });
     controls["touch-and-go"].addEventListener("click", event => {
       const setting = event.target.closest("button")?.dataset.touchAndGo;
       if (!setting) return;
@@ -4387,6 +4572,12 @@
     controls["approach-speed"].addEventListener("change", event => {
       if (issueSelectedCommand("approach-speed", Number(event.target.value))) return;
       lastApproachSpeed = undefined;
+      if (simulation) renderClearance(simulation.getState());
+    });
+    controls["approach-altitude"].addEventListener("input", showApproachAltitude);
+    controls["approach-altitude"].addEventListener("change", event => {
+      if (issueSelectedCommand("approach-altitude", Number(event.target.value))) return;
+      lastApproachAltitude = undefined;
       if (simulation) renderClearance(simulation.getState());
     });
     controls["approach-vector"].addEventListener("click", toggleVectorDrawing);
@@ -4457,7 +4648,19 @@
       const frozen = suspended || state.gameOver;
       if (frozen || vectorFlightId) cameraKeys.clear();
       else if (cameraKeys.size && delta > 0) panCamera(delta);
-      renderGameMap(state, frozen ? 0 : delta, frozen);
+      const interactive = !frozen && (!state.paused || cameraKeys.size || vectorFlightId || map.cameraInTransit);
+      const revealingCollision = state.gameOver && now < gameOverRevealAt;
+      const interval = interactive || revealingCollision ? 1000 / 60 : 1000 / 20;
+      const rateChanged = interval !== radarFrameInterval;
+      if (rateChanged || now + 0.5 >= nextRadarFrame) {
+        const radarDelta = rateChanged || !lastRadarFrame ? delta : Math.min((now - lastRadarFrame) / 1000, 0.15);
+        renderGameMap(state, frozen ? 0 : radarDelta, frozen);
+        // Keep the planned cadence through small swings in browser frame timing.
+        const followingFrame = nextRadarFrame + interval;
+        nextRadarFrame = rateChanged || followingFrame <= now ? now + interval : followingFrame;
+        lastRadarFrame = now;
+        radarFrameInterval = interval;
+      }
       if (state.gameOver && now >= gameOverRevealAt && !controls["game-over-dialog"].open) showGameOver(state);
     }
     requestAnimationFrame(animate);

@@ -63,6 +63,10 @@
     <symbol id="i-land" viewBox="0 0 24 24"><path d="M4 19h16M4 8l2.4 4.5 10.7 4a1.6 1.6 0 0 0 1.1-3l-4.8-1.8-2-4.1-2.1-.7.7 3.6-2.7-1-1-1.7Z"/></symbol>
     <symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 8h12a2 2 0 1 0-2-2m-10 6h16a2 2 0 1 0-2-2M3 16h10a2 2 0 1 1-2 2"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-relationship-happy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 10h.1m6.8 0h.1M8.5 14a4 4 0 0 0 7 0"/></symbol>
+    <symbol id="i-relationship-neutral" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 10h.1m6.8 0h.1M9 15h6"/></symbol>
+    <symbol id="i-relationship-unhappy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 10h.1m6.8 0h.1M8.5 16a4 4 0 0 1 7 0"/></symbol>
+    <symbol id="i-newspaper" viewBox="0 0 24 24"><path d="M6 5h14v14H6a2 2 0 0 1-2-2V8h2m0-3v11a1.5 1.5 0 0 1-1.5 1.5M9 8h4v4H9zm7 0h1m-1 4h1m-8 4h8"/></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.5 6.3-.9Z"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></symbol>
@@ -308,7 +312,7 @@
         </div>
       </div>
       <nav class="menu-project-links" aria-label="Airstry project">
-        <a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.11 (opens in a new tab)">What’s changed <span class="airport-code">v0.11</span> <span aria-hidden="true">↗</span></a>
+        <a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.12 (opens in a new tab)">What’s changed <span class="airport-code">v0.12</span> <span aria-hidden="true">↗</span></a>
         <a id="source-link" href="https://github.com/patrickklaeren/Airstry" target="_blank" rel="noopener" aria-label="Open source on GitHub (opens in a new tab)">Open source on GitHub <span aria-hidden="true">↗</span></a>
       </nav>
     </section>
@@ -494,6 +498,7 @@
         <span id="airport-incident-countdown"></span>
       </div>
       <div id="airport-incident-announcement" class="tower-alert-announcement" role="status"></div>
+      <button id="military-exercise-alert" class="pilot-alert" type="button" title="Show the restricted area on radar" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="military-exercise-text"></span></button>
       <button id="emergency-alert" class="emergency-alert" type="button" title="Select the most urgent emergency" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="emergency-alert-text"></span></button>
       <button id="runway-response-alert" class="emergency-alert" type="button" title="Select the aircraft receiving emergency services" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="runway-response-alert-text"></span></button>
       <button id="snow-runway-alert" class="pilot-alert" type="button" aria-controls="operations-tool" title="Open snow plowing operations" hidden><svg class="icon" aria-hidden="true"><use href="#i-snow"/></svg><span id="snow-runway-alert-text"></span><span id="snow-runway-countdown" aria-hidden="true"></span></button>
@@ -678,10 +683,16 @@
               <button type="button" data-approach="circuit" aria-pressed="false" hidden>Circuit</button>
             </div>
             <span id="approach-shortcut-note" class="approach-hint">Direct joins final. Press 1 to also clear to land.</span>
-            <div class="approach-speed-row">
+            <div class="approach-slider-row">
               <label for="approach-speed" class="approach-heading">Speed</label>
               <input id="approach-speed" type="range" min="70" max="220" step="5" value="150" aria-label="Speed in knots">
               <output id="approach-speed-value" for="approach-speed" aria-live="off">150 kt</output>
+            </div>
+            <div class="approach-slider-row">
+              <label for="approach-altitude" class="approach-heading">Altitude</label>
+              <input id="approach-altitude" type="range" min="1000" max="10000" step="100" value="2600"
+                aria-label="Assigned altitude in feet" aria-description="Aircraft maintain this altitude until the final descent.">
+              <output id="approach-altitude-value" for="approach-altitude" aria-live="off">2,600 ft</output>
             </div>
             <div class="approach-vector-row">
               <button id="approach-vector" type="button" class="secondary-button" aria-pressed="false" aria-describedby="approach-vector-hint" aria-keyshortcuts="G">Assign heading<kbd class="keycap" aria-hidden="true">G</kbd></button>
@@ -775,6 +786,15 @@
       <section class="settings-section settings-difficulty" aria-labelledby="difficulty-settings-title">
         <div class="settings-row"><h3 id="difficulty-settings-title"><label for="difficulty-slider">Traffic difficulty</label></h3><output id="difficulty-value" for="difficulty-slider">35%</output></div>
         <div class="difficulty-track"><span>Calm</span><input id="difficulty-slider" type="range" min="0" max="100" value="35" aria-label="Traffic difficulty from Calm to Chaos"><span>Chaos</span></div>
+      </section>
+      <section class="settings-section" aria-labelledby="ambient-traffic-title">
+        <div class="settings-row">
+          <h3 id="ambient-traffic-title">Ambient traffic</h3>
+          <div id="ambient-traffic" class="segments" role="group" aria-labelledby="ambient-traffic-title" aria-describedby="ambient-traffic-note">
+            <button type="button" data-ambient-traffic="off" aria-pressed="false">Off</button><button type="button" data-ambient-traffic="low" aria-pressed="false">Low</button><button type="button" data-ambient-traffic="normal" aria-pressed="true">Normal</button><button type="button" data-ambient-traffic="high" aria-pressed="false">High</button>
+          </div>
+        </div>
+        <p id="ambient-traffic-note" class="panel-note">Controls how many background flights pass through. Aircraft you hand off stay on radar briefly.</p>
       </section>
       <section class="settings-section" aria-labelledby="incident-rate-title">
         <div class="settings-row">
@@ -1052,6 +1072,32 @@
         <h3 id="airport-investments-title">Investments</h3>
         <ul id="airport-investments" class="economy-items"></ul>
       </section>
+      <section class="economy-section" aria-labelledby="airport-marketing-title">
+        <div class="economy-section-heading">
+          <h3 id="airport-marketing-title">Marketing</h3>
+          <button id="airport-campaign-start" class="secondary-button" type="button" aria-describedby="airport-campaign-budget-value airport-campaign-availability"><svg class="icon" aria-hidden="true"><use href="#i-newspaper"/></svg> Start campaign</button>
+        </div>
+        <div class="weather-range airport-campaign-budget">
+          <div class="weather-range-heading"><label for="airport-campaign-budget">Campaign budget</label><output id="airport-campaign-budget-value" for="airport-campaign-budget" aria-live="off">$1,000</output></div>
+          <input id="airport-campaign-budget" type="range" min="1000" max="150000" step="1000" value="1000" aria-describedby="airport-campaign-chance"/>
+          <div class="weather-range-scale" aria-hidden="true"><span>$1,000</span><span>$150,000</span></div>
+        </div>
+        <p id="airport-campaign-chance" class="panel-note"></p>
+        <p id="airport-campaign-availability" class="panel-note" role="status" hidden></p>
+        <article id="airport-campaign-paper" class="airport-newspaper" aria-labelledby="airport-campaign-headline" hidden>
+          <p class="airport-newspaper-masthead">Airport gazette</p>
+          <h4 id="airport-campaign-headline" tabindex="-1"></h4>
+          <div class="airport-newspaper-stories">
+            <div><h5>Local response</h5><p id="airport-campaign-local"></p></div>
+            <div><h5>Public response</h5><p id="airport-campaign-public"></p></div>
+          </div>
+          <dl class="economy-card-metrics airport-newspaper-impact">
+            <div><dt>Campaign spend</dt><dd id="airport-campaign-spend"></dd></div>
+            <div><dt>Airport reputation</dt><dd id="airport-campaign-reputation"></dd></div>
+            <div><dt>Airline relationships</dt><dd id="airport-campaign-airlines"></dd></div>
+          </dl>
+        </article>
+      </section>
     </div>
     <div id="airport-contracts-panel" role="tabpanel" aria-labelledby="airport-contracts-tab" tabindex="0" hidden>
       <section class="economy-section" aria-labelledby="airport-contracts-title">
@@ -1062,9 +1108,18 @@
         </div>
         <ul id="airport-contracts" class="economy-items economy-lease-items"></ul>
       </section>
+      <details class="airline-standing-guide">
+        <summary>Improve airline relationships</summary>
+        <ul>
+          <li>Complete landings and takeoffs for contracted airlines to earn 2 points per movement.</li>
+          <li>Meet stand and takeoff deadlines when shown, and hand departures off within 30 seconds. Each late flight penalty costs its airline 10 relationship points.</li>
+          <li>Keep runways clear of other aircraft to avoid incursions. The airlines involved lose 20 points. A carrier can cancel its lease at 25 points or below.</li>
+          <li id="airline-standing-capacity" hidden>Add terminals and parking at your custom airport to improve relationships through passenger capacity.</li>
+        </ul>
+      </details>
       <section class="economy-section" aria-labelledby="airport-offers-title">
         <h3 id="airport-offers-title" tabindex="-1">Airline bids</h3>
-        <p>Carrier standing is simulated. Airport impact shows the change in reputation when you sign. Cooldowns run during live tower time.</p>
+        <p>Carrier standing affects your airport reputation when you sign. Select a relationship score to see its history.</p>
         <div class="airline-market-frame">
           <table id="airport-bid-market" class="airline-market" aria-labelledby="airport-offers-title">
             <thead>
@@ -1140,6 +1195,7 @@
           <input id="negotiation-offer" name="offer" type="number" min="50" max="100" step="1" required aria-describedby="negotiation-offer-hint">
           <button id="negotiation-send" class="secondary-button" type="submit">Send counteroffer</button>
         </div>
+        <button id="negotiation-match-plus-ten" class="text-button negotiation-match" type="button" hidden>Use counteroffer +10 pts</button>
         <p id="negotiation-offer-hint" class="panel-note"></p>
       </form>
       <div class="negotiation-actions">
@@ -1170,7 +1226,7 @@
         <li><strong>Tense.</strong> Music by <a href="https://pixabay.com/users/yevhenastafiev-52618283/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=415584">Yevhen Astafiev</a> from <a href="https://pixabay.com/music/build-up-scenes-tense-tense-thriller-415584/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=415584">Pixabay</a></li>
       </ul>
     </section>
-    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.11 (opens in a new tab)">What’s changed in 0.11 <span aria-hidden="true">↗</span></a></p>
+    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.12 (opens in a new tab)">What’s changed in 0.12 <span aria-hidden="true">↗</span></a></p>
     <form method="dialog" class="dialog-footer"><button class="primary-button" type="submit">Done</button></form>
   </dialog>
 
@@ -1187,21 +1243,23 @@
         <li>After pushback, click a highlighted taxiway label or waypoint to taxi there and hold. Once the aircraft stops, choose its next point. Click a highlighted departure runway label to taxi to its holding point.</li>
         <li>With the radar focused, press <kbd class="keycap">←</kbd> or <kbd class="keycap">→</kbd> to cycle through visible taxi targets and <kbd class="keycap">Enter</kbd> to issue clearance.</li>
         <li>Press <kbd class="keycap">F</kbd> to hold a taxiing aircraft. Click a highlighted taxi target to replace its clearance, or press <kbd class="keycap">Space</kbd> to resume the original route.</li>
-        <li>Press <kbd class="keycap">Space</kbd> or choose <strong>Clear takeoff</strong> while the aircraft is taxiing to the runway or holding short. Use <strong>Cancel takeoff</strong> before its takeoff roll begins.</li>
+        <li>Press <kbd class="keycap">Space</kbd> or choose <strong>Clear takeoff</strong> while the aircraft is taxiing to the runway or holding short. If you held its taxi to the runway, choose <strong>Clear takeoff</strong> to resume taxi and clear it for takeoff. Use <strong>Cancel takeoff</strong> before its takeoff roll begins.</li>
         <li>Once the aircraft is airborne, choose <strong>Hand off to departure</strong> or press <kbd class="keycap">Space</kbd>. You have 30 simulated seconds before a $425 delay fee applies.</li>
       </ol>
       <p>Aircraft move forward as the hold-short queue clears. Flashing amber guard lights mark runway entries alongside the steady red stop bar. An authorized runway movement switches off the red bar and lights the green path ahead.</p>
+      <p>Check the wake advisory before clearing the next departure. Larger aircraft leave a longer wake. A pilot encountering turbulence reports it and reduces the climb rate until clear.</p>
       <p>Strong winds or a takeoff configuration warning can cause a rejected takeoff. Select the alert to find the aircraft. Once it stops, choose <strong>Vacate runway</strong>, then assign onward taxi or return it to a stand.</p>
     </div>
     <div class="help-section">
       <h3><svg class="icon arrival-text" aria-hidden="true"><use href="#i-land"/></svg>Arrivals</h3>
-      <p>New arrivals fly straight until you direct them. Select an aircraft, then choose <strong>Assign heading</strong> in Traffic or press <kbd class="keycap">G</kbd>. Click open space in the direction you want it to fly, or drag from its marker on the radar. Press <kbd class="keycap">Esc</kbd> to cancel aiming. Adjust its <strong>Speed</strong> in Traffic.</p>
+      <p>Arrivals enter from all sides and fly straight until you direct them. Select an aircraft, then choose <strong>Assign heading</strong> or press <kbd class="keycap">G</kbd>. Click open space in the direction you want it to fly, or drag from its radar marker. Press <kbd class="keycap">Esc</kbd> to cancel aiming. Use <strong>Speed</strong> and <strong>Altitude</strong> to give the aircraft room to descend. An aircraft that is too high to land will go around.</p>
       <p>Choose <strong>Direct</strong> to join final, <strong>Base</strong> to approach from the side, or <strong>Downwind</strong> to fly parallel to the runway before turning onto base. <strong>Holding pattern</strong> keeps the aircraft circling until you give it another instruction.</p>
-      <p>Press <kbd class="keycap">1</kbd> to assign Direct and clear the aircraft to land. You can also issue landing clearance with <strong>Clear to land</strong> or by clicking the highlighted runway label. Use <strong>Go around</strong> or press <kbd class="keycap">F</kbd> to send the aircraft around. Once it exits the runway, clear it to taxi to its stand.</p>
+      <p>Press <kbd class="keycap">1</kbd> to assign Direct and clear the aircraft to land. You can also issue landing clearance with <strong>Clear to land</strong> or by clicking the highlighted runway label. A holding aircraft leaves the pattern to join final when cleared. Use <strong>Go around</strong> or press <kbd class="keycap">F</kbd> to send the aircraft around. Once it exits the runway, clear it to taxi to its stand.</p>
       <p>With several arrival runways active, use <strong>Arrival runway</strong> in Traffic to assign a runway, or click an eligible runway label to assign it and clear the aircraft in one step.</p>
       <p>Every arrival has a stand slot. Check the deadline in Traffic and allow time to land and taxi. <strong>Prioritise to schedule</strong> in Advanced gameplay lists flights with the earliest deadlines first, after emergencies.</p>
-      <p>Grey aircraft with a destination code are passing through the area under another controller.</p>
-      <p>If weather or another hazard prevents a cleared landing, the pilot reports a missed approach and goes around. The alert shows the reason. After either of its first two go-arounds, the aircraft flies straight until you give it a new approach or heading.</p>
+      <p>Grey aircraft are under another controller, including flights you just handed off. Adjust passing traffic in <strong>Advanced gameplay → Ambient traffic</strong>.</p>
+      <p>When a military exercise is announced, select the alert to locate the restricted area and vector arrivals around it.</p>
+      <p>If weather or another hazard prevents a cleared landing, the pilot reports a missed approach and goes around. The alert shows the reason. You can assign a new heading or approach, then wait until the aircraft has climbed clear of the runway before clearing it to land again.</p>
       <p>On its third go-around, an arrival diverts to another airfield. Select the diversion alert and choose <strong>Hand off diversion</strong> to transfer it to the next controller.</p>
     </div>
     <div class="help-section"><h3>GA touch-and-go training</h3><p>Training flights request one to three touch-and-goes. Clear each pass separately. After each pass the aircraft climbs out and flies another circuit under your control. When practice ends, clear it for a full-stop landing and taxi to its stand. Change this traffic in Advanced gameplay.</p></div>
@@ -1218,7 +1276,7 @@
     <div class="help-section"><h3>Airport finances</h3><p>Completed runway movements earn service fees. Incursions, missed arrival slots, and missed commercial departure deadlines incur charges. Open <strong>Airport</strong> from the footer and use <strong>Finances</strong> to see your balance, forecast, and transactions.</p><p>Use <strong>Manage airport</strong> to invest in shops and staff, and <strong>Airline contracts</strong> to review and negotiate gate leases. Successful movements improve airport reputation, which helps you negotiate higher rent. Incursions and delays lower it.</p><p>Open <strong>Relationship history</strong> on an active lease or select an airline’s score in <strong>Airline bids</strong> to see what changed it.</p></div>
     <div class="help-section"><h3>Runway maintenance</h3><p>Open <strong>Operations → Runway maintenance</strong> to choose a target condition and preview the cost and estimated closure. Larger repairs take longer in simulated time. Choose <strong>Dispatch repair</strong> to send a vehicle. The crew waits for a clear runway, closes both directions while it works, and applies the repair once the vehicle clears the runway. Track the crew and the countdown from the radar.</p></div>
     <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg>Collisions</h3><p>Aircraft can collide on runways and in the air. They flash red if they are about to collide. Hold traffic short of the runway or send an arrival around to keep them separated. In Realistic mode, the first collision ends the game. In Passive mode, play continues after every collision. Switch modes in Advanced gameplay.</p><p>Choose <strong>Replay collision</strong> on the radar or on Game over. Use <strong>Back</strong> or the left arrow key to inspect the moments leading up to the collision. The incident still counts.</p></div>
-    <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>While playing</h3><p>Press <kbd class="keycap">Space</kbd> to issue the selected aircraft’s action marked with that key. Use <strong>Pause</strong> or <kbd class="keycap">Shift+Space</kbd> to pause and resume. Use <kbd>W</kbd>, <kbd>A</kbd>, <kbd>S</kbd> and <kbd>D</kbd> to pan the radar. Open Advanced gameplay from Settings to adjust traffic difficulty. Use Runways to adjust to changes in the wind.</p></div>
+    <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>While playing</h3><p>Press <kbd class="keycap">Space</kbd> to issue the selected aircraft’s action marked with that key. Use <strong>Pause</strong> or <kbd class="keycap">Shift+Space</kbd> to pause and resume. Use <kbd>W</kbd>, <kbd>A</kbd>, <kbd>S</kbd> and <kbd>D</kbd> to pan the radar. Open Advanced gameplay from Settings to adjust traffic difficulty and the amount of ambient traffic. Use Runways to adjust to changes in the wind. Click a military exercise alert to locate the restricted area, then vector arrivals around it.</p></div>
     <form method="dialog" class="dialog-footer"><button class="primary-button" type="submit">Done</button></form>
   </dialog>
   <dialog id="game-over-dialog" class="dialog game-over-dialog" aria-labelledby="game-over-title" aria-describedby="game-over-message">

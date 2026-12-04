@@ -19,7 +19,7 @@
 
 ## Play
 
-Open [`src/index.html`](src/index.html) in a recent browser. Start a custom airport from a blank site or take over a real-world airport. The main menu’s **What’s changed** link opens the [Airstry 0.11 release notes](src/whats-changed.html#version-0-11).
+Open [`src/index.html`](src/index.html) in a recent browser. Start a custom airport from a blank site or take over a real-world airport. The main menu’s **What’s changed** link opens the [Airstry 0.12 release notes](src/whats-changed.html#version-0-12).
 
 ### Build an airport
 
@@ -49,12 +49,13 @@ The interactive tutorial uses your live tower and highlights the controls as you
 
 ### Work the tower
 
-- **Departures** start at a stand. Clear pushback, then click a highlighted taxiway label or waypoint on the radar to taxi there and hold. Click a highlighted departure runway label to taxi to its holding point, then issue takeoff clearance. Aircraft yield at taxiway junctions and move forward in the hold-short queue as space opens. Red stop bars mark runway entries, flanked by flashing amber guard lights. Hand off a departure within 30 simulated seconds of liftoff to avoid a delay fee.
-- **Standard arrivals** receive a stand slot on first contact. Select an aircraft and choose **Assign heading** or press **G** to vector it. Assign a speed and approach as needed, then clear it to land and taxi to a stand. Aircraft bank into turns and divert after a third go-around. Hand a diversion off to the next controller.
+- **Departures** start at a stand. Clear pushback, then click a highlighted taxiway label or waypoint on the radar to taxi there and hold. Click a highlighted departure runway label to taxi to its holding point, then issue takeoff clearance. Aircraft turn progressively, yield at taxiway junctions, and move forward in the hold-short queue as space opens. Red stop bars mark runway entries, flanked by flashing amber guard lights. Space out takeoffs to avoid wake turbulence and a reduced climb rate. The wake advisory accounts for the class of both aircraft. Hand off a departure within 30 simulated seconds of liftoff to avoid a delay fee. It remains on radar briefly as background traffic.
+- **Standard arrivals** enter from all directions and receive a stand slot on first contact. Select an aircraft and choose **Assign heading** or press **G** to vector it. Assign a speed, altitude, and approach as needed, then clear it to land and taxi to a stand. Aircraft change altitude gradually and go around if they are too high to land. Aircraft bank into turns and divert after a third go-around. Hand a diversion off to the next controller.
 - **GA training** flights request one to three touch-and-goes. Clear each pass separately. The pilot stays in your circuit and requests a full-stop landing after the last pass.
 - **Traffic** includes general aviation and commercial flights, from piston singles and twins to turboprops and widebody jets. Radar silhouettes distinguish aircraft families. Weather, runway condition, and traffic separation affect how smoothly flights can operate.
 - **Aircraft incidents** include random arrival emergencies and takeoff configuration warnings. Emergency arrivals are exempt from arrival delay fees. Overdue emergencies stay marked on the radar, and an unresolved fuel or flight-control emergency can end in a crash. Emergency landings occupy the runway while response crews attend and escort the aircraft. After a rejected takeoff, clear the pilot to vacate using the farthest available exit in their takeoff direction.
 - **Airport incidents** such as drone sightings and bird activity can suspend movements for up to 30 simulated seconds. The radar focuses on disabled vehicles and the incident alert gives their location and hold countdown. A debris report closes the affected runway until a paid cleanup vehicle collects the debris and exits.
+- **Military exercises** temporarily restrict part of the airspace away from the airport. Select the exercise alert to locate it on radar and vector traffic around the marked area. Set background flight density in **Settings → Advanced gameplay → Ambient traffic**.
 - **Winter operations** include snow buildup that can close a runway. Track snow levels and order plowing in **Operations**. The crew clears one runway at a time.
 
 ### Sound options
@@ -104,7 +105,9 @@ The **Airport** sidebar shows your balance, active airline contracts, and recurr
 
 The **Reviews** panel collects fictional passenger feedback about the airport. Reviews appear every few simulated minutes and can point to improvements like adding shops or keeping delays down.
 
-Open **Relationship history** on a contract or select an airline’s relationship score in **Airline bids** to see which flights and other events changed its score.
+Open **Relationship history** on a contract or select an airline’s relationship score in **Airline bids** to see which flights and other events changed its score. The contracts tab shows each airline’s relationship score and mood and suggests ways to improve it. During negotiations, you can fill the offer field with the airline’s latest counteroffer plus 10 percentage points, up to the offer limit.
+
+Start a **Marketing campaign** from **Airport → Manage airport** and set a budget from **$1,000 to $150,000**. A bigger budget improves your odds of a positive reception, though any campaign can backfire. The cost appears in Finances. The newspaper shows how the local area and the wider public reacted and how their response affected airport reputation and airline relationships. Wait five minutes of tower time before launching another campaign.
 
 Worn runway surfaces can cause missed approaches. The tower alerts you at **35%** runway condition and links directly to maintenance. At **25%** or below, the runway closes and can interrupt traffic and recurring income. Open **Operations → Runway maintenance** to choose a target and preview the cost and estimated closure. A larger repair takes longer in simulated time. **Dispatch repair** sends a vehicle that waits for the runway to clear and closes both directions until the work is done and the vehicle exits. A partial repair can restore the surface to service when your budget is tight.
 

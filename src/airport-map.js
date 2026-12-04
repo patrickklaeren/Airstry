@@ -272,9 +272,9 @@
     goAround: { label: 'GO-AROUND', color: 'goAround', fill: 'goAroundBadge' },
     diversion: { label: 'DIVERTING', color: 'goAround', fill: 'goAroundBadge' },
     missedApproach: { label: 'MISSED APPROACH', color: 'waiting', fill: 'waitingBadge' },
-    rejectedTakeoff: { label: 'TAKEOFF REJECTED', color: 'waiting', fill: 'waitingBadge' }
+    rejectedTakeoff: { label: 'TAKEOFF REJECTED', color: 'waiting', fill: 'waitingBadge' },
+    wake: { label: 'WAKE TURBULENCE', color: 'waiting', fill: 'waitingBadge' }
   };
-  const handoffFadeDuration = 1000;
   const collisionEffectDuration = 1250;
   const cameraEdgeMargin = 48;
   const cinematicZoom = 1.4;
@@ -345,6 +345,7 @@
     const surfaceStatus = flight.status === 'taxi-held' ? flight.taxiHeldFrom : flight.status;
     if (flight.rejectedTakeoffReason && rejectedTakeoffStatuses.has(surfaceStatus)) return disruptions.rejectedTakeoff;
     if (flight.diversion) return disruptions.diversion;
+    if (flight.wakeEncounter) return disruptions.wake;
     if (flight.status !== 'going-around') return null;
     if (flight.missedApproachReason) return disruptions.missedApproach;
     return Number.isFinite(flight.goAroundAt) ? disruptions.goAround : null;
@@ -388,7 +389,7 @@
       this.targets = [];
       this.destinationTargets = [];
       this.trails = new Map();
-      this.handoffFadeStarts = new WeakMap();
+      this.aircraftLabelMeasurements = new WeakMap();
       this.cursor = null;
       this.hoveredTaxiDestination = null;
       this.constructionInput = null;
@@ -496,6 +497,16 @@
       this.incidentFocus = { incident, zoom: Math.max(this.zoom, incidentZoom) };
     }
 
+    focusMilitaryExercise(exercise) {
+      if (!hasPosition(exercise) || !this.usableArea) return;
+      this.cancelVector();
+      this.clearCameraFocus();
+      const { left, right, top, bottom } = this.usableArea;
+      const extent = Math.min(right - left, bottom - top);
+      const fit = 0.38 * extent / (exercise.radius * this.layoutFitScale);
+      this.exerciseFocus = { exercise, zoom: clamp(fit, 0.2, Math.max(1, this.zoom)) };
+    }
+
     updateFlightFocus(flight, delta, reducedMotion) {
       const focus = this.flightFocus;
       if (!focus) return;
@@ -519,6 +530,14 @@
       }
       if (!this.cursor && this.advanceCamera(focus, incident.vehicle, focus.zoom, delta, reducedMotion)) {
         this.incidentFocus = null;
+      }
+    }
+
+    updateExerciseFocus(exercise, delta, reducedMotion) {
+      const focus = this.exerciseFocus;
+      if (!focus) return;
+      if (focus.exercise !== exercise || this.advanceCamera(focus, exercise, focus.zoom, delta, reducedMotion)) {
+        this.exerciseFocus = null;
       }
     }
 
@@ -558,13 +577,14 @@
     }
 
     get cameraInTransit() {
-      return Boolean(this.flightFocus?.travel || this.incidentFocus?.travel);
+      return Boolean(this.flightFocus?.travel || this.incidentFocus?.travel || this.exerciseFocus?.travel);
     }
 
     clearCameraFocus() {
       if (this.cameraInTransit && this.fitScale !== this.layoutFitScale) this.heldFitScale = this.fitScale;
       this.flightFocus = null;
       this.incidentFocus = null;
+      this.exerciseFocus = null;
     }
 
     visibleFlightPosition(flight, margin) {
@@ -864,6 +884,13 @@
       return true;
     }
 
+    releaseBuffers() {
+      this.canvas.width = this.canvas.height = 0;
+      this.terrain.width = this.terrain.height = 0;
+      this.pixelRatio = undefined;
+      this.terrainKey = null;
+    }
+
     updateUsableArea() {
       const aiming = this.vectorAim;
       if (aiming?.viewport?.width === this.width && aiming.viewport.height === this.height) return;
@@ -986,6 +1013,7 @@
         const focused = this.flightFocus?.cinematic ? flights.find(flight => flight.id === this.flightFocus.id) : selected;
         this.updateFlightFocus(focused, delta, reducedMotion);
         this.updateIncidentFocus(state.airportIncident, delta, reducedMotion);
+        this.updateExerciseFocus(state.militaryExercise, delta, reducedMotion);
       }
       if (this.scale !== previousScale) this.terrainKey = null;
       if (this.vectorAim?.waitingForCamera && !this.flightFocus?.travel
@@ -1050,6 +1078,7 @@
       context.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0);
       if (basemap !== 'diagram') context.clearRect(0, 0, this.width, this.height);
       context.drawImage(this.terrain, 0, 0, this.width, this.height);
+      if (!construction && state.militaryExercise) this.paintMilitaryExercise(context, state.militaryExercise);
       const passingTraffic = this.paintPassingTraffic(context, state.passingTraffic ?? [], reducedMotion);
       const now = frameTime;
       if (!construction && state.runwayStopBars?.length) {
@@ -1081,7 +1110,6 @@
         if (taxiPreview?.flightId === selected.id) this.paintTaxiPreview(context, selected, taxiPreview);
       }
       if (this.destinationTargets.length) this.paintDestinationLabels(context);
-      const fadingHandoffs = this.paintHandoffMarkers(context, state.flights, now, reducedMotion);
       for (const flight of flights) {
         if (flight !== selected) {
           this.targets.push(this.paintFlight(context, flight, false, showRoutes, warnedFlights.has(flight.id) ? warningPulse : 0));
@@ -1092,25 +1120,19 @@
       if (replay?.impact) this.paintCollision(context, this.project(replay.impact), 0, true);
       else if (!replay) this.paintCollisions(context, state, now, reducedMotion);
 
-      if (selectedTarget) this.labelTarget(context, selectedTarget, true);
+      const labels = [];
+      if (selectedTarget) this.labelTarget(context, selectedTarget, labels, true);
       const otherTargets = this.targets.filter(target => target !== selectedTarget);
       if (showLabels) {
-        for (const target of otherTargets.filter(target => target.warning)) this.labelTarget(context, target);
+        for (const target of otherTargets.filter(target => target.warning)) this.labelTarget(context, target, labels);
       }
-      for (const target of otherTargets.filter(target => target.emergency && !target.label)) this.labelTarget(context, target);
-      for (const target of otherTargets.filter(target => target.disruption)) this.labelTarget(context, target);
+      for (const target of otherTargets.filter(target => target.emergency && !target.label)) this.labelTarget(context, target, labels);
+      for (const target of otherTargets.filter(target => target.disruption)) this.labelTarget(context, target, labels);
       if (showLabels) {
         const routine = otherTargets.filter(target => !target.warning && !target.emergency && !target.disruption);
-        for (const target of routine.filter(target => target.airborne)) this.labelTarget(context, target);
-        for (const target of routine.filter(target => !target.airborne)) this.labelTarget(context, target);
-        for (const { point, opacity } of fadingHandoffs) this.labelTarget(context, point, false, opacity);
-        if (passingTraffic.length) {
-          const labels = this.targets.map(target => target.label).filter(Boolean);
-          for (const { point, opacity } of passingTraffic) {
-            this.labelTarget(context, point, false, opacity, labels);
-            if (point.label) labels.push(point.label);
-          }
-        }
+        for (const target of routine.filter(target => target.airborne)) this.labelTarget(context, target, labels);
+        for (const target of routine.filter(target => !target.airborne)) this.labelTarget(context, target, labels);
+        for (const { point, opacity } of passingTraffic) this.labelTarget(context, point, labels, false, opacity);
       }
       if (construction) this.paintConstruction(context, construction);
       if (!this.cursor) {
@@ -2614,38 +2636,51 @@
       context.restore();
     }
 
-    paintHandoffMarkers(context, flights, now, reducedMotion) {
-      const fading = [];
-      for (const flight of flights) {
-        if (flight.status !== 'handed-off') continue;
-        let started = this.handoffFadeStarts.get(flight);
-        if (started === undefined || reducedMotion) {
-          started = reducedMotion ? now - handoffFadeDuration : now;
-          this.handoffFadeStarts.set(flight, started);
-        }
-        const opacity = 1 - (now - started) / handoffFadeDuration;
-        if (opacity > 0) fading.push({ point: this.paintFlight(context, flight, false, false, 0, opacity), opacity });
-      }
-      return fading;
-    }
-
     paintPassingTraffic(context, flights, reducedMotion) {
       const visible = [];
       const color = this.colors.ground;
       for (const flight of flights) {
         const point = this.project(flight);
         if (!contains(this.usableArea, point, -10)) continue;
-        const opacity = reducedMotion ? 1 : clamp(Math.min(flight.progress, 1 - flight.progress) * 4, 0, 1);
+        const fade = flight.fromHandoff ? 1 - flight.progress : Math.min(flight.progress, 1 - flight.progress);
+        const opacity = reducedMotion ? 1 : clamp(fade * 4, 0, 1);
         if (!opacity) continue;
         context.save();
         context.globalAlpha = opacity * 0.65;
         context.translate(point.x, point.y);
         context.rotate(flight.heading * radians);
-        this.paintAircraft(context, color, flight.type, 'commercial');
+        this.paintAircraft(context, color, flight.type, flight.kind ?? 'commercial');
         context.restore();
         visible.push({ point: { ...point, flight, color, airborne: true, passing: true }, opacity: opacity * 0.9 });
       }
       return visible;
+    }
+
+    paintMilitaryExercise(context, exercise) {
+      const { x, y } = this.project(exercise);
+      const radius = exercise.radius * this.scale;
+      if (x + radius < 0 || x - radius > this.width || y + radius < 0 || y - radius > this.height) return;
+      context.save();
+      context.fillStyle = this.colors.emergency;
+      context.strokeStyle = this.colors.emergency;
+      context.beginPath();
+      context.arc(x, y, radius, 0, Math.PI * 2);
+      context.globalAlpha = 0.1;
+      context.fill();
+      context.globalAlpha = 0.85;
+      context.setLineDash([5, 4]);
+      context.lineWidth = 1.5;
+      context.stroke();
+      if (radius >= 42 && contains(this.usableArea, { x, y })) {
+        context.globalAlpha = 1;
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.font = `600 11px ${MONO}`;
+        context.fillText('MILITARY EXERCISE', x, y, 1.7 * radius);
+        context.font = `500 10px ${MONO}`;
+        context.fillText('RESTRICTED AIRSPACE', x, y + 15, 1.7 * radius);
+      }
+      context.restore();
     }
 
     paintFlight(context, flight, selected, showRoutes, warning, opacity = 1) {
@@ -2754,7 +2789,12 @@
       context.lineCap = 'round';
       context.lineJoin = 'round';
       context.beginPath();
-      if (disruption === disruptions.rejectedTakeoff) {
+      if (disruption === disruptions.wake) {
+        context.moveTo(x - 4, y + 1.5);
+        context.lineTo(x - 1.5, y - 1.5);
+        context.lineTo(x + 1, y + 1.5);
+        context.lineTo(x + 4, y - 1.5);
+      } else if (disruption === disruptions.rejectedTakeoff) {
         context.moveTo(x - 3.7, y);
         context.lineTo(x + 3.7, y);
       } else {
@@ -2826,7 +2866,7 @@
       }
     }
 
-    labelTarget(context, point, selected = false, opacity = 1, labels = this.targets.map(target => target.label).filter(Boolean)) {
+    labelTarget(context, point, labels, selected = false, opacity = 1) {
       const { flight, color, airborne, warning, emergency, disruption } = point;
       const name = point.passing ? `${flight.callsign} → ${flight.destination}` : flight.callsign;
       const highlighted = warning || emergency || disruption;
@@ -2848,12 +2888,23 @@
       const maxHeight = bottom - top - 6;
       if (maxWidth <= padding || maxHeight < 19 * scale) return;
       context.save();
-      context.font = callFont;
-      const callWidth = context.measureText(name).width;
-      context.font = detailFont;
-      const detailWidth = hasDetail && details ? context.measureText(details).width : 0;
-      const showDetail = detailWidth > 0 && detailWidth + padding <= maxWidth && 33 * scale <= maxHeight;
-      const width = Math.min(Math.max(callWidth, showDetail ? detailWidth : 0) + padding, maxWidth);
+      let measurement = this.aircraftLabelMeasurements.get(flight);
+      if (!measurement || measurement.scale !== scale || measurement.name !== name) {
+        context.font = callFont;
+        measurement = { scale, name, width: context.measureText(name).width };
+        this.aircraftLabelMeasurements.set(flight, measurement);
+      }
+      let detailWidth = 0;
+      if (hasDetail && details && 33 * scale <= maxHeight) {
+        if (measurement.details !== details) {
+          context.font = detailFont;
+          measurement.details = details;
+          measurement.detailWidth = context.measureText(details).width;
+        }
+        detailWidth = measurement.detailWidth;
+      }
+      const showDetail = detailWidth > 0 && detailWidth + padding <= maxWidth;
+      const width = Math.min(Math.max(measurement.width, showDetail ? detailWidth : 0) + padding, maxWidth);
       const height = (showDetail ? 33 : 19) * scale;
       const positions = [
         { x: point.x + 15, y: point.y - height - 5, above: true, right: true },
@@ -2920,6 +2971,7 @@
       }
       context.restore();
       point.label = { left: x, top: y, right: x + width, bottom: y + height };
+      labels.push(point.label);
     }
   }
 

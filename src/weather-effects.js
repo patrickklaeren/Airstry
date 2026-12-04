@@ -137,6 +137,12 @@
       this.painted = false;
     }
 
+    releaseBuffers() {
+      this.canvas.width = this.canvas.height = 0;
+      this.pixelRatio = undefined;
+      this.painted = false;
+    }
+
     resize() {
       const bounds = this.canvas.getBoundingClientRect();
       const width = Math.round(bounds.width);

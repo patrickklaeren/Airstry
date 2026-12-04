@@ -5,6 +5,8 @@
   const radians = Math.PI / 180;
   const latitudeLimit = 85.05112878;
   const metersPerDegree = 111195;
+  const maxCachedTiles = 160;
+  const tileByteBudget = 8 * 1024 * 1024;
 
   const clamp = (value, minimum, maximum) => Math.max(minimum, Math.min(maximum, value));
   const wrap = (value, divisor) => ((value % divisor) + divisor) % divisor;
@@ -69,17 +71,31 @@
       this.onData = onData;
       this.layer = "diagram";
       this.cache = new Map();
+      this.cachedTileBytes = 0;
       this.pending = 0;
       this.dirty = true;
       this.visible = false;
     }
 
     setLayer(layer) {
-      this.layer = layer === "map" || layer === "generated" ? layer : "diagram";
+      const next = layer === "map" || layer === "generated" ? layer : "diagram";
+      if (next !== this.layer) this.releaseBuffers();
+      this.layer = next;
       this.canvas.hidden = true;
       this.visible = false;
       this.retry();
       this.report(this.layer === "map" ? "loading" : "off");
+    }
+
+    releaseBuffers() {
+      this.cache.clear();
+      this.cachedTileBytes = 0;
+      this.customAirport = undefined;
+      this.customGeography = undefined;
+      this.canvas.width = this.canvas.height = 0;
+      this.canvas.hidden = true;
+      this.visible = false;
+      this.dirty = true;
     }
 
     retry() {
@@ -126,9 +142,8 @@
         });
     }
 
-    tile(source, position) {
+    tile(source, position, key) {
       const { zoom, row, column } = position;
-      const key = `${source.template}/${zoom}/${row}/${column}`;
       const cached = this.cache.get(key);
       if (cached) {
         this.cache.delete(key);
@@ -147,7 +162,10 @@
           return response.arrayBuffer();
         })
         .then(buffer => {
+          if (this.cache.get(key) !== entry) return;
           entry.data = root.AirstryStreetMap.decode(buffer);
+          entry.bytes = buffer.byteLength;
+          this.cachedTileBytes += entry.bytes;
           entry.status = "ready";
         })
         .catch(() => { entry.status = "failed"; })
@@ -159,10 +177,12 @@
       return entry;
     }
 
-    trimCache() {
+    trimCache(visibleTiles) {
       for (const [key, entry] of this.cache) {
-        if (this.cache.size <= 160) return;
-        if (entry.status !== "loading") this.cache.delete(key);
+        if (this.cache.size <= maxCachedTiles && this.cachedTileBytes <= tileByteBudget) return;
+        if (entry.status === "loading" || visibleTiles.has(key)) continue;
+        this.cache.delete(key);
+        this.cachedTileBytes -= entry.bytes ?? 0;
       }
     }
 
@@ -213,8 +233,12 @@
       const plan = placeTiles(airport, view, source.maxZoom);
       let awaiting = false;
       const ready = [];
+      const visibleTiles = new Set();
       for (const position of plan) {
-        const entry = this.tile(source, position);
+        const { zoom, row, column } = position;
+        const key = `${source.template}/${zoom}/${row}/${column}`;
+        visibleTiles.add(key);
+        const entry = this.tile(source, position, key);
         if (entry?.status === "ready") ready.push({ position, data: entry.data });
         if (!entry || entry.status === "loading") awaiting = true;
       }
@@ -224,13 +248,13 @@
       this.canvas.hidden = !visible;
       if (!visible) {
         this.report(awaiting ? "loading" : "unavailable");
-        this.trimCache();
+        this.trimCache(visibleTiles);
         return false;
       }
 
       const context = this.prepareCanvas(view);
       root.AirstryStreetMap.paint(context, ready, view, { theme, labelScales: { place } });
-      this.trimCache();
+      this.trimCache(visibleTiles);
       this.report(ready.length === plan.length ? "ready" : "partial");
       return true;
     }

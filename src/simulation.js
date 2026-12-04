@@ -59,11 +59,18 @@
   ]);
   const RETURN_TO_STAND_STATUSES = new Set(["ready-to-taxi", "at-taxi-point", "taxiing-to-point", "taxiing-out", "holding-short"]);
   const AIRCRAFT_MOVEMENT_SCALE = 0.55;
+  const APPROACH_ALTITUDE_LIMITS = { min: 1000, max: 10000, step: 100 };
+  const FINAL_DESCENT_CAPTURE = 200;
+  const APPROACH_DESCENT_FEET_PER_UNIT = 8;
+  const THRESHOLD_CROSSING_HEIGHT = 50;
+  const MAX_THRESHOLD_ALTITUDE = 170;
+  const MAX_TOUCHDOWN_ALTITUDE = 30;
   const MAX_FLIGHT_BANK = 28;
   const FLIGHT_ROLL_RATE = 50;
   const RADIANS_PER_DEGREE = Math.PI / 180;
   const BANK_TANGENT = Math.tan(MAX_FLIGHT_BANK * RADIANS_PER_DEGREE);
   const COLLISION_MODES = new Set(["passive", "realistic"]);
+  const COLLISION_WARNING_INTERVAL = 0.1;
   const COLLISION_HISTORY_LIMIT = 12;
   const REPLAY_SAMPLE_INTERVAL = 0.25;
   const REPLAY_SAMPLE_LIMIT = 12;
@@ -78,6 +85,16 @@
     C172: 700, DA40: 700, DA42: 2150, BE58: 2500,
     SF34: 3200, DH8D: 3800, B77W: 6300, B789: 6300, A388: 6300
   };
+  const WAKE_CLASSES = { B77W: "heavy", B789: "heavy", A388: "super" };
+  // Simulated seconds between liftoffs, indexed by leading and following aircraft class.
+  const WAKE_WINDOWS = {
+    light: { light: 12, medium: 7, heavy: 5, super: 5 },
+    medium: { light: 27, medium: 18, heavy: 10, super: 8 },
+    heavy: { light: 45, medium: 33, heavy: 24, super: 18 },
+    super: { light: 60, medium: 48, heavy: 35, super: 26 }
+  };
+  const LONGEST_WAKE_WINDOW = WAKE_WINDOWS.super.light;
+  const wakeClass = flight => WAKE_CLASSES[flight.type] || (flight.kind === "ga" ? "light" : "medium");
   const SECTOR_RADIUS = 2200;
   const FIRST_ARRIVAL_DELAY = [30, 60];
   const GA_TRAFFIC_CHANCE = 0.31;
@@ -85,8 +102,19 @@
   const CIRCUIT_ALTITUDE = 1000;
   const TRAFFIC_INTERVAL = { calm: 90, chaos: 12 };
   const CHAOS_TRAFFIC = { startsAt: 0.65, extraRate: 2.6, extraCapacity: 8 };
-  const PASSING_TRAFFIC_LIMIT = 2;
-  const PASSING_TRAFFIC_INTERVAL = [13, 27];
+  const AMBIENT_TRAFFIC_LEVELS = {
+    off: { limit: 0 },
+    low: { limit: 1, interval: [30, 55] },
+    normal: { limit: 2, interval: [13, 27] },
+    high: { limit: 5, interval: [5, 12] }
+  };
+  const AMBIENT_SECTORS = ["North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest"];
+  const HANDOFF_RADAR_DURATION = 32;
+  const FIRST_MILITARY_EXERCISE = [110, 175];
+  const MILITARY_EXERCISE_INTERVAL = [280, 440];
+  const MILITARY_EXERCISE_DURATION = [70, 105];
+  const MILITARY_WARNING_TIME = 16;
+  const MILITARY_AVOIDANCE_TIME = 7;
   const INCIDENT_RATES = {
     off: { chance: 0, gap: Infinity, takeoffWarning: 0 },
     low: { chance: 0.08, gap: 360, takeoffWarning: 0.01 },
@@ -134,6 +162,8 @@
   const POOR_RUNWAY_CONDITION = 55;
   const CLOSED_RUNWAY_CONDITION = 25;
   const GO_AROUNDS_BEFORE_DIVERSION = 3;
+  const GO_AROUND_CLIMBOUT_SECONDS = 6;
+  const GO_AROUND_RUNWAY_MARGIN = 18;
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -177,14 +207,14 @@
     return interval.from <= interval.to;
   }
 
-  function clipRunwayFootprint(interval, surface, start, end) {
+  function clipRunwayFootprint(interval, surface, start, end, margin = 0) {
     const { threshold, axisX, axisY, length, halfWidth } = surface;
     const startX = start.x - threshold.x;
     const startY = start.y - threshold.y;
     const endX = end.x - threshold.x;
     const endY = end.y - threshold.y;
-    return clipInterval(interval, startX * axisX + startY * axisY, endX * axisX + endY * axisY, 0, length)
-      && clipInterval(interval, startY * axisX - startX * axisY, endY * axisX - endX * axisY, -halfWidth, halfWidth);
+    return clipInterval(interval, startX * axisX + startY * axisY, endX * axisX + endY * axisY, -margin, length + margin)
+      && clipInterval(interval, startY * axisX - startX * axisY, endY * axisX - endX * axisY, -halfWidth - margin, halfWidth + margin);
   }
 
   function runwayOccupancy(surface, start, end) {
@@ -277,6 +307,28 @@
       time = end;
     }
     return false;
+  }
+
+  function forecastBounds(path) {
+    const first = path[0];
+    const bounds = { minX: first.x, maxX: first.x, minY: first.y, maxY: first.y,
+      minAltitude: first.altitude, maxAltitude: first.altitude };
+    for (let index = 1; index < path.length; index++) {
+      const { x, y, altitude } = path[index];
+      bounds.minX = Math.min(bounds.minX, x);
+      bounds.maxX = Math.max(bounds.maxX, x);
+      bounds.minY = Math.min(bounds.minY, y);
+      bounds.maxY = Math.max(bounds.maxY, y);
+      bounds.minAltitude = Math.min(bounds.minAltitude, altitude);
+      bounds.maxAltitude = Math.max(bounds.maxAltitude, altitude);
+    }
+    return bounds;
+  }
+
+  function forecastsMayMeet(a, b, horizontal, vertical) {
+    return a.maxX + horizontal >= b.minX && b.maxX + horizontal >= a.minX
+      && a.maxY + horizontal >= b.minY && b.maxY + horizontal >= a.minY
+      && a.maxAltitude + vertical >= b.minAltitude && b.maxAltitude + vertical >= a.minAltitude;
   }
 
   function weatherNumber(value, fallback) {
@@ -477,6 +529,22 @@
     return distance(point, projectOntoSegment(point, a, b));
   }
 
+  function firstAirspaceEntry(path, area) {
+    for (let index = 1; index < path.length; index++) {
+      const start = path[index - 1];
+      const end = path[index];
+      if (distance(start, area) <= area.radius) return start.time;
+      if (pointToSegment(area, start, end) > area.radius) continue;
+      const length = distance(start, end);
+      const x = area.x - start.x;
+      const y = area.y - start.y;
+      const along = (x * (end.x - start.x) + y * (end.y - start.y)) / length;
+      const entry = along - Math.sqrt(Math.max(0, area.radius ** 2 - (x ** 2 + y ** 2 - along ** 2)));
+      return start.time + (end.time - start.time) * clamp(entry / length, 0, 1);
+    }
+    return Infinity;
+  }
+
   function segmentIntersection(a, b, c, d) {
     const ax = b.x - a.x;
     const ay = b.y - a.y;
@@ -529,15 +597,9 @@
     const final = point(finalAlong, 0);
     if (finalAlong - along >= across) return [final];
 
-    // Vector to an offset track, then intercept final from behind the join.
-    const outerTrack = Math.max(width, across + lead);
-    const interceptAlong = Math.min(along - lead, finalAlong - outerTrack);
-    return [
-      point(along, outerTrack),
-      point(interceptAlong, outerTrack),
-      point(interceptAlong, outerTrack / 2),
-      final
-    ];
+    // Join final on a 45-degree intercept without extending the route around the entry sector.
+    const intercept = clamp(across, width, width + lead);
+    return [point(finalAlong - intercept, intercept), final];
   }
 
   function baseApproach(pattern) {
@@ -668,6 +730,7 @@
         }];
       });
       this.activeIncursions = new Set();
+      this.departureWakes = new Map();
       this.collisionReplaySamples = [];
       this.collisionReplays = new Map();
       this.nextReplaySample = 0;
@@ -692,7 +755,8 @@
       this.nextFlightId = 1;
       this.lastArrivalRunway = null;
       this.nextPassingFlightId = 1;
-      this.passingTrafficDue = this.progression && !airport.custom ? 5 : Infinity;
+      this.passingTrafficDue = Infinity;
+      this.militaryExerciseDue = Infinity;
       this.trafficProgress = 0;
       this.firstArrivalDue = null;
       this.lastIncidentAt = -Infinity;
@@ -703,6 +767,8 @@
         airport,
         flights: [],
         passingTraffic: [],
+        ambientTraffic: "off",
+        militaryExercise: null,
         weather: options.weather ? this.normalizeWeather(options.weather) : this.makeWeather(),
         weatherMode,
         activeRunways: { arrival: [], departure: [] },
@@ -752,6 +818,8 @@
         else this.firstArrivalDue = this.range(...FIRST_ARRIVAL_DELAY);
       }
       this.setAirportIncidentRate(options.airportIncidentRate ?? (this.initialArrivals ? "off" : "low"));
+      this.setAmbientTraffic(options.ambientTraffic ?? "normal");
+      if (this.progression && !this.initialArrivals) this.militaryExerciseDue = this.range(...FIRST_MILITARY_EXERCISE);
       if (!this.initialArrivals) {
         const savedRunways = this.progression?.airportState?.(airport.icao)?.runways ?? {};
         for (const { key, ends, maintenanceTarget } of Object.values(savedRunways)) {
@@ -799,6 +867,7 @@
 
       state.flights = [];
       this.activeIncursions.clear();
+      this.departureWakes.clear();
       this.lastArrivalRunway = null;
       this.trafficProgress = 0;
       this.firstArrivalDue = state.elapsed + 20;
@@ -928,6 +997,15 @@
       return true;
     }
 
+    setAmbientTraffic(level) {
+      if (!Object.hasOwn(AMBIENT_TRAFFIC_LEVELS, level)) return false;
+      if (this.state.ambientTraffic === level) return true;
+      this.state.ambientTraffic = level;
+      if (level === "off") this.state.passingTraffic = this.state.passingTraffic.filter(flight => flight.fromHandoff);
+      this.passingTrafficDue = this.progression && !this.initialArrivals && level !== "off" ? this.state.elapsed + 5 : Infinity;
+      return true;
+    }
+
     setAirportIncidentRate(rate) {
       if (!Object.hasOwn(AIRPORT_INCIDENT_INTERVALS, rate)) return false;
       if (this.state.airportIncidentRate === rate) return true;
@@ -1049,7 +1127,9 @@
     }
 
     setSpeed(speed) {
-      if (Number.isFinite(Number(speed))) this.state.speed = clamp(Number(speed), 0.25, 8);
+      if (!Number.isFinite(Number(speed))) return;
+      this.state.speed = clamp(Number(speed), 0.25, 8);
+      this.nextCollisionWarningAt = 0;
     }
 
     range(min, max) {
@@ -2300,8 +2380,11 @@
       const callsign = this.callsignFor(kind, airline, flightNumber);
       const type = this.choose(types);
       const approach = gate ? null : this.arrivalRunwayFor({ kind, type, instrumentRated });
-      const position = gate || offset(offset(approach.threshold, approach.heading + 180, distanceFromThreshold),
-        approach.heading + 90, (18 + 30 * lane) * this.units);
+      const runwayAligned = this.initialArrivals || training || emergencyArrival || devTraffic;
+      const position = gate || (runwayAligned
+        ? offset(offset(approach.threshold, approach.heading + 180, distanceFromThreshold),
+          approach.heading + 90, (18 + 30 * lane) * this.units)
+        : offset(this.sectorCenter, this.range(0, 360), distanceFromThreshold));
       const flight = this.#newFlight({ flightNumber, callsign, airline, direction, kind, type,
         instrumentRated, position, gate, approach, holdingSlot, training });
       if (gate) this.startDepartureTimer(flight);
@@ -2348,6 +2431,7 @@
         route: [],
         approachMode: departure ? null : training ? "circuit" : "inbound",
         targetApproachSpeed: null,
+        targetApproachAltitude: null,
         landingCleared: false,
         goAroundCount: 0,
         takeoffCleared: false,
@@ -2390,6 +2474,16 @@
     approachSpeedRange(flight) {
       const [min, max] = APPROACH_SPEED_LIMITS[flight.type] || (flight.kind === "ga" ? [65, 130] : [110, 210]);
       return { min, max, step: 5 };
+    }
+
+    approachAltitudeRange() {
+      return APPROACH_ALTITUDE_LIMITS;
+    }
+
+    approachAltitudeTarget(flight) {
+      return flight.targetApproachAltitude ?? flight.goAroundAltitude
+        ?? (flight.touchAndGoesRemaining !== undefined && flight.approachMode !== "holding"
+          ? CIRCUIT_ALTITUDE : flight.holdingAltitude ?? flight.altitude);
     }
 
     isStraightApproach(flight) {
@@ -2500,14 +2594,16 @@
       this.setRoute(flight, route);
     }
 
-    startGoAround(flight, reason = null) {
+    startGoAround(flight, reason = null, heading = null) {
       flight.landingCleared = false;
       flight.touchAndGoActive = false;
+      flight.targetApproachAltitude = null;
       flight.goAroundCount = (flight.goAroundCount ?? 0) + 1;
       this.state.stats.goArounds++;
       const divert = flight.goAroundCount >= GO_AROUNDS_BEFORE_DIVERSION;
       if (reason) {
-        this.log(flight, `Missed approach. ${reason} ${divert ? "Going around." : "Going around on present heading."}`, "missed", "pilot");
+        const onward = heading === null ? "present heading" : `heading ${String(heading || 360).padStart(3, "0")}`;
+        this.log(flight, `Missed approach. ${reason} ${divert ? "Going around." : `Going around on ${onward}.`}`, "missed", "pilot");
       } else {
         const instruction = divert ? "" : " Maintain present heading.";
         this.log(flight, `Go around runway ${flight.runway}.${instruction}`, "warning");
@@ -2519,10 +2615,11 @@
 
       flight.missedApproachReason = reason;
       flight.goAroundAt = this.state.elapsed;
+      flight.goAroundRunway = this.runwaySurfaceKey(flight.runway);
       const holdingAltitude = flight.holdingAltitude ?? flight.altitude;
       flight.goAroundAltitude = Math.max(holdingAltitude, Math.min(flight.altitude + 220, holdingAltitude + 220));
       this.transition(flight, "going-around");
-      this.continueStraight(flight, "vector");
+      this.continueStraight(flight, "vector", heading);
       flight.speed = this.movement(flight).speed;
     }
 
@@ -2533,6 +2630,7 @@
       });
       flight.diversion = alternate ?? { icao: "", name: "", heading: flight.heading };
       flight.runway = null;
+      flight.goAroundRunway = null;
       flight.holdingSlot = null;
       flight.targetApproachSpeed = null;
       this.stopGroundTimer(flight);
@@ -2568,13 +2666,27 @@
       return "";
     }
 
+    missedApproachClearanceReason(flight) {
+      const surface = this.runwaySurface(flight.goAroundRunway);
+      if (!surface) return "";
+      // Keep the missed clearance protected through pattern and runway changes.
+      const ahead = offset(flight, flight.heading,
+        this.movement(flight).pace * this.units * AIRCRAFT_MOVEMENT_SCALE * GO_AROUND_CLIMBOUT_SECONDS);
+      const stillClimbingOut = this.state.elapsed - flight.goAroundAt < GO_AROUND_CLIMBOUT_SECONDS;
+      if (stillClimbingOut || clipRunwayFootprint({ from: 0, to: 1 }, surface, flight, ahead, GO_AROUND_RUNWAY_MARGIN * this.units)) {
+        return "Wait for the aircraft to climb clear of the missed approach runway.";
+      }
+      return "";
+    }
+
     landingClearanceReason(flight, runway, direct = false) {
+      const missedApproach = this.missedApproachClearanceReason(flight);
+      if (missedApproach) return missedApproach;
       if (!this.state.activeRunways.arrival.includes(runway)) return "Choose an active arrival runway.";
       const airportHold = this.airportMovementHoldReason();
       if (airportHold) return airportHold;
       const closure = this.runwayClosureReason(runway);
       if (closure) return closure;
-      if (!direct && flight.approachMode === "holding") return "Assign an approach to leave the holding pattern.";
       if (flight.runway === runway && flight.landingCleared) return direct ? "" : "Landing clearance already issued.";
       return this.clearanceReason(flight, this.ends.get(runway), "land");
     }
@@ -2614,8 +2726,46 @@
       const end = this.ends.get(flight.runway);
       if (!end || !this.state.activeRunways.departure.includes(end.id)) return "The active departure runway changed.";
       const reason = this.clearanceReason(flight, end, "takeoff");
-      if (reason || flight.status !== "holding-short" || flight.route.length) return reason;
+      if (reason || (flight.taxiHeldFrom ?? flight.status) !== "holding-short" || flight.route.length) return reason;
       return this.takeoffLineupRoute(flight, end) ? "" : "No mapped taxiway leads onto the runway.";
+    }
+
+    departureWakeAdvisory(flight) {
+      if (flight.direction !== "departure" || !flight.runway) return null;
+      const followingClass = wakeClass(flight);
+      const wakes = this.departureWakes.get(flight.runway) || [];
+      let strongest = null;
+      let secondsLeft = 0;
+      for (const wake of wakes) {
+        if (wake.flightId === flight.id) continue;
+        const window = WAKE_WINDOWS[wake.aircraftClass][followingClass];
+        const remaining = window - (this.state.elapsed - wake.time);
+        if (remaining <= 0) continue;
+        secondsLeft = Math.max(secondsLeft, remaining);
+        const strength = remaining / window;
+        if (!strongest || strength > strongest.strength) strongest = { ...wake, strength };
+      }
+      return strongest && { ...strongest, secondsLeft };
+    }
+
+    registerDepartureWake(flight) {
+      if (this.initialArrivals) return;
+      const advisory = this.departureWakeAdvisory(flight);
+      const time = this.state.elapsed;
+      const wakes = (this.departureWakes.get(flight.runway) || []).filter(wake => time - wake.time < LONGEST_WAKE_WINDOW);
+      wakes.push({ flightId: flight.id, callsign: flight.callsign, aircraftClass: wakeClass(flight), time });
+      this.departureWakes.set(flight.runway, wakes);
+      if (!advisory || (advisory.strength < 0.65 && this.random() >= advisory.strength ** 2)) return;
+      flight.wakeEncounter = {
+        callsign: advisory.callsign, aircraftClass: advisory.aircraftClass,
+        until: time + 4 + 9 * advisory.strength, climbFactor: 0.72 - 0.52 * advisory.strength
+      };
+      this.log(flight, `Encountering wake turbulence from ${advisory.callsign}. Reducing climb rate.`, "warning", "pilot");
+    }
+
+    wakeClimbFactor(flight) {
+      const encounter = flight.wakeEncounter;
+      return encounter?.until > this.state.elapsed ? encounter.climbFactor : 1;
     }
 
     takeoffRollDisruptionReason(flight, end) {
@@ -2658,7 +2808,11 @@
         case "taxi-held": {
           const alternatives = heldCanReroute ? [action("taxi", "Clear taxi")] : [];
           const stand = flight.direction === "arrival" && heldCanReroute ? [toStand("Taxi to stand")] : returnToStand;
-          return [action("resume-taxi", "Resume taxi"), ...(flight.takeoffCleared ? [cancelTakeoff()] : []), ...alternatives, ...stand];
+          const onDepartureRoute = flight.direction === "departure" && active.departure.includes(flight.runway)
+            && (flight.taxiHeldFrom === "taxiing-out" || flight.taxiHeldFrom === "holding-short");
+          const takeoff = flight.takeoffCleared ? [cancelTakeoff()]
+            : onDepartureRoute ? [action("takeoff", "Clear takeoff", this.takeoffClearanceReason(flight))] : [];
+          return [action("resume-taxi", "Resume taxi"), ...takeoff, ...alternatives, ...stand];
         }
         case "holding-short": {
           const actions = [];
@@ -2679,7 +2833,7 @@
         case "approaching":
         case "going-around": {
           const actions = [action("approach", "Assign approach"), action("approach-speed", "Set approach speed"),
-            action("vector", "Assign heading")];
+            action("approach-altitude", "Set approach altitude"), action("vector", "Assign heading")];
           if (active.arrival.length > 1) actions.unshift(action("arrival-runway", "Assign arrival runway"));
           if (flight.status === "approaching") actions.unshift(action("go-around", "Go around"));
           if (!flight.landingCleared) {
@@ -2749,6 +2903,13 @@
       const message = `Takeoff clearance cancelled. Hold short of runway ${flight.runway}.`;
       this.log(flight, reason ? `${message} ${reason}` : message, reason ? "warning" : "clearance");
       if (!flight.route.length) this.finishRoute(flight);
+    }
+
+    resumeTaxi(flight) {
+      flight.status = flight.taxiHeldFrom;
+      flight.taxiHeldFrom = null;
+      flight.phaseStarted = this.state.elapsed;
+      flight.wait = 0;
     }
 
     discardHeldTaxi(flight) {
@@ -2840,10 +3001,7 @@
           break;
         }
         case "resume-taxi": {
-          flight.status = flight.taxiHeldFrom;
-          flight.taxiHeldFrom = null;
-          flight.phaseStarted = this.state.elapsed;
-          flight.wait = 0;
+          this.resumeTaxi(flight);
           const destination = flight.status === "taxiing-to-point" ? `the assigned point on taxiway ${flight.taxiway}`
             : flight.status === "vacating-runway" ? `vacate runway ${flight.runway}`
               : flight.status === "taxiing-out" || flight.status === "holding-short" ? `runway ${flight.runway}` : `stand ${flight.gate}`;
@@ -2851,11 +3009,15 @@
           break;
         }
         case "takeoff": {
-          if (flight.status === "taxiing-out" || (flight.status === "holding-short" && flight.route.length)) {
+          const status = flight.taxiHeldFrom ?? flight.status;
+          if (status === "taxiing-out" || (status === "holding-short" && flight.route.length)) {
+            const wasHeld = flight.status === "taxi-held";
+            if (wasHeld) this.resumeTaxi(flight);
             flight.takeoffCleared = true;
-            this.log(flight, `Runway ${end.id}, cleared for takeoff on reaching the holding point.`);
+            this.log(flight, `${wasHeld ? "Resume taxi. " : ""}Runway ${end.id}, cleared for takeoff on reaching the holding point.`);
           } else {
             if (!this.startTakeoff(flight, end)) return false;
+            flight.taxiHeldFrom = null;
             this.log(flight, `Runway ${end.id}, cleared for takeoff.`);
           }
           break;
@@ -2895,6 +3057,13 @@
           this.log(flight, `Maintain ${details} knots.`);
           break;
         }
+        case "approach-altitude": {
+          const { min, max, step } = this.approachAltitudeRange();
+          if (!Number.isInteger(details) || details < min || details > max || (details - min) % step !== 0) return false;
+          flight.targetApproachAltitude = details;
+          this.log(flight, `Maintain ${details.toLocaleString("en")} feet.`);
+          break;
+        }
         case "vector": {
           if (!Number.isInteger(details) || details < 0 || details > 360) return false;
           const cancelled = flight.landingCleared;
@@ -2909,7 +3078,8 @@
         }
         case "direct-land":
         case "land": {
-          const direct = this.isStraightApproach(flight) || (actionId === "direct-land" && flight.approachMode !== "direct");
+          const leavingHold = flight.approachMode === "holding";
+          const direct = leavingHold || this.isStraightApproach(flight) || (actionId === "direct-land" && flight.approachMode !== "direct");
           const changedRunway = flight.runway !== runway;
           const alreadyCleared = flight.landingCleared && !changedRunway;
           if (alreadyCleared && !direct) return true;
@@ -2919,7 +3089,7 @@
           if (!alreadyCleared) flight.windEventRoll = null;
           const clearance = flight.touchAndGoesRemaining > 0 ? "cleared touch-and-go" : "cleared to land";
           this.log(flight, alreadyCleared ? `Join final directly for runway ${end.id}.`
-            : `Runway ${end.id}, ${clearance}.`);
+            : `${leavingHold ? "Leave the holding pattern and proceed direct. " : ""}Runway ${end.id}, ${clearance}.`);
           if (direct) {
             flight.approachMode = "direct";
             flight.wait = 0;
@@ -2950,6 +3120,7 @@
           const diversion = flight.status === "diverting" ? flight.diversion : null;
           this.updateHandoffDelay(flight);
           flight.handoffDeadline = null;
+          this.continueAfterHandoff(flight, diversion);
           this.transition(flight, "handed-off");
           if (diversion) {
             const destination = diversion.icao || "the alternate airfield";
@@ -3030,19 +3201,55 @@
       }
     }
 
+    verticalRate(flight, climbing) {
+      const ga = flight.kind === "ga";
+      const referenceSpeed = ga ? 95 : 155;
+      const speedFactor = clamp(flight.speed / referenceSpeed, 0.6, 1.5);
+      const densityFactor = 1 - clamp(flight.altitude / 14000, 0, 0.8) * (climbing ? 0.28 : 0.16);
+      const baseRate = climbing ? (ga ? 160 : 440) : (ga ? 365 : 610);
+      return baseRate * (0.78 + 0.22 * speedFactor) * densityFactor;
+    }
+
     altitudeAfterMovement(flight, position, leg, movementTime) {
+      let target = flight.altitude;
       if (flight.status === "landing") {
-        return leg >= 2 ? 0 : Math.min(flight.altitude, Math.round(distance(position, flight.touchdown) / this.units * 8));
+        if (leg >= 2) return 0;
+        const end = this.ends.get(flight.runway);
+        const touchdownFraction = distance(position, flight.touchdown) / distance(end.threshold, flight.touchdown);
+        target = leg === 0
+          ? THRESHOLD_CROSSING_HEIGHT + distance(position, end.threshold) / this.units * APPROACH_DESCENT_FEET_PER_UNIT
+          : THRESHOLD_CROSSING_HEIGHT * touchdownFraction;
+        target = Math.min(flight.altitude, target);
+      } else if (flight.status === "approaching" || flight.status === "going-around") {
+        target = this.approachAltitudeTarget(flight);
+        if (flight.targetApproachAltitude == null) target = Math.max(flight.altitude, target);
+        if (flight.landingCleared && flight.approachFinal) {
+          const threshold = this.ends.get(flight.runway).threshold;
+          let distanceToThreshold = distance(flight.approachFinal, threshold);
+          for (const [index, point] of flight.route.entries()) {
+            distanceToThreshold += distance(index ? flight.route[index - 1] : position, point);
+          }
+          distanceToThreshold /= this.units;
+          if (flight.targetApproachAltitude == null || distanceToThreshold <= FINAL_DESCENT_CAPTURE) {
+            target = Math.min(target, THRESHOLD_CROSSING_HEIGHT + distanceToThreshold * APPROACH_DESCENT_FEET_PER_UNIT);
+          }
+        }
+      } else if (flight.status === "climbing" || flight.status === "handoff-ready" || flight.status === "diverting") {
+        const climb = movementTime * (flight.kind === "ga" ? 160 : 440) * this.wakeClimbFactor(flight);
+        return Math.max(flight.altitude, Math.min(6500, flight.altitude + climb));
       }
-      let ceiling = flight.altitude;
-      if (flight.status === "climbing" || flight.status === "handoff-ready" || flight.status === "diverting") ceiling = 6500;
-      if (flight.status === "approaching") {
-        ceiling = flight.touchAndGoesRemaining !== undefined && flight.approachMode !== "holding"
-          ? CIRCUIT_ALTITUDE : flight.holdingAltitude ?? flight.altitude;
-      }
-      if (flight.status === "going-around") ceiling = flight.goAroundAltitude ?? flight.altitude;
-      const climb = movementTime * (flight.kind === "ga" ? 160 : 440);
-      return Math.max(flight.altitude, Math.min(ceiling, flight.altitude + climb));
+      const difference = target - flight.altitude;
+      if (!difference) return target;
+      const change = this.verticalRate(flight, difference > 0) * movementTime;
+      return flight.altitude + clamp(difference, -change, change);
+    }
+
+    highApproachReason(flight, end) {
+      const { pace, speed } = this.movement({ ...flight, status: "landing", leg: 0 });
+      const timeToThreshold = distance(flight, end.threshold) / (pace * this.units);
+      const availableDescent = this.verticalRate({ ...flight, speed }, false) * timeToThreshold;
+      return flight.altitude > availableDescent + MAX_THRESHOLD_ALTITUDE
+        ? `Too high to land on runway ${end.id}.` : "";
     }
 
     startEmergencyResponse(flight, end) {
@@ -3209,6 +3416,7 @@
           this.transition(flight, "climbing", [clearPoint]);
           flight.handoffDeadline = this.state.elapsed + DEPARTURE_HANDOFF_LIMIT;
           this.log(flight, "Airborne. Ready for handoff.", "request");
+          this.registerDepartureWake(flight);
           break;
         }
         case "climbing":
@@ -3216,12 +3424,13 @@
           break;
         case "approaching": {
           if (flight.landingCleared) {
-            const reason = this.clearanceReason(flight, end, "land");
+            const reason = this.clearanceReason(flight, end, "land") || this.highApproachReason(flight, end);
             if (reason) {
               this.startGoAround(flight, reason);
               break;
             }
             flight.landingCleared = false;
+            flight.targetApproachAltitude = null;
             flight.touchdown = moveBetween(end.threshold, end.opposite, 0.24);
             flight.touchAndGoActive = flight.touchAndGoesRemaining > 0;
             const rollout = moveBetween(end.threshold, end.opposite, flight.kind === "ga" ? 0.61 : 0.78);
@@ -3582,14 +3791,42 @@
         flight.speed = 0;
         return;
       }
-      if (flight.status !== "pushing-back" && remaining > this.units * 0.05) flight.heading = compassHeading(flight, next);
+      if (flight.status !== "pushing-back" && remaining > this.units * 0.05 && travel > 0) {
+        const steeringOnGround = MOVING_TAXI_STATUSES.has(flight.status) || flight.status === "emergency-escort"
+          || flight.status === "taking-off" || flight.status === "rejecting-takeoff"
+          || (flight.status === "landing" && flight.leg >= 2);
+        let course = compassHeading(flight, next);
+        if (steeringOnGround) {
+          const nextLeg = flight.route[1];
+          const lookAhead = pace * this.units * 0.55;
+          if (nextLeg && remaining < lookAhead) {
+            const nextDistance = distance(next, nextLeg);
+            const turnPoint = moveBetween(next, nextLeg, nextDistance ? Math.min(1, (lookAhead - remaining) / nextDistance) : 0);
+            if (distance(flight, turnPoint) > this.units * 0.05) course = compassHeading(flight, turnPoint);
+          }
+          const turnRate = flight.kind === "ga" ? 135 : 105;
+          const turn = turnRate * movementTime * Math.min(1, travel / normalTravel);
+          course = (flight.heading + clamp(angleDifference(course, flight.heading), -turn, turn) + 360) % 360;
+        }
+        flight.heading = course;
+      }
       flight.x = position.x;
       flight.y = position.y;
       flight.speed = normalTravel && flight.taxiFollowing ? Math.round(speed * travel / normalTravel) : speed;
-      flight.altitude = this.altitudeAfterMovement(flight, position, flight.leg, movementTime);
+      const used = Math.min(movementTime, remaining / (pace * this.units));
+      flight.altitude = this.altitudeAfterMovement(flight, position, flight.leg, used);
       if (flight.status === "emergency-escort") this.moveEmergencyEscort(flight);
       if (progress === 1) {
         const touchdown = flight.status === "landing" && next === flight.touchdown;
+        if (flight.status === "landing") {
+          const end = this.ends.get(flight.runway);
+          if ((next === end.threshold && flight.altitude > MAX_THRESHOLD_ALTITUDE)
+            || (touchdown && flight.altitude > MAX_TOUCHDOWN_ALTITUDE)) {
+            this.startGoAround(flight, `Too high to land on runway ${end.id}.`);
+            return;
+          }
+          if (touchdown) flight.altitude = 0;
+        }
         flight.route.shift();
         flight.leg++;
         if (!flight.route.length) {
@@ -3657,13 +3894,15 @@
 
     updateCollisionWarnings() {
       const state = this.state;
+      this.nextCollisionWarningAt = state.elapsed + COLLISION_WARNING_INTERVAL * Math.max(1, state.speed);
       const horizon = Math.max(4, state.speed * 1.6) + 2 * Math.max(0, this.serviceLevel("tower") - 1);
       const taxiQueues = this.taxiQueueLimits(horizon);
       const forecasts = state.flights.filter(flight => flight.status !== "handed-off").map(flight => {
         flight.turnPreview = this.previewHeadingTurn(flight);
         const path = this.forecastFlight(flight, horizon, taxiQueues.get(flight));
-        const moving = path.some(point => point.x !== path[0].x || point.y !== path[0].y || point.altitude !== path[0].altitude);
-        return { flight, path, moving };
+        const bounds = forecastBounds(path);
+        const moving = bounds.minX !== bounds.maxX || bounds.minY !== bounds.maxY || bounds.minAltitude !== bounds.maxAltitude;
+        return { flight, path, bounds, moving };
       });
       const warningIds = new Set();
       for (const { flight, path } of forecasts) {
@@ -3681,7 +3920,8 @@
           if (!a.moving && !b.moving) continue;
           const horizontal = (this.aircraftRadius(a.flight.kind) + this.aircraftRadius(b.flight.kind)) * 1.2;
           const vertical = altitudeRadius(a.flight) + altitudeRadius(b.flight) + 35;
-          if (predictedContact(a.path, b.path, horizontal, vertical, this.runwaySurfaces)) {
+          if (forecastsMayMeet(a.bounds, b.bounds, horizontal, vertical)
+            && predictedContact(a.path, b.path, horizontal, vertical, this.runwaySurfaces)) {
             warningIds.add(a.flight.id);
             warningIds.add(b.flight.id);
           }
@@ -3736,9 +3976,10 @@
 
     collisionReplayFrame() {
       const { elapsed, flights, passingTraffic, activeRunways, weather, collisionWarnings,
-        runwayStopBars, runwaySnow, runwayDebris, runwayMaintenance, snowPlow, airportIncident, log } = this.state;
+        runwayStopBars, runwaySnow, runwayDebris, runwayMaintenance, snowPlow, airportIncident, militaryExercise, log } = this.state;
       return structuredClone({ elapsed, flights, passingTraffic, activeRunways, weather, collisionWarnings,
-        runwayStopBars, runwaySnow, runwayDebris, runwayMaintenance, snowPlow, airportIncident, log: log.slice(0, REPLAY_RADIO_LIMIT) });
+        runwayStopBars, runwaySnow, runwayDebris, runwayMaintenance, snowPlow, airportIncident, militaryExercise,
+        log: log.slice(0, REPLAY_RADIO_LIMIT) });
     }
 
     sampleCollisionReplay() {
@@ -3859,13 +4100,32 @@
       }
     }
 
+    continueAfterHandoff(flight, diversion) {
+      const { pace, speed } = this.movement(flight);
+      const elapsed = this.state.elapsed;
+      const start = positionOf(flight);
+      const end = offset(start, flight.heading, pace * this.units * AIRCRAFT_MOVEMENT_SCALE * HANDOFF_RADAR_DURATION);
+      const destination = diversion?.icao || (diversion ? "Alternate" : "Departure");
+      const wakeTime = Math.max(0, (flight.wakeEncounter?.until ?? elapsed) - elapsed);
+      this.state.passingTraffic.push({
+        ...start, start, end, heading: flight.heading, speed: flight.speed || speed,
+        id: `handoff-${flight.id}`, callsign: flight.callsign, type: flight.type, kind: flight.kind, destination,
+        climbRate: diversion ? 0 : flight.kind === "ga" ? 22 : 45, wakeTime,
+        wakeClimbFactor: flight.wakeEncounter?.climbFactor ?? 1,
+        enteredAt: elapsed, duration: HANDOFF_RADAR_DURATION, progress: 0, fromHandoff: true
+      });
+    }
+
     spawnPassingTraffic() {
-      this.passingAirports ??= root.AirstryAirports?.passingTrafficAirports?.(this.airport) ?? [];
-      if (this.passingAirports.length < 2) return;
+      const airports = this.passingAirports ??= root.AirstryAirports?.passingTrafficAirports?.(this.airport) ?? [];
+      const destinations = airports.length >= 2 ? airports : AMBIENT_SECTORS.map((name, index) => {
+        const heading = index * 45;
+        return { ...offset({ x: 0, y: 0 }, heading, 1), icao: `${name} sector`, heading };
+      });
       const pick = items => items[Math.floor(Math.random() * items.length)];
-      const origin = pick(this.passingAirports);
-      const opposite = this.passingAirports.filter(airport => Math.abs(angleDifference(airport.heading, origin.heading)) >= 120);
-      const destination = pick(opposite.length ? opposite : this.passingAirports.filter(airport => airport !== origin));
+      const origin = pick(destinations);
+      const opposite = destinations.filter(airport => Math.abs(angleDifference(airport.heading, origin.heading)) >= 120);
+      const destination = pick(opposite.length ? opposite : destinations.filter(airport => airport !== origin));
       const heading = compassHeading(origin, destination);
       const center = offset(this.sectorCenter, heading + 90, (Math.random() - 0.5) * 260 * this.units);
       const start = offset(center, heading + 180, 410 * this.units);
@@ -3875,7 +4135,7 @@
       const speed = Math.round(330 + Math.random() * 140);
       this.state.passingTraffic.push({
         ...start, heading, speed, start, end,
-        id: `passing-${id}`, callsign: `${airline.prefix}${7000 + id % 3000}`, type: pick(airline.types),
+        id: `passing-${id}`, callsign: `${airline.prefix}${7000 + id % 3000}`, type: pick(airline.types), kind: "commercial",
         altitude: 21000 + Math.floor(Math.random() * 19) * 1000,
         origin: origin.icao, destination: destination.icao,
         enteredAt: this.state.elapsed, duration: distance(start, end) * 8 / (speed * this.units * AIRCRAFT_MOVEMENT_SCALE),
@@ -3884,17 +4144,88 @@
     }
 
     tickPassingTraffic() {
-      const { elapsed, passingTraffic } = this.state;
+      const { elapsed, passingTraffic, ambientTraffic } = this.state;
       for (let index = passingTraffic.length - 1; index >= 0; index--) {
         const flight = passingTraffic[index];
-        const progress = (elapsed - flight.enteredAt) / flight.duration;
+        const time = elapsed - flight.enteredAt;
+        const progress = time / flight.duration;
         if (progress >= 1) passingTraffic.splice(index, 1);
-        else Object.assign(flight, moveBetween(flight.start, flight.end, progress), { progress });
+        else {
+          Object.assign(flight, moveBetween(flight.start, flight.end, progress), { progress });
+          if (flight.fromHandoff) {
+            const effectiveClimbTime = time - (1 - flight.wakeClimbFactor) * Math.min(time, flight.wakeTime);
+            flight.altitude = flight.start.altitude + flight.climbRate * effectiveClimbTime;
+          }
+        }
       }
-      if (elapsed < this.passingTrafficDue || passingTraffic.length >= PASSING_TRAFFIC_LIMIT) return;
+      const level = AMBIENT_TRAFFIC_LEVELS[ambientTraffic];
+      if (elapsed < this.passingTrafficDue || passingTraffic.filter(flight => !flight.fromHandoff).length >= level.limit) return;
       this.spawnPassingTraffic();
-      const [min, max] = PASSING_TRAFFIC_INTERVAL;
+      const [min, max] = level.interval;
       this.passingTrafficDue = elapsed + min + Math.random() * (max - min);
+    }
+
+    tickMilitaryExercise() {
+      const state = this.state;
+      if (!state.militaryExercise && state.elapsed >= this.militaryExerciseDue) {
+        const end = this.ends.get(this.choose(state.activeRunways.arrival));
+        const side = this.random() < 0.5 ? -1 : 1;
+        const backcourse = offset(end.threshold, end.heading + 180, 420 * this.units);
+        const position = offset(backcourse, end.heading + 90 * side, this.range(155, 230) * this.units);
+        const sector = AMBIENT_SECTORS[Math.round(compassHeading(this.sectorCenter, position) / 45) % AMBIENT_SECTORS.length];
+        state.militaryExercise = {
+          ...position, sector, radius: this.range(95, 125) * this.units, startedAt: state.elapsed,
+          endsAt: state.elapsed + this.range(...MILITARY_EXERCISE_DURATION)
+        };
+        this.militaryTrafficCheckAt = state.elapsed;
+        this.log(null, `Military exercise in the ${sector.toLowerCase()} sector. Route arrivals around the restricted area.`, "warning");
+      }
+      const exercise = state.militaryExercise;
+      if (!exercise) return;
+      if (state.elapsed >= exercise.endsAt) {
+        state.militaryExercise = null;
+        this.militaryExerciseDue = state.elapsed + this.range(...MILITARY_EXERCISE_INTERVAL);
+        this.log(null, "Military exercise complete. The restricted airspace is open.", "system");
+        return;
+      }
+      if (state.elapsed < this.militaryTrafficCheckAt) return;
+      this.militaryTrafficCheckAt = state.elapsed + 0.5;
+      for (const flight of state.flights) this.checkMilitaryRoute(flight, exercise);
+    }
+
+    checkMilitaryRoute(flight, exercise) {
+      const airborneArrival = flight.status === "approaching" || flight.status === "going-around"
+        || (flight.status === "landing" && flight.altitude > 0);
+      if (!airborneArrival) return;
+      const horizon = Math.min(MILITARY_WARNING_TIME, exercise.endsAt - this.state.elapsed);
+      const reach = this.movement(flight).pace * this.units * AIRCRAFT_MOVEMENT_SCALE * horizon;
+      if (distance(flight, exercise) > exercise.radius + reach) {
+        flight.militaryWarning = null;
+        return;
+      }
+      if (flight.militaryAvoidance?.exercise === exercise.startedAt && flight.targetHeading === flight.militaryAvoidance.heading) return;
+      const entryTime = firstAirspaceEntry(this.forecastFlight(flight, horizon), exercise);
+      if (!Number.isFinite(entryTime)) {
+        flight.militaryWarning = null;
+        return;
+      }
+      if (entryTime > MILITARY_AVOIDANCE_TIME) {
+        if (flight.militaryWarning !== exercise.startedAt) {
+          flight.militaryWarning = exercise.startedAt;
+          this.log(flight, "Restricted military airspace ahead. Request vectors around the exercise.", "warning", "pilot");
+        }
+        return;
+      }
+      const outward = compassHeading(exercise, flight);
+      const side = angleDifference(flight.heading, outward) < 0 ? -1 : 1;
+      const heading = Math.round((outward + 45 * side + 360) % 360) % 360;
+      if (flight.landingCleared || flight.status === "landing") {
+        this.startGoAround(flight, "Restricted military airspace ahead.", heading);
+      } else {
+        this.continueStraight(flight, "vector", heading);
+        this.log(flight, `Turning clear of the military exercise on heading ${String(heading || 360).padStart(3, "0")}. Request onward clearance.`, "warning", "pilot");
+      }
+      if (flight.status !== "diverting") flight.militaryAvoidance = { exercise: exercise.startedAt, heading };
     }
 
     leftSector(flight) {
@@ -3920,6 +4251,7 @@
         .map(flight => ({ flight, start: positionOf(flight) }));
       state.elapsed += dt;
       this.tickAirportIncident();
+      this.tickMilitaryExercise();
       this.updateRunwaySnow(dt);
       this.updateSnowPlow();
       this.updateDebrisCleanups();
@@ -3930,6 +4262,7 @@
       for (const flight of state.flights) {
         const movement = this.tickFlight(flight, dt, taxiQueues.get(flight));
         if (movement) movements.push({ flight, movement });
+        if (flight.goAroundRunway && !this.missedApproachClearanceReason(flight)) flight.goAroundRunway = null;
         this.updateEmergency(flight);
       }
       this.recordRunwayIncursions(trajectories);
@@ -3942,6 +4275,12 @@
         }
       }
       for (const flight of state.flights) {
+        if (flight.wakeEncounter?.until <= state.elapsed) {
+          flight.wakeEncounter = null;
+          if (flight.status === "climbing" || flight.status === "handoff-ready") {
+            this.log(flight, "Clear of wake turbulence. Resuming normal climb.", "system", "pilot");
+          }
+        }
         if (this.progression) this.updateGroundDelay(flight);
         this.updateHandoffDelay(flight);
       }
@@ -3987,7 +4326,8 @@
         this.tick(dt);
         remaining -= dt;
       }
-      if (!this.state.gameOver) this.updateCollisionWarnings();
+      // Forecasts can refresh less often while collisions still resolve on every tick.
+      if (!this.state.gameOver && this.state.elapsed >= this.nextCollisionWarningAt - 1e-8) this.updateCollisionWarnings();
       this.updateRunwayStopBars();
       return this.state;
     }
