@@ -30,13 +30,14 @@
   }
 
   class AirstryAirportBuilderUI {
-    constructor({ model, map, getBalance, onSpend, onChange, onStart, onReset }) {
+    constructor({ model, map, getBalance, layoutIssue, onSpend, onChange, onStart, onReset }) {
       this.model = model;
       this.map = map;
       this.canvas = map.canvas;
       this.radarLabel = this.canvas.getAttribute("aria-label");
       this.radarShortcuts = this.canvas.getAttribute("aria-keyshortcuts");
       this.getBalance = getBalance;
+      this.layoutIssue = layoutIssue;
       this.onSpend = onSpend;
       this.onChange = onChange;
       this.onStart = onStart;
@@ -87,9 +88,9 @@
       this.ui.cancel.addEventListener("click", () => this.cancelPlacement());
       this.ui.rotate.addEventListener("click", () => this.rotate());
       this.ui.unlock.addEventListener("click", () => {
-        if (this.apply(this.model.unlock(this.tool, this.getBalance()))) this.canvas.focus({ preventScroll: true });
+        if (this.apply(() => this.model.unlock(this.tool, this.getBalance()))) this.canvas.focus({ preventScroll: true });
       });
-      this.ui.upgrade.addEventListener("click", () => this.apply(this.model.upgrade(this.selectedId, this.getBalance())));
+      this.ui.upgrade.addEventListener("click", () => this.apply(() => this.model.upgrade(this.selectedId, this.getBalance())));
       this.ui.remove.addEventListener("click", () => this.removeSelected());
       this.canvas.addEventListener("keydown", event => this.handleKey(event));
       this.screen.addEventListener("keydown", event => {
@@ -292,9 +293,7 @@
     }
 
     quickBuild() {
-      const result = this.model.quickBuild(this.getBalance());
-      if (result.ok) this.selectTool(null);
-      if (this.apply(result)) {
+      if (this.apply(() => this.model.quickBuild(this.getBalance()), () => this.selectTool(null))) {
         this.setCatalogOpen(false);
         this.canvas.focus({ preventScroll: true });
       }
@@ -302,7 +301,7 @@
 
     rotate() {
       if (this.selectedId) {
-        this.apply(this.model.rotate(this.selectedId));
+        this.apply(() => this.model.rotate(this.selectedId));
       } else {
         this.placementRotation = (this.placementRotation + 90) % 360;
         this.renderPreview();
@@ -317,11 +316,21 @@
       return { x: this.anchor.x + x, y: this.anchor.y + y };
     }
 
-    apply(result) {
+    apply(change, afterChange) {
+      const previousDesign = this.layoutIssue && structuredClone(this.model.design);
+      const result = change();
       if (!result.ok) {
         this.setStatus(result.message, true);
         return false;
       }
+      const issue = this.layoutIssue?.();
+      if (issue) {
+        this.model.design = previousDesign;
+        this.render();
+        this.setStatus(issue, true);
+        return false;
+      }
+      afterChange?.();
       if (result.cost) this.onSpend(result);
       this.onChange(result);
       this.setStatus(result.message);
@@ -336,12 +345,14 @@
         this.setStatus("Press Enter to confirm removal. This may disconnect part of the airport.");
         return;
       }
-      const result = this.model.remove(this.selectedId);
-      if (result.ok) {
+      const removed = this.apply(() => this.model.remove(this.selectedId), () => {
         this.selectedId = null;
         this.confirmRemoval = false;
+      });
+      if (!removed) {
+        this.confirmRemoval = false;
+        this.renderInspector(this.getBalance());
       }
-      this.apply(result);
     }
 
     insideSite(point) {
@@ -452,13 +463,12 @@
         this.renderPreview();
         return;
       }
-      const result = this.model.place(this.tool, this.anchor ?? snapped, this.anchor && this.placementPoint(snapped),
-        this.getBalance(), this.placementRotation);
-      if (result.ok && this.anchor) {
+      this.apply(() => this.model.place(this.tool, this.anchor ?? snapped, this.anchor && this.placementPoint(snapped),
+        this.getBalance(), this.placementRotation), () => {
+        if (!this.anchor) return;
         this.anchor = null;
         this.placementRotation = 0;
-      }
-      this.apply(result);
+      });
     }
 
     renderPreview() {

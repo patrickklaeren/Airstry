@@ -764,9 +764,7 @@
     controls["traffic-panel"].open = window.innerWidth > 760;
     controls["airport-stats-panel"].open = window.innerWidth > 760 || window.innerHeight > 460;
     controls["passenger-reviews-panel"].open = false;
-    for (const role of runwayRoles) renderRunwayTiles(airport, `${role}-runway`);
-    mountSnowRunwayRows(airport);
-    mountRunwayMaintenance(airport.icao);
+    mountAirportControls(airport);
     controls["operations-tool"].open = false;
     controls["runway-maintenance-feedback"].hidden = true;
     controls["snow-plow-error"].hidden = true;
@@ -880,6 +878,13 @@
     renderTowerHeading(customAirport.design.name, window.AirstryAirportBuilder.airportCode, "Custom airport");
   }
 
+  function mountAirportControls(airport) {
+    lastRunways = undefined;
+    for (const role of runwayRoles) renderRunwayTiles(airport, `${role}-runway`);
+    mountSnowRunwayRows(airport);
+    mountRunwayMaintenance(airport.icao);
+  }
+
   function refreshConstructionAirport() {
     const draft = customAirport.toAirport({ allowIncomplete: true });
     const current = simulation?.getState().airport;
@@ -913,19 +918,26 @@
     if (customStorageUnavailable) {
       customBuilderUI.setStatus("This browser could not save your airport.", true);
     } else if (current && !current.gameOver) {
-      customBuilderUI.setStatus("Applying a changed layout starts a fresh traffic session. Your finances carry over.");
+      customBuilderUI.setStatus("Tower operations are paused. Your flights resume when you finish building.");
     }
   }
 
   function startCustomTower() {
     const airport = customAirport.toAirport();
     if (!airport) return;
-    setTowerBuilding(false);
     const previous = simulation?.getState();
-    if (previous && !previous.gameOver && JSON.stringify(previous.airport) === JSON.stringify(airport)) {
+    if (previous && !previous.gameOver) {
+      const { changed, issue } = simulation.applyAirportLayout(airport);
+      if (issue) {
+        customBuilderUI.setStatus(issue, true);
+        return;
+      }
+      setTowerBuilding(false);
+      if (changed) mountAirportControls(airport);
       showTower();
       return;
     }
+    setTowerBuilding(false);
     startAirport(airport, {
       weather: previous?.weather,
       weatherMode: previous?.weatherMode,
@@ -4670,6 +4682,8 @@
     map,
     model: customAirport,
     getBalance: () => customProgression.profile.balance,
+    layoutIssue: () => simulation && !simulation.getState().gameOver
+      ? simulation.airportLayoutIssue(customAirport.toAirport({ allowIncomplete: true })) : "",
     onSpend({ cost, note }) {
       customProgression.post(window.AirstryAirportBuilder.airportCode, -cost,
         cost < 0 ? "construction-refund" : "construction", note);

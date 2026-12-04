@@ -1257,14 +1257,22 @@
         }
       }
       if (snow) this.paintGroundSnow(context, airport, snow);
+      const terminals = airport.terminals || [];
       this.paintTaxiways(context, airport.taxiways || []);
       if (airport.links?.length) this.paintAirportLinks(context, airport.links);
-      this.paintTerminals(context, airport.terminals || []);
+      this.paintTerminals(context, terminals);
       if (airport.links?.length) this.paintElevatedAirportLinks(context, airport.links);
       this.paintGates(context, airport.gates || []);
       const runwayEnds = airport.runways.flatMap((runway, index) => this.paintRunway(context, runway, active, runwaySurfaces[index]));
-      const labels = this.paintRunwayEnds(context, runwayEnds);
-      this.paintTaxiwayLabels(context, labels);
+      const towerBounds = [];
+      // The elevated cab can project across pavement even when its foundation is clear.
+      for (const { points, type } of terminals) {
+        if (type !== 'tower' || !points || points.length < 3) continue;
+        const bounds = this.paintControlTower(context, points);
+        if (bounds) towerBounds.push(bounds);
+      }
+      const labels = this.paintRunwayEnds(context, runwayEnds, towerBounds);
+      this.paintTaxiwayLabels(context, labels, towerBounds);
       this.paintGateLabels(context, airport.gates || [], labels);
       this.surfaceLabels = labels;
     }
@@ -1611,7 +1619,7 @@
       context.restore();
     }
 
-    paintTaxiwayLabels(context, occupied) {
+    paintTaxiwayLabels(context, occupied, towerBounds) {
       if (this.zoom < 0.55) return;
       const taxiwayLabels = [];
       for (const taxiway of this.airport.taxiways || []) {
@@ -1644,10 +1652,11 @@
       const bounds = this.usableArea;
       const height = 13 * scale;
       const radius = (this.chartStyle ? 1 : 3) * scale;
+      const obstacles = [...occupied, ...towerBounds];
       for (const { id, segments } of taxiwayLabels) {
         if (names.has(id)) continue;
         const width = Math.max(15 * scale, context.measureText(id).width + 7 * scale);
-        const label = this.placeTaxiwayLabel(segments, width, height, bounds, occupied, runways);
+        const label = this.placeTaxiwayLabel(segments, width, height, bounds, obstacles, runways);
         if (!label) continue;
         context.beginPath();
         context.roundRect(label.left, label.top, width, height, radius);
@@ -1659,6 +1668,7 @@
         context.fillText(id, label.x, label.y + 0.5 * scale);
         occupied.push({ ...label, font, radius, textOffset: 0.5 * scale,
           destination: { kind: 'taxiway', id, ...label.anchor } });
+        obstacles.push(label);
         names.add(id);
       }
       context.restore();
@@ -1696,10 +1706,7 @@
     }
 
     paintControlTower(context, footprint) {
-      const left = Math.min(...footprint.map(point => point.x));
-      const right = Math.max(...footprint.map(point => point.x));
-      const top = Math.min(...footprint.map(point => point.y));
-      const bottom = Math.max(...footprint.map(point => point.y));
+      const { left, right, top, bottom } = footprintBounds(footprint);
       const width = right - left;
       const depth = bottom - top;
       const rise = this.controlTowerRise(width, depth);
@@ -1715,7 +1722,8 @@
       const { terminalShadow, terminalWall, terminalWallShade, terminalEdge, terminalRoofLight,
         terminalRoofShade, towerGlass, towerGlassShade, towerBeacon } = this.colors;
       context.save();
-      const shadow = level(0.88, 0).map(point => ({ x: point.x + rise * 0.28, y: point.y + rise * 0.16 }));
+      const base = level(0.88, 0);
+      const shadow = base.map(point => ({ x: point.x + rise * 0.28, y: point.y + rise * 0.16 }));
       this.path(context, shadow, true);
       context.fillStyle = terminalShadow;
       context.fill();
@@ -1725,7 +1733,7 @@
       const collar = level(0.76, 0.76);
       const cab = level(0.92, 0.94);
       const cap = level(0.98, 1);
-      this.paintTowerSection(context, level(0.88, 0), foundation, terminalWall, terminalWallShade, terminalRoofShade);
+      this.paintTowerSection(context, base, foundation, terminalWall, terminalWallShade, terminalRoofShade);
       this.paintTowerSection(context, level(0.4, 0.1), shaft, terminalWall, terminalWallShade, terminalRoofShade);
       this.paintTowerSection(context, shaft, collar, terminalWall, terminalWallShade, terminalEdge);
       this.paintTowerSection(context, collar, cab, towerGlass, towerGlassShade, terminalRoofShade, true);
@@ -1734,9 +1742,11 @@
       context.lineWidth = 0.75;
       context.stroke();
 
+      const screenBounds = footprintBounds([...base, ...cap].map(point => this.project(point)));
       if (rise * this.scale >= 14) {
         const roof = this.project({ x: center.x - rise * controlTowerLean, y: center.y - rise });
         const mastHeight = Math.min(7, rise * this.scale * 0.24);
+        screenBounds.top = Math.min(screenBounds.top, roof.y - mastHeight - 1.25);
         context.beginPath();
         context.moveTo(roof.x, roof.y);
         context.lineTo(roof.x, roof.y - mastHeight);
@@ -1749,6 +1759,7 @@
         context.fill();
       }
       context.restore();
+      return screenBounds;
     }
 
     paintTowerSection(context, base, roof, front, side, top, glazed = false) {
@@ -1797,11 +1808,7 @@
     paintTerminals(context, terminals) {
       const colors = this.colors;
       for (const { points, type, parkingSpaces, roofSections } of terminals) {
-        if (!points || points.length < 3) continue;
-        if (type === 'tower') {
-          this.paintControlTower(context, points);
-          continue;
-        }
+        if (type === 'tower' || !points || points.length < 3) continue;
         if (parkingSpaces) {
           this.paintParkingLot(context, points);
           continue;
@@ -2295,7 +2302,7 @@
       context.restore();
     }
 
-    paintRunwayEnds(context, ends) {
+    paintRunwayEnds(context, ends, towerBounds) {
       const { colors } = this;
       const placed = [];
       const scale = this.labelScales.runway;
@@ -2319,14 +2326,15 @@
         const fits = bounds => bounds.left >= area.left && bounds.top >= area.top && bounds.right <= area.right &&
           bounds.bottom <= area.bottom && !placed.some(badge => overlaps(bounds, badge, 2));
         const options = offsets.map(offset => labelAt(point.x + dx * offset, point.y + dy * offset, offset));
-        let position = options.find(fits);
         // Keep the active clearance target accessible when a threshold is beyond the usable radar area.
-        if (!position && role) {
+        if (role) {
           const x = clamp(options[0].x, area.left + width / 2, area.right - width / 2);
           const y = clamp(options[0].y, area.top + height / 2, area.bottom - height / 2);
-          position = [labelAt(x, y), labelAt(x - width - 3, y), labelAt(x + width + 3, y),
-            labelAt(x, y - height - 3), labelAt(x, y + height + 3)].find(fits);
+          options.push(labelAt(x, y), labelAt(x - width - 3, y), labelAt(x + width + 3, y),
+            labelAt(x, y - height - 3), labelAt(x, y + height + 3));
         }
+        const candidates = options.filter(fits);
+        const position = candidates.find(bounds => towerBounds.every(tower => !overlaps(bounds, tower, 2))) ?? candidates[0];
         if (position) placed.push({ ...end, ...position, text, font, width });
       }
 

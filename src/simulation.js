@@ -59,6 +59,11 @@
   ]);
   const RETURN_TO_STAND_STATUSES = new Set(["ready-to-taxi", "at-taxi-point", "taxiing-to-point", "taxiing-out", "holding-short"]);
   const AIRCRAFT_MOVEMENT_SCALE = 0.55;
+  const TAXI_ACCELERATION = 30;
+  const TAXI_BRAKING = 26;
+  const TAXI_BRAKE_ANGLE = 12;
+  const TAXI_BEND_MAX_ANGLE = 80;
+  const TAXI_BEND_MAX_OFFSET = 1;
   const APPROACH_ALTITUDE_LIMITS = { min: 1000, max: 10000, step: 100 };
   const FINAL_DESCENT_CAPTURE = 200;
   const APPROACH_DESCENT_FEET_PER_UNIT = 8;
@@ -399,20 +404,88 @@
     return ((heading % 360) + 360) % 360;
   }
 
+  function steersOnGround(flight, leg = flight.leg) {
+    return MOVING_TAXI_STATUSES.has(flight.status) || flight.status === "emergency-escort"
+      || flight.status === "taking-off" || flight.status === "rejecting-takeoff"
+      || (flight.status === "landing" && leg >= 2);
+  }
+
+  function groundTurnRate(flight) {
+    return flight.kind === "ga" ? 110 : 84;
+  }
+
   function airSweep(start, end, direction) {
     const angle = normalizedHeading(direction * (end - start));
     return angle <= AIR_ROUTE_EPSILON || angle >= 360 - AIR_ROUTE_EPSILON ? 0 : direction * angle;
   }
 
   // A sample's signed radius applies to the leg leading into it.
-  function appendAirArc(route, center, radial, sweep, radius, end) {
+  function appendArc(route, center, radial, sweep, radius, end, taxiBend) {
     const count = Math.ceil(Math.abs(sweep) / AIR_ARC_SAMPLE_DEGREES);
     const direction = Math.sign(sweep);
     for (let index = 1; index <= count; index++) {
       const angle = radial + sweep * index / count;
       const { x, y } = index === count && end ? end : offset(center, angle, radius);
-      route.push({ x, y, heading: normalizedHeading(angle + direction * 90), turnRadius: direction * radius });
+      route.push({ x, y, heading: normalizedHeading(angle + direction * 90), turnRadius: direction * radius,
+        ...(taxiBend && { taxiBend }) });
     }
+  }
+
+  function roundTaxiBends(flight, points, units, canRound) {
+    const route = [];
+    const preferredRadius = (flight.kind === "ga" ? 7 : 10) * units;
+    let previous = flight;
+    for (const [index, corner] of points.entries()) {
+      const next = points[index + 1];
+      const inbound = compassHeading(previous, corner);
+      const outbound = next ? compassHeading(corner, next) : inbound;
+      const sweep = angleDifference(outbound, inbound);
+      const angle = Math.abs(sweep);
+      if (angle < 1 || angle >= TAXI_BEND_MAX_ANGLE) {
+        route.push(corner);
+        previous = corner;
+        continue;
+      }
+      const halfAngle = angle * RADIANS_PER_DEGREE / 2;
+      const tangent = Math.tan(halfAngle);
+      // Keep the arc inside the pavement and leave room for the next corner.
+      const radius = Math.min(preferredRadius, TAXI_BEND_MAX_OFFSET * units / (1 - Math.cos(halfAngle)),
+        0.45 * Math.min(distance(previous, corner), distance(corner, next)) / tangent);
+      if (radius < 2 * units) {
+        route.push(corner);
+        previous = corner;
+        continue;
+      }
+      const trim = radius * tangent;
+      const entry = offset(corner, inbound + 180, trim);
+      const exit = offset(corner, outbound, trim);
+      if (!canRound(entry, corner, exit)) {
+        route.push(corner);
+        previous = corner;
+        continue;
+      }
+      const direction = Math.sign(sweep);
+      const center = offset(entry, inbound + direction * 90, radius);
+      const taxiBend = { center, corner: { x: corner.x, y: corner.y }, entry, exit };
+      route.push(entry);
+      appendArc(route, center, inbound - direction * 90, sweep, radius, exit, taxiBend);
+      previous = exit;
+    }
+    return route;
+  }
+
+  function groundArc(start, waypoint) {
+    if (!waypoint.taxiBend) return null;
+    const { center } = waypoint.taxiBend;
+    const radius = Math.abs(waypoint.turnRadius);
+    const side = Math.sign(waypoint.turnRadius);
+    const course = normalizedHeading(compassHeading(center, start) + side * 90);
+    const sweep = angleDifference(waypoint.heading, course);
+    return { center, radius, side, course, sweep, length: radius * Math.abs(sweep) * RADIANS_PER_DEGREE };
+  }
+
+  function groundArcPosition(arc, progress) {
+    return offset(arc.center, arc.course + arc.sweep * progress - arc.side * 90, arc.radius);
   }
 
   function joinAirLeg(route, start, target, radius) {
@@ -432,7 +505,7 @@
       if (!best || length < best.length) best = { center, radial, sweep, length };
     }
     if (!best || Math.abs(best.sweep) <= AIR_ROUTE_EPSILON) return start;
-    appendAirArc(route, best.center, best.radial, best.sweep, radius);
+    appendArc(route, best.center, best.radial, best.sweep, radius);
     return route.at(-1);
   }
 
@@ -454,9 +527,9 @@
     }
     const { startCenter, endCenter, direction, tangent, firstSweep, lastSweep } = best;
     const radial = tangent - direction * 90;
-    appendAirArc(route, startCenter, start.heading - direction * 90, firstSweep, radius);
+    appendArc(route, startCenter, start.heading - direction * 90, firstSweep, radius);
     route.push({ ...offset(endCenter, radial, radius), heading: tangent });
-    appendAirArc(route, endCenter, radial, lastSweep, radius, end);
+    appendArc(route, endCenter, radial, lastSweep, radius, end);
     return route.at(-1);
   }
 
@@ -504,7 +577,7 @@
       const exit = offset(corner, outbound, trim);
       const center = offset(entry, inbound + direction * 90, fittedRadius);
       route.push({ ...entry, heading: inbound });
-      appendAirArc(route, center, inbound - direction * 90, sweep, fittedRadius, exit);
+      appendArc(route, center, inbound - direction * 90, sweep, fittedRadius, exit);
       position = route.at(-1);
     }
 
@@ -527,6 +600,26 @@
 
   function pointToSegment(point, a, b) {
     return distance(point, projectOntoSegment(point, a, b));
+  }
+
+  const samePoint = (a, b) => a.x === b.x && a.y === b.y;
+  const segmentKey = ([a, b]) => [`${a.x},${a.y}`, `${b.x},${b.y}`].sort().join("/");
+
+  function taxiwaySegments(airport) {
+    return airport.taxiways.flatMap(({ points }) => points.slice(1).map((point, index) => [points[index], point]));
+  }
+
+  function sharesTaxiway(a, b, start, end, tolerance) {
+    const length = distance(start, end);
+    if (length <= tolerance) return false;
+    const dx = (end.x - start.x) / length;
+    const dy = (end.y - start.y) / length;
+    const across = point => (point.x - start.x) * dy - (point.y - start.y) * dx;
+    if (Math.abs(across(a)) > tolerance || Math.abs(across(b)) > tolerance) return false;
+    const along = point => (point.x - start.x) * dx + (point.y - start.y) * dy;
+    const first = along(a);
+    const last = along(b);
+    return Math.min(length, Math.max(first, last)) - Math.max(0, Math.min(first, last)) > tolerance;
   }
 
   function firstAirspaceEntry(path, area) {
@@ -689,69 +782,15 @@
     }
 
     constructor(airport, options = {}) {
-      this.airport = airport;
       this.progression = options.progression;
       this.random = options.random || Math.random;
       this.initialArrivals = options.initialArrivals === true;
-      this.units = Math.max(
-        airport.bounds.maxX - airport.bounds.minX,
-        airport.bounds.maxY - airport.bounds.minY,
-        1
-      ) / 1000;
-      this.sectorCenter = {
-        x: (airport.bounds.minX + airport.bounds.maxX) / 2,
-        y: (airport.bounds.minY + airport.bounds.maxY) / 2
-      };
-      this.ends = new Map();
-      this.runways = airport.runways.filter(runway => runway.ends.length === 2);
-      for (const runway of this.runways) {
-        for (const [index, end] of runway.ends.entries()) {
-          const opposite = runway.ends[1 - index];
-          this.ends.set(end.id, {
-            id: end.id, threshold: end, opposite, runway,
-            heading: end.heading ?? compassHeading(end, opposite)
-          });
-        }
-      }
-      if (!this.ends.size) throw new Error("This airport has no usable runways.");
-      const customDepartureEnds = airport.custom && Array.isArray(airport.customDepartureEnds)
-        ? airport.customDepartureEnds.filter(id => this.ends.has(id)) : [];
-      this.customDepartureEnds = customDepartureEnds.length ? new Set(customDepartureEnds) : null;
-      this.runwaySurfaces = this.runways.flatMap(runway => {
-        const [threshold, opposite] = runway.ends;
-        const length = distance(threshold, opposite);
-        if (!length) return [];
-        return [{
-          threshold, length,
-          axisX: (opposite.x - threshold.x) / length,
-          axisY: (opposite.y - threshold.y) / length,
-          halfWidth: (runway.widthWorld || 9 * this.units) / 2,
-          name: `${threshold.id}/${opposite.id}`
-        }];
-      });
+      this.#configureAirport(airport);
       this.activeIncursions = new Set();
       this.departureWakes = new Map();
       this.collisionReplaySamples = [];
       this.collisionReplays = new Map();
       this.nextReplaySample = 0;
-
-      this.longestRunway = Math.max(...this.runways.map(runway => runwayLength(runway) || 5000));
-      this.commercialTraffic = this.longestRunway >= 3200
-        && airport.gates.some(gate => gate.kind === "commercial");
-      this.gaTypes = GA_TYPES.filter(type => minimumRunway(type, "ga") <= this.longestRunway);
-      if (!this.gaTypes.length) this.gaTypes = ["C172"];
-      this.airlines = AIRLINES.map(airline => ({
-        ...airline,
-        types: airline.types.filter(type => minimumRunway(type, "commercial") <= this.longestRunway)
-      })).filter(airline => airline.types.length);
-      this.graph = this.buildTaxiGraph();
-      this.taxiSegments = this.graph.flatMap(first => [...first.links]
-        .filter(([second]) => first.id < second.id)
-        .map(([second, edge]) => ({ first, second, taxiway: edge.taxiway })));
-      this.runwayTaxiCache = new WeakMap();
-      this.taxiAccessCache = new WeakMap();
-      this.runwayTaxiApproaches = new Map();
-      this.maintenanceRoutes = new Map();
       this.nextFlightId = 1;
       this.lastArrivalRunway = null;
       this.nextPassingFlightId = 1;
@@ -830,6 +869,143 @@
 
     getState() {
       return this.state;
+    }
+
+    #configureAirport(airport) {
+      this.airport = airport;
+      const { minX, minY, maxX, maxY } = airport.bounds;
+      this.units = Math.max(maxX - minX, maxY - minY, 1) / 1000;
+      this.sectorCenter = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+      this.ends = new Map();
+      this.runways = airport.runways.filter(runway => runway.ends.length === 2);
+      for (const runway of this.runways) {
+        for (const [index, end] of runway.ends.entries()) {
+          const opposite = runway.ends[1 - index];
+          this.ends.set(end.id, { id: end.id, threshold: end, opposite, runway,
+            heading: end.heading ?? compassHeading(end, opposite) });
+        }
+      }
+      if (!this.ends.size) throw new Error("This airport has no usable runways.");
+      const departureEnds = airport.custom ? airport.customDepartureEnds?.filter(id => this.ends.has(id)) : null;
+      this.customDepartureEnds = departureEnds?.length ? new Set(departureEnds) : null;
+      this.runwaySurfaces = this.runways.flatMap(runway => {
+        const [threshold, opposite] = runway.ends;
+        const length = distance(threshold, opposite);
+        if (!length) return [];
+        return [{ threshold, length,
+          axisX: (opposite.x - threshold.x) / length,
+          axisY: (opposite.y - threshold.y) / length,
+          halfWidth: (runway.widthWorld || 9 * this.units) / 2,
+          name: `${threshold.id}/${opposite.id}` }];
+      });
+      this.longestRunway = Math.max(...this.runways.map(runway => runwayLength(runway) || 5000));
+      this.commercialTraffic = this.longestRunway >= 3200 && airport.gates.some(gate => gate.kind === "commercial");
+      this.gaTypes = GA_TYPES.filter(type => minimumRunway(type, "ga") <= this.longestRunway);
+      if (!this.gaTypes.length) this.gaTypes = ["C172"];
+      this.airlines = AIRLINES.map(airline => ({ ...airline,
+        types: airline.types.filter(type => minimumRunway(type, "commercial") <= this.longestRunway)
+      })).filter(airline => airline.types.length);
+      this.graph = this.buildTaxiGraph();
+      this.taxiSegments = this.graph.flatMap(first => [...first.links]
+        .filter(([second]) => first.id < second.id)
+        .map(([second, edge]) => ({ first, second, taxiway: edge.taxiway })));
+      this.runwayTaxiCache = new WeakMap();
+      this.taxiAccessCache = new WeakMap();
+      this.runwayTaxiApproaches = new Map();
+      this.maintenanceRoutes = new Map();
+    }
+
+    #matchingRunways(airport) {
+      return this.runways.filter(runway => airport.runways.some(candidate => candidate.widthWorld === runway.widthWorld
+        && runway.ends.every((end, index) => end.id === candidate.ends[index]?.id && samePoint(end, candidate.ends[index]))));
+    }
+
+    airportLayoutIssue(airport) {
+      const state = this.state;
+      const keptRunways = new Set(this.#matchingRunways(airport));
+      const liveFlights = state.flights.filter(flight => !TERMINAL_STATUSES.has(flight.status));
+      for (const runway of this.runways) {
+        if (keptRunways.has(runway)) continue;
+        const key = runway.ends[0].id;
+        const surface = this.runwaySurface(key);
+        const assigned = liveFlights.some(flight => runway.ends.some(end => end.id === flight.runway) || flight.goAroundRunway === key);
+        const serviced = state.runwayMaintenance[key] || state.runwayDebris[key]
+          || state.snowPlow?.runway === key || state.snowPlow?.queue?.includes(key);
+        if (assigned || serviced || (surface && this.runwayOccupiedForService(surface))) {
+          return `Runway ${runway.ends.map(end => end.id).join(" / ")} is in use. Wait until it clears before removing it.`;
+        }
+      }
+
+      const groundFlights = liveFlights.filter(flight => flight.altitude === 0);
+      for (const flight of groundFlights) {
+        const status = flight.taxiHeldFrom ?? flight.status;
+        if (!flight.gate || !STAND_STATUSES.has(status)) continue;
+        const stand = this.airport.gates.find(gate => gate.id === flight.gate);
+        if (stand && !airport.gates.some(gate => samePoint(stand, gate))) return `Stand ${stand.id} is assigned to ${flight.callsign}.`;
+      }
+
+      const nextSegments = taxiwaySegments(airport);
+      const nextKeys = new Set(nextSegments.map(segmentKey));
+      const retired = taxiwaySegments(this.airport).filter(segment => !nextKeys.has(segmentKey(segment)));
+      if (!retired.length) return "";
+
+      const paths = groundFlights.flatMap(flight => {
+        const route = [flight, ...flight.route];
+        const paths = [route];
+        const bends = new Set(flight.route.map(point => point.taxiBend).filter(Boolean));
+        for (const { entry, corner, exit } of bends) paths.push([entry, corner, exit]);
+        if (flight.runwayQueueRoute?.length) paths.push([route.at(-1), ...flight.runwayQueueRoute]);
+        if ((flight.status === "lined-up" || flight.status === "takeoff-rejected") && flight.vacateRoute) {
+          paths.push([flight, ...flight.vacateRoute]);
+        }
+        if (flight.status === "taking-off" && this.isLiningUp(flight) && flight.takeoffLineup) paths.push(flight.takeoffLineup);
+        if (flight.response?.phase === "stopped") {
+          paths.push([flight, ...flight.response.exit]);
+          for (const vehicle of flight.response.vehicles) paths.push([vehicle, ...vehicle.route]);
+        }
+        return paths;
+      });
+      for (const job of Object.values(state.runwayMaintenance)) paths.push(...Object.values(job.route));
+      for (const job of Object.values(state.runwayDebris)) if (job.vehicle) paths.push(job.inbound, job.outbound);
+      if (state.snowPlow?.route) paths.push(state.snowPlow.route);
+      if (state.airportIncident?.vehicle) paths.push([state.airportIncident.vehicle]);
+      const tolerance = 0.00001 * this.units;
+      const usesRetiredPavement = paths.some(path => path.some((point, index) => {
+        if (index && retired.some(([start, end]) => sharesTaxiway(path[index - 1], point, start, end, tolerance))) return true;
+        return retired.some(([start, end]) => pointToSegment(point, start, end) <= tolerance)
+          && !nextSegments.some(([start, end]) => pointToSegment(point, start, end) <= tolerance);
+      }));
+      return usesRetiredPavement ? "A flight or service vehicle still uses this taxiway. Wait until it clears before removing it." : "";
+    }
+
+    applyAirportLayout(airport) {
+      const state = this.state;
+      if (JSON.stringify(state.airport) === JSON.stringify(airport)) return { changed: false };
+      const issue = this.airportLayoutIssue(airport);
+      if (issue) return { changed: false, issue };
+      const keptRunways = this.#matchingRunways(airport);
+      const keptEnds = new Set(keptRunways.flatMap(runway => runway.ends.map(end => end.id)));
+      const activeIncursions = new Set([...this.activeIncursions].map(surface => surface.threshold.id));
+      const gateIds = new Map(this.airport.gates.map(gate => [gate.id, airport.gates.find(candidate => samePoint(gate, candidate))?.id]));
+      for (const flight of state.flights) if (flight.gate) flight.gate = gateIds.get(flight.gate) ?? null;
+      this.#configureAirport(airport);
+      state.airport = airport;
+      this.progression?.openAirport(airport, this.commercialTraffic ? this.airlines : []);
+      this.activeIncursions = new Set(this.runwaySurfaces.filter(surface => keptEnds.has(surface.threshold.id)
+        && activeIncursions.has(surface.threshold.id)));
+      this.departureWakes = new Map([...this.departureWakes].filter(([end]) => keptEnds.has(end)));
+      state.runwaySnow = Object.fromEntries(this.runwaySurfaces.map(({ threshold: { id } }) => [id,
+        keptEnds.has(id) ? (state.runwaySnow[id] ?? 0) : 0]));
+      const arrival = state.activeRunways.arrival.filter(id => keptEnds.has(id));
+      const departure = state.activeRunways.departure.filter(id => keptEnds.has(id)
+        && (!this.customDepartureEnds || this.customDepartureEnds.has(id)));
+      const suggested = this.suggestedRunways();
+      this.setRunways(arrival.length ? arrival : [suggested.arrival], departure.length ? departure : [suggested.departure]);
+      state.runwayStopBars = this.buildRunwayStopBars();
+      this.updateRunwayStopBars();
+      this.updateCollisionWarnings();
+      this.log(null, "Updated airport layout. Tower operations resumed.", "system");
+      return { changed: true };
     }
 
     getCollisionReplay(id = this.state.collisions.at(-1)?.id) {
@@ -1886,7 +2062,7 @@
       if (!approach) return null;
       const direct = this.taxiAttachment(approach.anchor)?.segment === access.segment
         && this.taxiConnectorIsClear(access.entry, approach.anchor);
-      const context = { key, flight, search: access.search, anchor: approach.anchor,
+      const context = { key, flight, search: access.search, prefix: access.prefix, anchor: approach.anchor,
         exit: direct ? access.entry : approach.exit };
       cache.set(runway, context);
       return this.taxiQueuePosition(context, end);
@@ -1981,10 +2157,13 @@
 
     flightTaxiAccess(flight) {
       const key = `${flight.status}:${flight.x}:${flight.y}`;
+      const bend = flight.route?.[0]?.taxiBend;
       const cached = this.taxiAccessCache.get(flight);
-      if (cached?.key === key) return cached.access;
-      const access = this.taxiAccessFrom(flight);
-      this.taxiAccessCache.set(flight, { key, access });
+      if (cached?.key === key && cached.bend === bend) return cached.access;
+      // Finish the part of the turn already under the aircraft before rerouting.
+      const access = this.taxiAccessFrom(bend?.exit ?? flight);
+      if (access && bend) access.prefix = flight.route.filter(point => point.taxiBend === bend);
+      this.taxiAccessCache.set(flight, { key, bend, access });
       return access;
     }
 
@@ -2003,12 +2182,13 @@
 
     taxiRouteToPoint(access, target) {
       if (!access || !target) return null;
-      if (access.segment === target.segment) return this.taxiPoints([access.entry], target.point);
+      const prefix = access.prefix ?? [];
+      if (access.segment === target.segment) return [...prefix, ...this.taxiPoints([access.entry], target.point)];
 
       const cost = node => (access.search.costs.get(node) ?? Infinity) + distance(node, target.point);
       const { first, second } = target.segment;
       const path = this.taxiPathTo(cost(first) <= cost(second) ? first : second, access.search);
-      return path.length ? this.taxiPoints(path, target.point) : null;
+      return path.length ? [...prefix, ...this.taxiPoints(path, target.point)] : null;
     }
 
     taxiPointIsAvailable(flight, point) {
@@ -2024,12 +2204,12 @@
     runwayTaxiRoute(flight, runway) {
       const context = this.runwayTaxiTarget(flight, runway);
       if (!context) return null;
-      const { exit, search, target, advance } = context;
+      const { exit, search, target, advance, prefix = [] } = context;
       if (!exit && !this.taxiConnectorIsClear(target, target)) return null;
       const path = exit ? this.taxiPathTo(exit, search) : [];
       const taxiways = path.slice(1).map((node, index) => path[index].links.get(node)?.taxiway).filter(Boolean);
       const via = taxiways.filter((name, index) => name !== taxiways[index - 1]);
-      return { kind: "runway", id: runway, points: this.taxiPoints(path, target), advance, via };
+      return { kind: "runway", id: runway, points: [...prefix, ...this.taxiPoints(path, target)], advance, via };
     }
 
     getProgressiveTaxi(flightId, destination) {
@@ -2572,11 +2752,20 @@
     setRoute(flight, route) {
       let current = flight;
       const threshold = this.units * (GROUND_WAYPOINT_STATUSES.has(flight.status) ? 1e-6 : 0.4);
-      flight.route = route.filter(point => {
+      const points = route.filter(point => {
         if (distance(current, point) < threshold) return false;
         current = point;
         return true;
       });
+      if (MOVING_TAXI_STATUSES.has(flight.status) || flight.status === "emergency-escort") {
+        const firstStraight = points.findIndex(point => !point.taxiBend);
+        const prefixLength = firstStraight < 0 ? points.length : firstStraight;
+        const prefix = points.slice(0, prefixLength);
+        const rounded = roundTaxiBends(prefix.at(-1) ?? flight, points.slice(prefixLength), this.units,
+          (entry, corner, exit) => this.taxiConnectorIsClear(entry, corner)
+            && this.taxiConnectorIsClear(corner, exit) && this.taxiConnectorIsClear(entry, exit));
+        flight.route = [...prefix, ...rounded];
+      } else flight.route = points;
       flight.leg = 0;
     }
 
@@ -3777,43 +3966,61 @@
       if (!next) return;
       flight.bank = this.rollBank(flight, 0, movementTime);
       const { pace, speed } = this.movement(flight);
-      const remaining = distance(flight, next);
-      const normalTravel = pace * this.units * movementTime;
-      const travel = queue ? Math.min(normalTravel, queue.distance) : normalTravel;
+      const arc = groundArc(flight, next);
+      const remaining = arc?.length ?? distance(flight, next);
+      const course = arc?.course ?? (remaining > 0 ? compassHeading(flight, next) : flight.heading);
+      const steering = steersOnGround(flight);
+      const queueDistance = queue?.distance ?? Infinity;
+      const travelLimit = queueDistance > 1e-8 * this.units ? queueDistance : 0;
+      let movingTime = movementTime;
+      let heading = course;
+      let rollingPace = pace;
+      if (steering && travelLimit > 0) {
+        const currentHeading = Number.isFinite(flight.heading) ? flight.heading : course;
+        const turn = angleDifference(course, currentHeading);
+        const turnRate = groundTurnRate(flight);
+        const steeringTime = Math.abs(turn) / turnRate;
+        movingTime = Math.max(0, movementTime - steeringTime);
+        // Align before moving when a bend cannot fit inside the pavement.
+        if (!movingTime) heading = normalizedHeading(currentHeading + Math.sign(turn) * turnRate * movementTime);
+
+        const taxiing = MOVING_TAXI_STATUSES.has(flight.status) || flight.status === "emergency-escort"
+          || (flight.status === "taking-off" && this.isLiningUp(flight))
+          || (flight.status === "landing" && flight.leg >= 3);
+        if (arc) rollingPace = Math.min(rollingPace, arc.radius * turnRate * RADIANS_PER_DEGREE / this.units);
+        const nextLeg = flight.route[1];
+        const endCourse = arc ? next.heading : course;
+        const brakingForTurn = nextLeg && Math.abs(angleDifference(compassHeading(next, nextLeg), endCourse)) >= TAXI_BRAKE_ANGLE;
+        const entryPace = nextLeg?.taxiBend ? Math.abs(nextLeg.turnRadius) * turnRate * RADIANS_PER_DEGREE / this.units : 0;
+        if (nextLeg?.taxiBend || brakingForTurn || (taxiing && !nextLeg)) {
+          rollingPace = Math.min(rollingPace, Math.sqrt(entryPace ** 2 + 2 * TAXI_BRAKING * remaining / this.units));
+        }
+        if (taxiing) {
+          const previousPace = steeringTime > 1e-8 ? 0 : pace * clamp((flight.speed ?? 0) / speed, 0, 1);
+          rollingPace = Math.min(rollingPace, previousPace + TAXI_ACCELERATION * movingTime);
+        }
+      }
+      const normalTravel = rollingPace * this.units * movingTime;
+      const travel = Math.min(normalTravel, travelLimit);
       if (travel < normalTravel && travel < remaining) {
         flight.taxiFollowing = queue.leader;
         flight.taxiWaitingFor = queue.kind;
         flight.taxiCrossing = queue.crossing ?? null;
       }
       const progress = remaining ? Math.min(1, travel / remaining) : 1;
-      const position = moveBetween(flight, next, progress);
+      const position = arc && progress > 0 && progress < 1 ? groundArcPosition(arc, progress) : moveBetween(flight, next, progress);
       if (flight.altitude === 0 && MOVING_TAXI_STATUSES.has(flight.status) && this.taxiEnteringClosedRunway(flight, position)) {
         flight.speed = 0;
         return;
       }
-      if (flight.status !== "pushing-back" && remaining > this.units * 0.05 && travel > 0) {
-        const steeringOnGround = MOVING_TAXI_STATUSES.has(flight.status) || flight.status === "emergency-escort"
-          || flight.status === "taking-off" || flight.status === "rejecting-takeoff"
-          || (flight.status === "landing" && flight.leg >= 2);
-        let course = compassHeading(flight, next);
-        if (steeringOnGround) {
-          const nextLeg = flight.route[1];
-          const lookAhead = pace * this.units * 0.55;
-          if (nextLeg && remaining < lookAhead) {
-            const nextDistance = distance(next, nextLeg);
-            const turnPoint = moveBetween(next, nextLeg, nextDistance ? Math.min(1, (lookAhead - remaining) / nextDistance) : 0);
-            if (distance(flight, turnPoint) > this.units * 0.05) course = compassHeading(flight, turnPoint);
-          }
-          const turnRate = flight.kind === "ga" ? 135 : 105;
-          const turn = turnRate * movementTime * Math.min(1, travel / normalTravel);
-          course = (flight.heading + clamp(angleDifference(course, flight.heading), -turn, turn) + 360) % 360;
-        }
-        flight.heading = course;
-      }
+      const turning = steering && travelLimit > 0 && remaining > 0;
+      if (arc && travel > 0) heading = normalizedHeading(course + arc.sweep * progress);
+      if (flight.status !== "pushing-back" && (turning || (travel > 0 && remaining > this.units * 0.05))) flight.heading = heading;
       flight.x = position.x;
       flight.y = position.y;
-      flight.speed = normalTravel && flight.taxiFollowing ? Math.round(speed * travel / normalTravel) : speed;
-      const used = Math.min(movementTime, remaining / (pace * this.units));
+      const speedFraction = normalTravel && pace ? travel / (pace * this.units * movingTime) : 0;
+      flight.speed = speed * speedFraction;
+      const used = rollingPace ? Math.min(movingTime, remaining / (rollingPace * this.units)) : 0;
       flight.altitude = this.altitudeAfterMovement(flight, position, flight.leg, used);
       if (flight.status === "emergency-escort") this.moveEmergencyEscort(flight);
       if (progress === 1) {
@@ -3864,18 +4071,33 @@
         return [...path, { ...positionOf(this.straightFlightPosition(flight, horizon * AIRCRAFT_MOVEMENT_SCALE)), time: horizon }];
       }
       let taxiDistance = queue?.distance ?? Infinity;
+      let heading = flight.heading;
       for (const [index, waypoint] of flight.route.entries()) {
-        const current = path.at(-1);
-        if (current.time >= horizon || taxiDistance <= 0) break;
+        let current = path.at(-1);
+        if (current.time >= horizon || taxiDistance <= 1e-8 * this.units) break;
         const leg = flight.leg + index;
         const { pace } = this.movement({ ...flight, leg });
         if (!pace) break;
-        const worldPace = pace * AIRCRAFT_MOVEMENT_SCALE * this.units;
-        const duration = distance(current, waypoint) / worldPace;
+        const arc = groundArc(current, waypoint);
+        const turnRate = groundTurnRate(flight);
+        const worldPace = (arc ? Math.min(pace * this.units, arc.radius * turnRate * RADIANS_PER_DEGREE) : pace * this.units)
+          * AIRCRAFT_MOVEMENT_SCALE;
+        const duration = (arc?.length ?? distance(current, waypoint)) / worldPace;
         if (!duration) continue;
+        const course = arc?.course ?? compassHeading(current, waypoint);
+        if (steersOnGround(flight, leg) && Number.isFinite(heading)) {
+          const turnTime = Math.abs(angleDifference(course, heading)) / (turnRate * AIRCRAFT_MOVEMENT_SCALE);
+          const alignedAt = Math.min(horizon, current.time + turnTime);
+          if (alignedAt > current.time) {
+            current = { ...current, time: alignedAt };
+            path.push(current);
+            if (alignedAt >= horizon) break;
+          }
+        }
+        if (flight.status !== "pushing-back") heading = arc ? waypoint.heading : course;
         const travelTime = Math.min(duration, horizon - current.time, taxiDistance / worldPace);
         taxiDistance -= travelTime * worldPace;
-        const position = moveBetween(current, waypoint, travelTime / duration);
+        const position = arc && travelTime < duration ? groundArcPosition(arc, travelTime / duration) : moveBetween(current, waypoint, travelTime / duration);
         path.push({ ...position, time: current.time + travelTime,
           altitude: this.altitudeAfterMovement({ ...flight, altitude: current.altitude }, position, leg,
             travelTime * AIRCRAFT_MOVEMENT_SCALE) });
