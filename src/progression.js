@@ -71,8 +71,9 @@
   const failure = message => ({ ok: false, message });
   const success = message => ({ ok: true, message });
   const conditionStatus = condition => condition <= CLOSED_CONDITION ? "closed" : condition <= POOR_CONDITION ? "poor" : "good";
-  const runwayRolesOpen = roles => roles.length > 0
-    && roles.every(runways => runways.some(runway => runway.condition > CLOSED_CONDITION));
+  const runwayInMaintenance = (runway, maintenance) => Boolean(maintenance?.[runway.ends[0]]?.closed);
+  const runwayRolesOpen = (roles, maintenance) => roles.length > 0 && roles.every(runways =>
+    runways.some(runway => runway.condition > CLOSED_CONDITION && !runwayInMaintenance(runway, maintenance)));
   const activeContractCount = airport => Object.values(airport.airlines).filter(airline => airline.contract).length;
   const operatingRates = ({ airlines, shops, staff }) => ({
     paymentInterval: PAYMENT_INTERVAL,
@@ -322,7 +323,7 @@
     return elapsed + minimum + Math.random() * (maximum - minimum);
   }
 
-  function makePassengerReview(airport, profile, runwayRoles) {
+  function makePassengerReview(airport, profile, runwayRoles, maintenance) {
     const feedback = [
       [3, "A straightforward trip. Clearer signs for the gates would help."],
       [4, "I had no trouble finding my gate and boarding was straightforward."],
@@ -335,7 +336,7 @@
     if (runwayRoles.some(runways => runways.length && runways.every(runway => runway.condition <= POOR_CONDITION))) {
       feedback.push([2, "The runway was bumpy. A smoother surface would make a difference."]);
     }
-    if (runwayRoles.length && !runwayRolesOpen(runwayRoles)) {
+    if (runwayRoles.length && !runwayRolesOpen(runwayRoles, maintenance)) {
       feedback.push([0, "The runway closure held up our trip and I missed my connection."]);
     }
     const recentDelay = profile.transactions.findLast(entry => entry.kind === "delay" && entry.airport === airport.icao
@@ -562,8 +563,18 @@
       const runways = Object.fromEntries(airport.runways.filter(runway => runway.ends.length === 2).map(runway => {
         const ends = runway.ends.map(end => end.id);
         const key = [...ends].sort().join("/");
-        const condition = clamp(number(saved?.runways?.[key]?.condition, 100), 0, 100);
-        return [key, { key, label: ends.join(" / "), ends, condition }];
+        const layout = airport.custom ? runway.ends.map(({ x, y }) => `${x},${y}`).sort().join("/") : undefined;
+        const previous = saved?.runways?.[key];
+        const sameRunway = !previous?.layout || previous.layout === layout;
+        const condition = clamp(number(previous?.condition, 100), 0, 100);
+        const data = { key, label: ends.join(" / "), ends, condition, ...(layout && { layout }) };
+        const target = previous?.maintenanceTarget;
+        const cost = previous?.maintenanceCost;
+        if (sameRunway && Number.isInteger(target) && target > condition && target <= 100 && Number.isSafeInteger(cost) && cost > 0) {
+          data.maintenanceTarget = target;
+          data.maintenanceCost = cost;
+        }
+        return [key, data];
       }));
       const passengerReviews = savedPassengerReviews(saved?.passengerReviews, elapsed);
       const data = {
@@ -600,7 +611,15 @@
 
     #assignAirport(data) {
       const { icao } = data;
-      const previousBonus = this.airportState(icao)?.capacity?.relationshipBonus ?? 0;
+      const previous = this.airportState(icao);
+      const previousBonus = previous?.capacity?.relationshipBonus ?? 0;
+      for (const [key, runway] of Object.entries(previous?.runways ?? {})) {
+        if (!runway.maintenanceTarget || data.runways[key]?.maintenanceTarget) continue;
+        const cost = runway.maintenanceCost;
+        if (Number.isSafeInteger(cost) && cost > 0) {
+          this.post(icao, cost, "maintenance-refund", `Runway ${runway.label} maintenance refund`);
+        }
+      }
       this.profile.airportCode = icao;
       this.profile.airports[icao] = data;
       if (!this.profile.managedAirports.includes(icao)) this.profile.managedAirports.push(icao);
@@ -629,15 +648,15 @@
         .map(selection => [selection].flat().map(end => this.runwayAt(airport, end)).filter(Boolean));
     }
 
-    runwayOperationsAvailable(icao, activeRunways) {
-      return runwayRolesOpen(this.activeRunwayRecords(this.airportState(icao), activeRunways));
+    runwayOperationsAvailable(icao, activeRunways, maintenance) {
+      return runwayRolesOpen(this.activeRunwayRecords(this.airportState(icao), activeRunways), maintenance);
     }
 
-    operatingForecast(icao, activeRunways) {
+    operatingForecast(icao, activeRunways, maintenance) {
       const airport = this.airportState(icao);
       if (!airport) return null;
       const rates = operatingRates(airport);
-      const incomePaused = !this.runwayOperationsAvailable(icao, activeRunways);
+      const incomePaused = !this.runwayOperationsAvailable(icao, activeRunways, maintenance);
       return { ...rates, incomePaused, income: incomePaused ? 0 : rates.gateRent + rates.shopIncome };
     }
 
@@ -699,7 +718,7 @@
     post(icao, amount, kind, note) {
       const { profile } = this;
       profile.balance += amount;
-      if (kind === "construction-refund") {
+      if (kind === "construction-refund" || kind === "maintenance-refund") {
         profile.expenses = Math.max(0, profile.expenses - amount);
       } else if (amount > 0 && kind !== "cheat") {
         profile.income += amount;
@@ -716,11 +735,11 @@
       if (profile.transactions.length > TRANSACTION_LIMIT) profile.transactions.shift();
     }
 
-    advance(icao, dt, activeRunways) {
+    advance(icao, dt, activeRunways, maintenance) {
       const airport = this.airportState(icao);
       if (!airport || !Number.isFinite(dt) || dt <= 0) return;
       const runwayRoles = this.activeRunwayRecords(airport, activeRunways);
-      const runways = new Set(runwayRoles.flat());
+      const runways = new Set(runwayRoles.flat().filter(runway => !runwayInMaintenance(runway, maintenance)));
       const airlines = Object.values(airport.airlines);
       const until = airport.elapsed + dt;
       let changed = false;
@@ -736,9 +755,9 @@
         for (const runway of runways) {
           runway.condition = Math.max(0, runway.condition - 0.033 * interval * (1 - 0.17 * airport.staff));
         }
-        if (next === nextPayment && this.settleAirport(airport, runwayRolesOpen(runwayRoles), airlines)) changed = true;
+        if (next === nextPayment && this.settleAirport(airport, runwayRolesOpen(runwayRoles, maintenance), airlines)) changed = true;
         if (next === airport.nextPassengerReviewAt) {
-          const review = makePassengerReview(airport, this.profile, runwayRoles);
+          const review = makePassengerReview(airport, this.profile, runwayRoles, maintenance);
           airport.passengerReviews = [...airport.passengerReviews, review].slice(-PASSENGER_REVIEW_LIMIT);
           airport.nextPassengerReviewAt = nextPassengerReview(airport.elapsed, PASSENGER_REVIEW_INTERVAL);
           changed = true;
@@ -865,6 +884,7 @@
       const airport = this.airportState(icao);
       const runway = airport && Object.hasOwn(airport.runways, key) ? airport.runways[key] : null;
       if (!runway) return failure("Runway unavailable.");
+      if (runway.maintenanceTarget) return failure("Maintenance has already been ordered for this runway.");
       if (runway.condition >= 100) return failure("This runway is already at full condition.");
       if (!Number.isInteger(targetCondition) || targetCondition < 1 || targetCondition > 100) {
         return failure("Choose a whole percentage between 1% and 100%.");
@@ -877,15 +897,26 @@
       };
     }
 
-    maintainRunway(icao, key, targetCondition = 100) {
+    orderRunwayMaintenance(icao, key, targetCondition = 100) {
       const quote = this.runwayRepairQuote(icao, key, targetCondition);
       if (!quote.ok) return quote;
       if (!quote.affordable) return failure("Insufficient balance for this repair.");
       const runway = this.airportState(icao).runways[key];
       this.post(icao, -quote.cost, "maintenance", `Runway ${runway.label} maintenance to ${quote.targetCondition}%`);
-      runway.condition = quote.targetCondition;
+      runway.maintenanceTarget = quote.targetCondition;
+      runway.maintenanceCost = quote.cost;
       this.save();
-      return success(`Runway ${runway.label} restored to ${quote.targetCondition === 100 ? "full condition" : `${quote.targetCondition}% condition`}.`);
+      return success(`Maintenance ordered for runway ${runway.label}.`);
+    }
+
+    completeRunwayMaintenance(icao, key) {
+      const runway = this.airportState(icao)?.runways?.[key];
+      if (!runway?.maintenanceTarget) return failure("No maintenance order for this runway.");
+      runway.condition = Math.max(runway.condition, runway.maintenanceTarget);
+      delete runway.maintenanceTarget;
+      delete runway.maintenanceCost;
+      this.save();
+      return success(`Runway ${runway.label} restored to ${Math.floor(runway.condition)}% condition.`);
     }
 
     payForSnowPlowing(icao, cost) {

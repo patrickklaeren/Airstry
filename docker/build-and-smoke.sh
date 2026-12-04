@@ -67,6 +67,6 @@ for asset in \
     assets/releases/0.7/airport-construction.png assets/releases/0.7/custom-airport-operations.png \
     assets/releases/0.8/builder-controls.png \
     assets/releases/0.9/passenger-facilities.png assets/releases/0.9/suspended-walkway.png \
-    assets/releases/0.10/collision-replay.png; do
+    assets/releases/0.10/collision-replay.png assets/releases/0.11/runway-repair-crew.png; do
   check_asset "/$asset" "$asset"
 done

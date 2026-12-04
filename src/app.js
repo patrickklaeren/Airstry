@@ -8,7 +8,7 @@
     "main-menu", "menu-map", "menu-panel", "new-game", "resume-game", "resume-game-label", "transfer-game", "menu-base-airport",
     "custom-airport-button", "custom-airport-label", "edit-custom-airport", "builder-reset-dialog",
     "menu-button", "session-nav", "session-controls", "tower",
-    "theme-toggle", "menu-theme-toggle", "airport-info", "settings-toggle", "tower-settings",
+    "theme-toggle", "menu-theme-toggle", "menu-animations", "tower-animations", "airport-info", "settings-toggle", "tower-settings",
     "cheat-form", "cheat-code", "cheat-achievement-warning", "cheat-feedback", "achievements-cheats-note",
     "music-player", "music-audio", "music-tracks", "music-play", "music-random", "music-endless-random",
     "music-volume", "music-volume-value", "music-loop", "music-status", "cinematic-audio",
@@ -98,6 +98,7 @@
     "taxiing-out": "Taxiing out",
     "taxi-held": "Taxi held",
     "holding-short": "Holding short",
+    "lined-up": "Lined up",
     "returning-to-hold": "Returning to hold",
     "taking-off": "Taking off",
     "rejecting-takeoff": "Braking on runway",
@@ -124,6 +125,9 @@
     spotted: "Closed until debris is removed", waiting: "Cleanup crew waiting for the runway",
     driving: "Cleanup vehicle heading to debris", collecting: "Crew collecting debris", returning: "Cleanup vehicle leaving the runway"
   };
+  const runwayMaintenancePhaseLabels = {
+    driving: "Crew en route", waiting: "Crew waiting", repairing: "Closed for repairs", returning: "Crew exiting"
+  };
   const approachLabels = { inbound: "Inbound", vector: "Flying heading", direct: "Direct", downwind: "Downwind", base: "Base", holding: "Holding pattern", circuit: "Traffic circuit" };
   const approachShortcuts = {
     "1": ["direct-land"], "2": ["approach", "base"], "3": ["approach", "downwind"],
@@ -132,6 +136,7 @@
   const nonButtonClearances = new Set(["approach", "approach-speed", "arrival-runway", "vector", "taxi"]);
   const nextClearances = {
     "at-gate": "pushback", "taxi-held": "resume-taxi", "taxiing-out": "takeoff", "holding-short": "takeoff",
+    "lined-up": "takeoff",
     approaching: "land", "going-around": "land", "runway-exit": "taxi-in", climbing: "handoff", "handoff-ready": "handoff", diverting: "handoff",
     "takeoff-rejected": "vacate-runway"
   };
@@ -153,6 +158,8 @@
   spaceKey.setAttribute("aria-hidden", "true");
   const overlayOptions = { basemap: "diagram", theme: "light", chartStyle: true, labelScales: {} };
   const themeStorageKey = "airstry-theme";
+  const animationPreferenceStorageKey = "airstry-animations";
+  const animationControls = ["menu-animations", "tower-animations"];
   const labelSizesStorageKey = "airstry-label-sizes";
   const collisionModeStorageKey = "airstry-collision-mode";
   const incidentRateStorageKey = "airstry-incident-rate";
@@ -166,7 +173,8 @@
   const radioEffectsStorageKey = "airstry-radio-effects";
   const radioVolumeStorageKey = "airstry-radio-volume";
   const runwayRoles = ["arrival", "departure"];
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const systemReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let animationPreference = "system";
   const localNumbers = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
   const callsignList = new Intl.ListFormat("en");
   const contractNoticeWindow = 120;
@@ -296,8 +304,33 @@
     }
     menuMap.render(menuDemo.step(delta), undefined, {
       showRoutes: false, theme: overlayOptions.theme, chartStyle: true, labelScales: overlayOptions.labelScales,
-      reducedMotion: reducedMotion.matches
+      reducedMotion: animationsReduced()
     });
+  }
+
+  function animationsReduced() {
+    return animationPreference === "reduced" || (animationPreference === "system" && systemReducedMotion.matches);
+  }
+
+  function savedAnimationPreference() {
+    try {
+      const saved = localStorage.getItem(animationPreferenceStorageKey);
+      if (saved === "full" || saved === "reduced") return saved;
+    } catch {
+      // Follow the browser's setting when storage is unavailable.
+    }
+    return "system";
+  }
+
+  function applyAnimationPreference(preference) {
+    animationPreference = preference;
+    document.documentElement.dataset.animations = animationsReduced() ? "reduced" : "full";
+    const systemLabel = systemReducedMotion.matches ? "System (reduced)" : "System (full)";
+    for (const id of animationControls) {
+      const select = controls[id];
+      select.options[0].textContent = systemLabel;
+      select.value = preference;
+    }
   }
 
   function savedTheme() {
@@ -415,7 +448,7 @@
 
   function renderGameMap(state, delta = 0, suspended = false, construction = null) {
     updateCinematicIncident(construction ? null : state);
-    overlayOptions.reducedMotion = reducedMotion.matches;
+    overlayOptions.reducedMotion = animationsReduced();
     overlayOptions.snowCover = state.weather ? weatherEffects.render(state, delta, {
       reducedMotion: overlayOptions.reducedMotion, theme: overlayOptions.theme, suspended
     }) : 0;
@@ -437,10 +470,11 @@
     if (controls["main-menu"].hidden || controls["menu-setup"].hidden) return;
     const state = (setupDemo ?? menuDemo).step(delta);
     const theme = overlayOptions.theme;
-    const snowCover = setupWeatherEffects.render(state, delta, { theme, reducedMotion: reducedMotion.matches });
+    const reducedMotion = animationsReduced();
+    const snowCover = setupWeatherEffects.render(state, delta, { theme, reducedMotion });
     renderMapLayers(setupMap, setupBasemap, state, undefined, {
       basemap: setupBasemap.visible ? setupBasemap.layer : "diagram", theme, snowCover, chartStyle: true,
-      labelScales: overlayOptions.labelScales, showRoutes: false, reducedMotion: reducedMotion.matches
+      labelScales: overlayOptions.labelScales, showRoutes: false, reducedMotion
     });
   }
 
@@ -1096,7 +1130,9 @@
     input.removeAttribute("aria-invalid");
     let amount = 0;
     let message;
-    switch (input.value.trim().toLowerCase()) {
+    let scenarioFlightId;
+    const code = input.value.trim().toLowerCase();
+    switch (code) {
       case "motherlode":
         amount = 50000;
         message = `Added ${money.format(amount)}. Balance ${money.format(progression.profile.balance + amount)}.`;
@@ -1109,6 +1145,19 @@
       case "standstill": {
         const incident = simulation.spawnAirportIncident();
         if (incident) message = `Airport incident · ${incident.title}`;
+        break;
+      }
+      case "dev1":
+      case "dev2":
+      case "dev3":
+      case "dev4": {
+        const scenario = simulation.loadDevScenario(code);
+        if (scenario.error) {
+          showCheatFeedback(scenario.error, true);
+          return;
+        }
+        message = scenario.message;
+        scenarioFlightId = scenario.flightId;
         break;
       }
       default:
@@ -1124,7 +1173,8 @@
     showCheatFeedback(message);
     input.focus({ preventScroll: true });
     input.select();
-    renderHud(state);
+    if (scenarioFlightId) selectFlight(scenarioFlightId);
+    else renderHud(state);
   }
 
   function renderAirportStats(state) {
@@ -1132,7 +1182,7 @@
     const reputation = progression.airportState(airport).reputation;
     const contracts = progression.activeContractCount(airport);
     const { balance, transactions } = progression.profile;
-    const { income, incomePaused, staffWage, paymentInterval } = progression.operatingForecast(airport, state.activeRunways);
+    const { income, incomePaused, staffWage, paymentInterval } = progression.operatingForecast(airport, state.activeRunways, state.runwayMaintenance);
     setText("airport-stats-balance", money.format(balance));
     setText("airport-stats-contracts", `${contracts} ${contracts === 1 ? "contract" : "contracts"}`);
     setText("airport-stats-cycle-interval", `${paymentInterval / 60} simulated min`);
@@ -1409,7 +1459,7 @@
     if (flight.emergency || flight.response) return "emergency";
     if (flight.missedApproachReason) return "missed";
     if (hasRejectedTakeoff(flight)) return "rejected";
-    if (flight.taxiFollowing || ["holding-short", "runway-exit", "taxi-held", "at-taxi-point"].includes(flight.status)) return "hold";
+    if (flight.taxiFollowing || ["holding-short", "lined-up", "runway-exit", "taxi-held", "at-taxi-point"].includes(flight.status)) return "hold";
     if (flight.status === "approaching" && flight.approachMode === "holding") return "hold";
     if (approachStatuses.has(flight.status)) return "arrival";
     if (flight.takeoffCleared || departureStatuses.has(flight.status)) return "departure";
@@ -1652,6 +1702,7 @@
           ? `${flight.speed > 0 ? "Advancing in the queue" : "In the departure queue"} for runway ${runway}.${flight.takeoffCleared ? " Takeoff clearance remains in effect." : ""}`
           : `Holding short of runway ${runway}.`
         : `Runway ${runway} is inactive. Click an active departure runway or taxiway on the radar.`,
+      "lined-up": `Lined up on runway ${runway}. Awaiting takeoff clearance.`,
       "taking-off": `Cleared for takeoff on runway ${runway}.`,
       "rejecting-takeoff": `Stopping on runway ${runway}.`,
       "takeoff-rejected": `Stopped on runway ${runway}. Clear the aircraft to vacate.`,
@@ -2445,15 +2496,26 @@
   }
 
   function renderRunwayMaintenanceAlert(state) {
-    const notices = progression.runwaysNearClosure(state.airport.icao);
+    const { icao } = state.airport;
+    const { runways } = progression.airportState(icao);
+    const repairs = Object.values(runways).flatMap(runway => {
+      const job = state.runwayMaintenance?.[runway.ends[0]];
+      return job ? [{ runway, job }] : [];
+    });
+    const repairing = new Set(repairs.map(({ runway }) => runway.label));
+    const notices = progression.runwaysNearClosure(icao).filter(notice => !repairing.has(notice.label));
+    const repair = repairs.find(({ job }) => job.closed) ?? repairs[0];
     const [first] = notices;
-    controls["runway-maintenance-alert"].hidden = !first;
+    controls["runway-maintenance-alert"].hidden = !repair && !first;
     const message = ({ label, closed }) => `Runway ${label} ${closed ? "closed for maintenance" : "nearing closure"}`;
-    if (first) {
-      const extra = notices.length > 1 ? ` (+${notices.length - 1})` : "";
-      setText("runway-maintenance-alert-text", `${message(first)} · ${Math.floor(first.condition)}%${extra}`);
-    }
-    setText("runway-maintenance-alert-status", notices.map(notice => `${message(notice)}.`).join(" "));
+    const repairMessage = ({ runway, job }) => `Runway ${runway.label} · ${runwayMaintenancePhaseLabels[job.phase]}`;
+    const count = repairs.length + notices.length;
+    const extra = count > 1 ? ` (+${count - 1})` : "";
+    if (repair) {
+      const time = Number.isFinite(repair.job.endsAt) ? ` · ${formatElapsed(Math.ceil(repair.job.endsAt - state.elapsed))}` : "";
+      setText("runway-maintenance-alert-text", `${repairMessage(repair)}${time}${extra}`);
+    } else if (first) setText("runway-maintenance-alert-text", `${message(first)} · ${Math.floor(first.condition)}%${extra}`);
+    setText("runway-maintenance-alert-status", [...repairs.map(repairMessage), ...notices.map(message)].map(notice => `${notice}.`).join(" "));
   }
 
   function occupiedResponseRunways(state) {
@@ -2470,15 +2532,21 @@
     const airport = state.airport.icao;
     const notices = [];
     for (const flight of new Set(occupied.values())) notices.push(`Runway ${flight.runway} occupied by ${flight.callsign}. Landing while occupied will cause a collision.`);
-    for (const runway of new Set([...state.activeRunways.arrival, ...state.activeRunways.departure])) {
-      const status = progression.runwayStatus(airport, runway);
-      if (status !== "good") notices.push(`Runway ${runway} ${status === "closed" ? "closed" : "needs maintenance"}.`);
+    const active = new Set([...state.activeRunways.arrival, ...state.activeRunways.departure]);
+    for (const runway of Object.values(progression.airportState(airport).runways)) {
+      const end = runway.ends.find(id => active.has(id));
+      if (!end) continue;
+      const status = progression.runwayStatus(airport, end);
+      if (state.runwayMaintenance?.[runway.ends[0]]?.closed) notices.push(`Runway ${runway.label} closed for repairs.`);
+      else if (status !== "good") notices.push(`Runway ${end} ${status === "closed" ? "closed" : "needs maintenance"}.`);
     }
     for (const role of runwayRoles) {
       for (const input of controls[`${role}-runway`].querySelectorAll("input")) {
         const closed = progression.runwayStatus(airport, input.value) === "closed";
         const debris = simulation.runwayDebrisClosureReason(input.value);
-        const note = debris ? "Debris" : closed ? "Closed" : snowRunwayClosure(input.value) || (occupied.has(input.value) ? "Occupied" : "");
+        const repair = state.runwayMaintenance?.[simulation.runwaySurfaceKey(input.value)];
+        const note = repair?.closed ? "Repairs" : debris ? "Debris" : closed ? "Closed"
+          : snowRunwayClosure(input.value) || (occupied.has(input.value) ? "Occupied" : "");
         const tile = input.closest("label");
         const detail = tile.querySelector(".setup-tile-detail");
         if (detail.textContent !== note) detail.textContent = note;
@@ -2591,7 +2659,7 @@
     const profile = progression.profile;
     const state = simulation.getState();
     const { icao } = state.airport;
-    const forecast = progression.operatingForecast(icao, state.activeRunways);
+    const forecast = progression.operatingForecast(icao, state.activeRunways, state.runwayMaintenance);
     setText("finance-balance", money.format(profile.balance));
     setText("finance-income", money.format(profile.income));
     setText("finance-expenses", money.format(profile.expenses));
@@ -2764,7 +2832,7 @@
       const points = capacity.relationshipBonus === 1 ? "point" : "points";
       setText("airport-capacity-impact", `Capacity adds ${capacity.relationshipBonus} ${points} to airline relationships. The rent premium applies to new and renewed leases.`);
     }
-    renderOperatingForecast("airport-operating", progression.operatingForecast(snapshot.icao, state.activeRunways));
+    renderOperatingForecast("airport-operating", progression.operatingForecast(snapshot.icao, state.activeRunways, state.runwayMaintenance));
     const shop = economyItem("Terminal shops", `${snapshot.shops} of ${snapshot.maxShops} open`);
     shop.actions.before(economyMetrics([[`Income / ${interval} min`, money.format(snapshot.shopIncome)]]));
     shop.actions.append(economyButton(`Open shop · ${money.format(snapshot.shopPrice)}`, "shop", "",
@@ -2833,7 +2901,7 @@
       meter.optimum = 100;
       meter.setAttribute("aria-label", `Runway ${runway.label} condition`);
       actions.before(meter);
-      const repair = runwayRepairControls(icao, runway, closedThreshold + 1);
+      const repair = runwayRepairControls(runway, closedThreshold + 1);
       actions.append(repair.element);
       runwayMaintenanceRows.set(runway.key, { item, meter, details, status, repair });
     }
@@ -2847,19 +2915,24 @@
     for (const [key, { meter, details, status, repair }] of runwayMaintenanceRows) {
       const runway = runways[key];
       const runStatus = progression.runwayStatus(icao, runway.ends[0]);
-      const label = { good: "Open", poor: "Worn", closed: "Closed" }[runStatus];
+      const job = state.runwayMaintenance?.[runway.ends[0]];
+      const label = job ? runwayMaintenancePhaseLabels[job.phase] : { good: "Open", poor: "Worn", closed: "Closed" }[runStatus];
+      const tone = job?.closed ? "bad" : job ? "warning" : { good: "good", poor: "warning", closed: "bad" }[runStatus];
       if (status.textContent !== label) {
         status.textContent = label;
-        status.dataset.tone = { good: "good", poor: "warning", closed: "bad" }[runStatus];
+        status.dataset.tone = tone;
       }
-      const description = `${Math.floor(runway.condition)}% condition`;
-      if (details.textContent !== description) details.textContent = description;
+      const description = [`${Math.floor(runway.condition)}% condition`];
+      if (job) description.push(`Target ${job.targetCondition}%`);
+      if (Number.isFinite(job?.endsAt)) description.push(`${formatElapsed(Math.ceil(job.endsAt - state.elapsed))} until crew clears`);
+      const copy = description.join(" · ");
+      if (details.textContent !== copy) details.textContent = copy;
       if (meter.value !== runway.condition) meter.value = runway.condition;
-      repair.update(runway.condition, runStatus);
+      repair.update(runway.condition, runStatus, job);
     }
   }
 
-  function runwayRepairControls(icao, runway, reopeningCondition) {
+  function runwayRepairControls(runway, reopeningCondition) {
     const repair = makeElement("div", "runway-repair");
     const label = makeElement("label", "runway-repair-target");
     const condition = makeElement("span", "runway-repair-value");
@@ -2870,31 +2943,35 @@
     target.setAttribute("aria-label", `Repair target for runway ${runway.label}`);
     label.append(makeElement("span", "", "Target condition"), condition, target);
 
-    const button = economyButton("Repair", "repair", runway.key);
+    const button = economyButton("Dispatch repair", "repair", runway.key);
+    button.dataset.runwayEnd = runway.ends[0];
     const preview = makeElement("small", "runway-repair-preview");
+    preview.id = `runway-repair-preview-${runway.ends[0]}`;
+    button.setAttribute("aria-describedby", preview.id);
     repair.append(label, button, preview);
     let chosenTarget;
 
-    function update(currentCondition, status) {
-      repair.hidden = currentCondition >= 100;
+    function update(currentCondition, status, job) {
+      repair.hidden = Boolean(job) || currentCondition >= 100;
       if (repair.hidden) return;
       const minimum = Math.floor(currentCondition) + 1;
       const suggested = status === "closed" ? reopeningCondition : Math.min(100, minimum + 9);
       const value = Math.max(minimum, chosenTarget ?? suggested);
       if (target.min !== String(minimum)) target.min = minimum;
       if (target.valueAsNumber !== value) target.value = value;
-      const quote = progression.runwayRepairQuote(icao, runway.key, value);
+      const quote = simulation.runwayMaintenanceQuote(runway.ends[0], value);
       if (condition.textContent !== `${value}%`) {
         condition.textContent = `${value}%`;
         target.setAttribute("aria-valuetext", `${value} percent`);
       }
-      button.disabled = !quote.ok || !quote.affordable;
+      button.disabled = !quote.enabled;
       button.dataset.targetCondition = value;
-      const payment = quote.ok ? `Repair · ${money.format(quote.cost)}` : "Repair";
+      const payment = quote.ok ? `Dispatch repair · ${money.format(quote.cost)}` : "Dispatch repair";
       if (button.textContent !== payment) button.textContent = payment;
-      const outcome = quote.status === "closed" ? `Reopens at ${reopeningCondition}%.`
-        : status === "closed" ? "Reopens the runway." : "";
-      const message = quote.ok ? [outcome, quote.affordable ? "" : "Insufficient funds."].filter(Boolean).join(" ") : quote.message;
+      const outcome = quote.status === "closed" ? `Surface stays closed below ${reopeningCondition}%.`
+        : status === "closed" ? "Restores a serviceable surface." : "";
+      const estimate = Number.isFinite(quote.closureSeconds) ? `Est. closure ${formatElapsed(Math.ceil(quote.closureSeconds))}.` : "";
+      const message = [estimate, outcome, quote.reason || quote.message].filter(Boolean).join(" ");
       if (preview.textContent !== message) preview.textContent = message;
       preview.hidden = !message;
     }
@@ -3130,7 +3207,7 @@
       view.waiting = false;
       renderNegotiation();
       controls["negotiation-status"].focus({ preventScroll: true });
-    }, reducedMotion.matches ? 0 : reply.responseDelay);
+    }, animationsReduced() ? 0 : reply.responseDelay);
   }
 
   function signNegotiation() {
@@ -4031,8 +4108,8 @@
       const button = event.target.closest('button[data-economy-action="repair"]');
       if (!button || button.disabled) return;
       const state = simulation.getState();
-      const { key, targetCondition } = button.dataset;
-      const result = progression.maintainRunway(state.airport.icao, key, Number(targetCondition));
+      const { key, runwayEnd, targetCondition } = button.dataset;
+      const result = simulation.orderRunwayMaintenance(runwayEnd, Number(targetCondition));
       if (result.ok) {
         runwayMaintenanceRows.get(key)?.repair.reset();
         renderHud(state);
@@ -4056,6 +4133,18 @@
     });
     for (const id of ["theme-toggle", "menu-theme-toggle"]) {
       controls[id].addEventListener("click", toggleTheme);
+    }
+    for (const id of animationControls) {
+      controls[id].addEventListener("change", event => {
+        const preference = event.target.value;
+        applyAnimationPreference(preference);
+        try {
+          localStorage.setItem(animationPreferenceStorageKey, preference);
+        } catch {
+          // The selected setting still applies to this session.
+        }
+        renderMenuMap();
+      });
     }
     for (const type of labelTypes) {
       controls[`label-size-${type}`].addEventListener("input", event => {
@@ -4348,7 +4437,7 @@
     const delta = lastFrame ? Math.min((now - lastFrame) / 1000, 0.15) : 0;
     lastFrame = now;
     if (controls.tower.hidden) {
-      if (!controls["main-menu"].hidden && !reducedMotion.matches) renderMenuMap(delta);
+      if (!controls["main-menu"].hidden && !animationsReduced()) renderMenuMap(delta);
     } else if (isBuilding()) {
       if (controls["builder-reset-dialog"].open) cameraKeys.clear();
       else if (cameraKeys.size && delta > 0) panCamera(delta);
@@ -4357,7 +4446,7 @@
       const suspended = isTowerSuspended();
       const state = suspended ? simulation.getState() : simulation.step(delta);
       if (state.gameOver && gameOverRevealAt === undefined) {
-        gameOverRevealAt = now + (reducedMotion.matches ? 0 : 1250);
+        gameOverRevealAt = now + (animationsReduced() ? 0 : 1250);
         weatherEffects.silenceThunder();
         renderHud(state);
       }
@@ -4395,6 +4484,7 @@
   bindControls();
   renderProfileMenu();
   applyTheme(savedTheme());
+  applyAnimationPreference(savedAnimationPreference());
   restoreLabelSizes();
   restoreRadioSpeech();
   setMapDisplay(controls["geography-layer"].value);
@@ -4416,7 +4506,10 @@
     setupMap.invalidateView();
     renderMenuMap();
   });
-  reducedMotion.addEventListener("change", () => renderMenuMap());
+  systemReducedMotion.addEventListener("change", () => {
+    applyAnimationPreference(animationPreference);
+    renderMenuMap();
+  });
   window.addEventListener("resize", () => renderMenuMap());
   requestAnimationFrame(animate);
 })();

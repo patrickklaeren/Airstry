@@ -19,7 +19,7 @@
 
 ## Play
 
-Open [`src/index.html`](src/index.html) in a recent browser. Start a custom airport from a blank site or take over a real-world airport. The main menu’s **What’s changed** link opens the [Airstry 0.10 release notes](src/whats-changed.html#version-0-10).
+Open [`src/index.html`](src/index.html) in a recent browser. Start a custom airport from a blank site or take over a real-world airport. The main menu’s **What’s changed** link opens the [Airstry 0.11 release notes](src/whats-changed.html#version-0-11).
 
 ### Build an airport
 
@@ -72,6 +72,12 @@ Enter a code in **Settings → Cheat code** while running a tower. Codes can be 
 | `motherlode` | Adds $50,000 to the airport balance. |
 | `7700` | Spawns an aircraft declaring a random emergency and requesting a priority landing. |
 | `standstill` | Starts a random airport incident. Repeated movement holds extend the time remaining. |
+| `dev1` | Puts two aircraft on opposing headings at the same altitude. Vector one to avoid a collision, or let them collide and inspect the replay. |
+| `dev2` | Loads heavy traffic with inbound aircraft and departures at available stands. |
+| `dev3` | Places one departure on the runway, lined up and waiting for takeoff clearance. |
+| `dev4` | Queues multiple departures at the same runway. Clear the lead aircraft to watch the queue move up. |
+
+The `dev` scenarios replace the current tower traffic at your airport. Settings stays open and the simulation stays paused while a scenario loads. Close Settings to return to the radar.
 
 ### Keyboard controls
 
@@ -100,7 +106,7 @@ The **Reviews** panel collects fictional passenger feedback about the airport. R
 
 Open **Relationship history** on a contract or select an airline’s relationship score in **Airline bids** to see which flights and other events changed its score.
 
-Worn runway surfaces can cause missed approaches. The tower alerts you at **35%** runway condition and links directly to maintenance. At **25%** or below, the runway closes and can interrupt traffic and recurring income. Open **Operations → Runway maintenance** in the footer to choose a target condition and check the price before paying. A partial repair can reopen a runway when your budget is tight.
+Worn runway surfaces can cause missed approaches. The tower alerts you at **35%** runway condition and links directly to maintenance. At **25%** or below, the runway closes and can interrupt traffic and recurring income. Open **Operations → Runway maintenance** to choose a target and preview the cost and estimated closure. A larger repair takes longer in simulated time. **Dispatch repair** sends a vehicle that waits for the runway to clear and closes both directions until the work is done and the vehicle exits. A partial repair can restore the surface to service when your budget is tight.
 
 Your custom layout, finances, and career progress save separately from your real-world career. Choose **Continue building** to reopen your saved layout. Your real-world profile continues at its assigned airport. Transferring to another real-world airport resets the balance and reputation, and the new airport starts with fresh facilities and contracts. Your name, career record, and achievements carry over.
 

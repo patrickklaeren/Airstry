@@ -128,6 +128,13 @@
             <button id="fullscreen-toggle" class="icon-button" type="button" title="Fullscreen" aria-label="Enter fullscreen" aria-pressed="false" hidden><svg class="icon" aria-hidden="true"><use href="#i-fullscreen"/></svg></button>
           </div>
         </div>
+        <label class="settings-row animation-setting">
+          <span>Animations</span>
+          <span class="select-wrap animation-select">
+            <select id="tower-animations"><option value="system">System</option><option value="full">Full</option><option value="reduced">Reduced</option></select>
+            <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>
+          </span>
+        </label>
         <details class="settings-label-sizes">
           <summary>Label size<svg class="icon collapse-icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
           <div class="settings-label-controls">
@@ -164,6 +171,16 @@
         </form>
         <p id="cheat-achievement-warning" class="panel-note">Using a cheat permanently disables new achievements for this save.</p>
         <p id="cheat-feedback" class="panel-note settings-cheat-feedback" role="status" hidden></p>
+        <details class="panel-note">
+          <summary>Test scenarios</summary>
+          <p>Each scenario replaces the current tower traffic.</p>
+          <ul>
+            <li><code>dev1</code> · Head-on airborne conflict</li>
+            <li><code>dev2</code> · Heavy traffic</li>
+            <li><code>dev3</code> · Departure lined up for takeoff</li>
+            <li><code>dev4</code> · Hold-short queue</li>
+          </ul>
+        </details>
       </section>
       <div class="settings-section settings-actions">
         <button id="theme-toggle" class="secondary-button theme-button" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg><span>Dark mode</span></button>
@@ -281,10 +298,17 @@
           <button id="help-button" class="secondary-button menu-action" type="button" aria-haspopup="dialog" aria-controls="help-dialog"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>How to play</button>
           <button id="about-button" class="secondary-button menu-action" type="button" aria-haspopup="dialog" aria-controls="about-dialog"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>About</button>
           <button id="menu-theme-toggle" class="secondary-button theme-button menu-action" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg><span>Dark mode</span></button>
+          <label class="menu-action menu-animation-setting">
+            <svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>Animations</span>
+            <span class="select-wrap animation-select">
+              <select id="menu-animations"><option value="system">System</option><option value="full">Full</option><option value="reduced">Reduced</option></select>
+              <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </span>
+          </label>
         </div>
       </div>
       <nav class="menu-project-links" aria-label="Airstry project">
-        <a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.10 (opens in a new tab)">What’s changed <span class="airport-code">v0.10</span> <span aria-hidden="true">↗</span></a>
+        <a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.11 (opens in a new tab)">What’s changed <span class="airport-code">v0.11</span> <span aria-hidden="true">↗</span></a>
         <a id="source-link" href="https://github.com/patrickklaeren/Airstry" target="_blank" rel="noopener" aria-label="Open source on GitHub (opens in a new tab)">Open source on GitHub <span aria-hidden="true">↗</span></a>
       </nav>
     </section>
@@ -541,7 +565,7 @@
             <div class="panel-heading"><h2 id="airport-operations-title">Airport operations</h2></div>
             <section class="airport-operations-section" aria-labelledby="airport-runways-title">
               <h3 id="airport-runways-title" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-runway"/></svg>Runway maintenance</h3>
-              <p class="panel-note">Choose a target condition to see the repair cost.</p>
+              <p class="panel-note">Choose a target to see the cost and estimated closure. The crew waits for the runway to clear.</p>
               <p id="runway-maintenance-feedback" class="economy-feedback" role="status" tabindex="-1" hidden></p>
               <ul id="airport-runways" class="economy-items"></ul>
             </section>
@@ -1146,7 +1170,7 @@
         <li><strong>Tense.</strong> Music by <a href="https://pixabay.com/users/yevhenastafiev-52618283/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=415584">Yevhen Astafiev</a> from <a href="https://pixabay.com/music/build-up-scenes-tense-tense-thriller-415584/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=415584">Pixabay</a></li>
       </ul>
     </section>
-    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.10 (opens in a new tab)">What’s changed in 0.10 <span aria-hidden="true">↗</span></a></p>
+    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.11 (opens in a new tab)">What’s changed in 0.11 <span aria-hidden="true">↗</span></a></p>
     <form method="dialog" class="dialog-footer"><button class="primary-button" type="submit">Done</button></form>
   </dialog>
 
@@ -1191,7 +1215,8 @@
     <div class="help-section"><h3>Snow plowing</h3><p>Snow builds up on runways until they close. Open <strong>Operations</strong> to check each runway and pay for plowing. The crew closes one runway at a time for up to 60 simulated seconds. Use open runways or hold arrivals until a runway reopens.</p><p>At a custom airport, build an <strong>Airport operations center</strong> and connect it to the taxiway network to send out plows and debris crews.</p></div>
     <div class="help-section"><h3>Ground traffic</h3><p>On taxiways, aircraft slow down behind traffic and wait for blocked routes or junctions to clear. They continue automatically once there is room. Use <strong>Return to stand</strong> to send a departure back to a reachable, free stand.</p></div>
     <div class="help-section"><h3>Runway incursions</h3><p>When two or more aircraft occupy the same runway at once, an incursion is recorded in Traffic and the radio log. Incursions lower your rating. Handling flights successfully raises it.</p></div>
-    <div class="help-section"><h3>Airport finances</h3><p>Completed runway movements earn service fees. Incursions, missed arrival slots, and missed commercial departure deadlines incur charges. Open <strong>Airport</strong> from the footer and use <strong>Finances</strong> to see your balance, forecast, and transactions.</p><p>Use <strong>Manage airport</strong> to invest in shops and staff, and <strong>Airline contracts</strong> to review and negotiate gate leases. Successful movements improve airport reputation, which helps you negotiate higher rent. Incursions and delays lower it.</p><p>Open <strong>Relationship history</strong> on an active lease or select an airline’s score in <strong>Airline bids</strong> to see what changed it. For runway repairs, open <strong>Operations → Runway maintenance</strong>.</p></div>
+    <div class="help-section"><h3>Airport finances</h3><p>Completed runway movements earn service fees. Incursions, missed arrival slots, and missed commercial departure deadlines incur charges. Open <strong>Airport</strong> from the footer and use <strong>Finances</strong> to see your balance, forecast, and transactions.</p><p>Use <strong>Manage airport</strong> to invest in shops and staff, and <strong>Airline contracts</strong> to review and negotiate gate leases. Successful movements improve airport reputation, which helps you negotiate higher rent. Incursions and delays lower it.</p><p>Open <strong>Relationship history</strong> on an active lease or select an airline’s score in <strong>Airline bids</strong> to see what changed it.</p></div>
+    <div class="help-section"><h3>Runway maintenance</h3><p>Open <strong>Operations → Runway maintenance</strong> to choose a target condition and preview the cost and estimated closure. Larger repairs take longer in simulated time. Choose <strong>Dispatch repair</strong> to send a vehicle. The crew waits for a clear runway, closes both directions while it works, and applies the repair once the vehicle clears the runway. Track the crew and the countdown from the radar.</p></div>
     <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg>Collisions</h3><p>Aircraft can collide on runways and in the air. They flash red if they are about to collide. Hold traffic short of the runway or send an arrival around to keep them separated. In Realistic mode, the first collision ends the game. In Passive mode, play continues after every collision. Switch modes in Advanced gameplay.</p><p>Choose <strong>Replay collision</strong> on the radar or on Game over. Use <strong>Back</strong> or the left arrow key to inspect the moments leading up to the collision. The incident still counts.</p></div>
     <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>While playing</h3><p>Press <kbd class="keycap">Space</kbd> to issue the selected aircraft’s action marked with that key. Use <strong>Pause</strong> or <kbd class="keycap">Shift+Space</kbd> to pause and resume. Use <kbd>W</kbd>, <kbd>A</kbd>, <kbd>S</kbd> and <kbd>D</kbd> to pan the radar. Open Advanced gameplay from Settings to adjust traffic difficulty. Use Runways to adjust to changes in the wind.</p></div>
     <form method="dialog" class="dialog-footer"><button class="primary-button" type="submit">Done</button></form>

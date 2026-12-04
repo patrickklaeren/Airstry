@@ -46,6 +46,7 @@
     runwaySnow: '248, 252, 255',
     plowClosure: '#8a5400',
     debrisClosure: '#932369',
+    maintenanceClosure: '#a64e16',
     badge: '#ffffff',
     selectedBadge: '#f1f8ff',
     badgeEdge: '#abb7c4',
@@ -100,6 +101,7 @@
     runwaySnow: '173, 202, 223',
     plowClosure: '#ffd17f',
     debrisClosure: '#f7a8d2',
+    maintenanceClosure: '#ffb975',
     badge: '#202d3c',
     selectedBadge: '#19354d',
     badgeEdge: '#70869d',
@@ -263,7 +265,7 @@
   const aircraftGlyphs = new WeakMap();
   const airStatuses = new Set(['approaching', 'climbing', 'handoff-ready', 'going-around', 'diverting']);
   const groundStatuses = new Set(['at-gate', 'pushing-back', 'ready-to-taxi', 'taxiing-in', 'taxiing-out', 'taxiing-to-point', 'returning-to-hold']);
-  const waitingStatuses = new Set(['holding-short', 'runway-exit', 'taxi-held', 'at-taxi-point']);
+  const waitingStatuses = new Set(['holding-short', 'lined-up', 'runway-exit', 'taxi-held', 'at-taxi-point']);
   const completedStatuses = new Set(['parked', 'handed-off']);
   const rejectedTakeoffStatuses = new Set(['rejecting-takeoff', 'takeoff-rejected', 'vacating-runway']);
   const disruptions = {
@@ -279,6 +281,7 @@
   const incidentZoom = 2.3;
   const vectorMinimumLength = 12;
   const controlTowerLean = 0.38;
+  const modelScale = 1.5;
   const radians = Math.PI / 180;
   const clamp = (value, minimum, maximum) => Math.min(Math.max(value, minimum), maximum);
   const labelScale = value => Number.isFinite(value) ? clamp(value, 0.75, 2) : 1;
@@ -869,7 +872,13 @@
       const top = clamp(Number(insets.top) || 0, 0, this.height * 0.45);
       const right = this.width - clamp(Number(insets.right) || 0, 0, this.width * 0.45);
       const minimumHeight = Math.min(110, this.height * 0.33);
-      const bottom = this.height - clamp(Number(insets.bottom) || 0, 0, this.height - top - minimumHeight);
+      const labelBottom = this.height - clamp(Number(insets.bottom) || 0, 0, this.height);
+      const bottom = Math.max(labelBottom, top + minimumHeight);
+      // The camera reserves a minimum height, but clearance labels must stay above the panels.
+      if (this.runwayLabelBottom !== labelBottom) {
+        this.runwayLabelBottom = labelBottom;
+        this.terrainKey = null;
+      }
       const previous = this.usableArea;
       const firstAimFrame = aiming && !aiming.viewport;
       if (aiming) aiming.viewport = { width: this.width, height: this.height };
@@ -958,7 +967,7 @@
       const horizontalRoom = (right - left) * (this.width > 620 ? 0.89 : 0.92);
       const verticalRoom = (bottom - top) * 0.88;
       const previousScale = this.scale;
-      this.layoutFitScale = Math.min(horizontalRoom / Math.max(this.fit.width, 1),
+      this.layoutFitScale = modelScale * Math.min(horizontalRoom / Math.max(this.fit.width, 1),
         verticalRoom / Math.max(this.fit.height, 1));
       if (!this.cameraInTransit) this.fitScale = this.heldFitScale ?? this.layoutFitScale;
       this.scale = this.fitScale * this.zoom;
@@ -998,12 +1007,13 @@
       const snow = Math.round(clamp(snowCover, 0, 1) * 20) / 20;
       const plow = state.snowPlow;
       const runwayDebris = state.runwayDebris ?? {};
+      const maintenance = construction ? {} : state.runwayMaintenance ?? {};
       const closureThreshold = global.AirstrySimulation?.snowClosureThreshold ?? Infinity;
       const runwaySurfaces = this.airport.runways.map(({ ends }) => {
         const id = ends[0]?.id;
         const amount = state.runwaySnow?.[id] ?? 0;
         const plowing = Boolean(id && plow?.runway === id);
-        const closure = runwayDebris[id] ? this.colors.debrisClosure
+        const closure = maintenance[id]?.closed ? this.colors.maintenanceClosure : runwayDebris[id] ? this.colors.debrisClosure
           : plowing ? this.colors.plowClosure : amount >= closureThreshold ? this.colors.collisionWarning : '';
         return {
           cover: Math.floor(clamp(amount, 0, 100) / 5) / 20,
@@ -1052,6 +1062,9 @@
         if (!debris) continue;
         if (debris.phase !== 'returning') this.paintDebrisMarker(context, debris);
         if (debris.vehicle) this.paintDebrisCleanupVehicle(context, debris.vehicle);
+      }
+      for (const { vehicle } of Object.values(maintenance)) {
+        if (vehicle) this.paintRunwayMaintenanceVehicle(context, vehicle);
       }
       const warnedFlights = new Set(state.collisionWarnings);
       const warningPulse = reducedMotion || now % 620 < 310 ? 1 : 0.4;
@@ -1155,7 +1168,7 @@
         const target = this.project(roofEnd);
         const length = distance(point, target);
         const thickness = type === 'runway' ? this.runwayWidth({ widthWorld: width }, length)
-          : type === 'taxiway' ? clamp(this.worldSpan * 0.0065 * this.scale, 3, 13)
+          : type === 'taxiway' ? this.taxiwayWidth()
             : elevated?.size ?? Math.max(3, width * this.scale);
         context.rotate(Math.atan2(target.y - point.y, target.x - point.x));
         x = -2;
@@ -1271,7 +1284,6 @@
 
       const bank = clamp(this.worldSpan * 0.016 * this.scale, 4, 22) * (0.5 + 0.5 * snow);
       const taxiwayWidth = this.taxiwayWidth();
-      const runwayWidth = this.worldSpan * 0.009;
       const drawBank = (points, width) => {
         this.path(context, points);
         context.lineWidth = width + 3;
@@ -1287,7 +1299,7 @@
       }
       for (const runway of airport.runways) {
         if (runway.ends.length !== 2) continue;
-        const width = clamp((runway.widthWorld || runwayWidth) * this.scale * 1.4, 6, 25);
+        const width = this.runwayWidth(runway, distance(...runway.ends) * this.scale);
         drawBank(runway.ends, width + bank);
       }
       context.restore();
@@ -1364,7 +1376,7 @@
     }
 
     taxiwayWidth() {
-      const width = clamp(this.worldSpan * 0.0065 * this.scale, 3, 13);
+      const width = clamp(this.worldSpan * 0.0065 * this.scale, 3 * modelScale, 13 * modelScale);
       return this.chartStyle ? width * 0.75 : width;
     }
 
@@ -1418,7 +1430,7 @@
     elevatedLinkEnds({ type, start, end, attachments = [] }) {
       return [start, end].map((point, index) => {
         if (type === 'jet-bridge' && index === 1) {
-          const rise = Math.min(5, 4 / this.scale);
+          const rise = Math.min(5, 4 * modelScale / this.scale);
           return { roof: { x: point.x - rise * 0.55, y: point.y - rise } };
         }
         const terminal = this.airport.terminals?.find(({ id }) => id === `B${attachments[index]}`);
@@ -1433,7 +1445,7 @@
       context.lineJoin = 'round';
       for (const link of links) {
         const { type, start, end, width } = link;
-        const size = Math.max(2.5, width * this.scale);
+        const size = Math.max(2.5 * modelScale, width * this.scale);
         this.path(context, [start, end]);
         if (type === 'walkway-ground') {
           context.strokeStyle = this.colors.terminalEdge;
@@ -1473,7 +1485,7 @@
     elevatedLinkGeometry(link) {
       const ends = this.elevatedLinkEnds(link);
       const [{ roof: first }, { roof: last }] = ends;
-      const size = Math.max(2.5, link.width * this.scale);
+      const size = Math.max(2.5 * modelScale, link.width * this.scale);
       const length = distance(first, last);
       const overlap = length ? Math.min((size + 1.5) / this.scale, link.width * 2) / length : 0;
       const dx = (last.x - first.x) * overlap;
@@ -1658,7 +1670,7 @@
     }
 
     controlTowerRise(width, depth) {
-      return Math.min(Math.min(width, depth) * 1.45, 48 / this.scale);
+      return Math.min(Math.min(width, depth) * 1.45, 48 * modelScale / this.scale);
     }
 
     paintControlTower(context, footprint) {
@@ -1755,8 +1767,8 @@
       const width = bounds ? bounds.right - bounds.left : Infinity;
       const depth = bounds ? bounds.bottom - bounds.top : Infinity;
       const rise = passengerTerminal
-        ? Math.min(this.worldSpan * 0.009, width * 0.26, depth * 0.26, 9 / this.scale)
-        : Math.min(this.worldSpan * 0.006, width * 0.2, depth * 0.2, 7 / this.scale);
+        ? Math.min(this.worldSpan * 0.009, width * 0.26, depth * 0.26, 9 * modelScale / this.scale)
+        : Math.min(this.worldSpan * 0.006, width * 0.2, depth * 0.2, 7 * modelScale / this.scale);
       return rise * this.scale >= 1 ? { x: -rise * 0.55, y: -rise } : { x: 0, y: 0 };
     }
 
@@ -1936,7 +1948,7 @@
     paintGates(context, gates) {
       for (const gate of gates) {
         const point = this.project(gate);
-        const radius = gate.kind === 'ga' ? 2 : 2.5;
+        const radius = (gate.kind === 'ga' ? 2 : 2.5) * modelScale;
         context.strokeStyle = this.colors.gate;
         context.lineWidth = 1;
         context.strokeRect(point.x - radius, point.y - radius, radius * 2, radius * 2);
@@ -1967,7 +1979,7 @@
 
     runwayWidth(runway, length) {
       const worldWidth = runway.widthWorld || this.worldSpan * 0.009;
-      return Math.min(length * 0.2, clamp(worldWidth * this.scale * 1.4, 6, 25));
+      return Math.min(length * 0.2, clamp(worldWidth * this.scale * 1.4, 6 * modelScale, 25 * modelScale));
     }
 
     paintEmergencyResponse(context, flights, now, reducedMotion) {
@@ -1998,6 +2010,7 @@
           context.save();
           context.translate(x, y);
           context.rotate((vehicle.heading || 0) * radians);
+          context.scale(modelScale, modelScale);
           context.beginPath();
           context.roundRect(-3.5, -halfLength, 7, halfLength * 2, 1.6);
           context.strokeStyle = this.colors.aircraftOutline;
@@ -2024,6 +2037,7 @@
       context.save();
       context.translate(x, y);
       context.rotate((vehicle.heading || 0) * radians);
+      context.scale(modelScale, modelScale);
       context.lineWidth = 1.4;
       context.strokeStyle = '#28394b';
       context.fillStyle = '#f2b942';
@@ -2044,6 +2058,31 @@
       context.closePath();
       context.fill();
       context.stroke();
+      context.restore();
+    }
+
+    paintRunwayMaintenanceVehicle(context, vehicle) {
+      const { x, y } = this.project(vehicle);
+      context.save();
+      context.translate(x, y);
+      context.rotate((vehicle.heading || 0) * radians);
+      context.scale(modelScale, modelScale);
+
+      context.lineWidth = 1.25;
+      context.strokeStyle = this.colors.aircraftOutline;
+      context.fillStyle = '#b85b27';
+      context.beginPath();
+      context.roundRect(-4.2, -6.8, 8.4, 14, 1.5);
+      context.fill();
+      context.stroke();
+      // The front roller and glazed cab make the repair crew distinct from plows and trucks.
+      context.fillStyle = '#303942';
+      context.fillRect(-4.4, -6.3, 8.8, 3);
+      context.fillRect(-2.7, -1.8, 5.4, 3.5);
+      context.fillStyle = '#c6dfeb';
+      context.fillRect(-2.2, -1.6, 4.4, 1.2);
+      context.fillStyle = '#ffe29b';
+      context.fillRect(-3, 4.7, 6, 1.4);
       context.restore();
     }
 
@@ -2077,6 +2116,7 @@
       context.save();
       context.translate(x, y);
       context.rotate((vehicle.heading || 0) * radians);
+      context.scale(modelScale, modelScale);
       context.lineWidth = 1.35;
       context.strokeStyle = '#28394b';
       context.fillStyle = '#28394b';
@@ -2240,6 +2280,8 @@
       const height = 16 * scale;
       const radius = (this.chartStyle ? 1 : 4) * scale;
       const offsets = [12, 29, 46, 63].map(offset => offset * scale);
+      const activeArea = { ...this.usableArea, bottom: this.runwayLabelBottom };
+      const canvasArea = { left: 2, top: 2, right: this.width - 2, bottom: this.height - 2 };
       const priority = [...ends].sort((a, b) => Number(Boolean(b.role || b.closure)) - Number(Boolean(a.role || a.closure)));
       for (const end of priority) {
         const { label, point, outward, role, closure } = end;
@@ -2249,18 +2291,20 @@
         const width = context.measureText(text).width + 9 * scale;
         const dx = Math.cos(outward);
         const dy = Math.sin(outward);
-        const options = offsets.map(offset => {
-          const x = point.x + dx * offset;
-          const y = point.y + dy * offset;
-          return { x, y, left: x - width / 2, top: y - height / 2, offset };
-        });
-        const position = options.find(({ left, top }) => {
-          const right = left + width;
-          const bottom = top + height;
-          if (left < 2 || top < 2 || right > this.width - 2 || bottom > this.height - 2) return false;
-          return !placed.some(badge => left - 2 < badge.left + badge.width && right + 2 > badge.left &&
-            top - 2 < badge.top + height && bottom + 2 > badge.top);
-        });
+        const area = role ? activeArea : canvasArea;
+        const labelAt = (x, y, offset) => ({ x, y, offset, left: x - width / 2, top: y - height / 2,
+          right: x + width / 2, bottom: y + height / 2 });
+        const fits = bounds => bounds.left >= area.left && bounds.top >= area.top && bounds.right <= area.right &&
+          bounds.bottom <= area.bottom && !placed.some(badge => overlaps(bounds, badge, 2));
+        const options = offsets.map(offset => labelAt(point.x + dx * offset, point.y + dy * offset, offset));
+        let position = options.find(fits);
+        // Keep the active clearance target accessible when a threshold is beyond the usable radar area.
+        if (!position && role) {
+          const x = clamp(options[0].x, area.left + width / 2, area.right - width / 2);
+          const y = clamp(options[0].y, area.top + height / 2, area.bottom - height / 2);
+          position = [labelAt(x, y), labelAt(x - width - 3, y), labelAt(x + width + 3, y),
+            labelAt(x, y - height - 3), labelAt(x, y + height + 3)].find(fits);
+        }
         if (position) placed.push({ ...end, ...position, text, font, width });
       }
 
@@ -2291,8 +2335,8 @@
         context.fillStyle = color;
         context.fillText(text, x, y + 0.5 * scale);
       }
-      return placed.map(({ left, top, width, x, y, font, label, text, world }) => ({
-        left, top, right: left + width, bottom: top + height, x, y, font, text, radius, textOffset: 0.5 * scale,
+      return placed.map(({ left, top, right, bottom, x, y, font, label, text, world }) => ({
+        left, top, right, bottom, x, y, font, text, radius, textOffset: 0.5 * scale,
         destination: { kind: 'runway', id: label, x: world.x, y: world.y }
       }));
     }

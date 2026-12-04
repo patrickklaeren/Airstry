@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#00a8ff">
-  <meta name="description" content="See what changed in Airstry 0.10. Replay collisions, work from a redesigned tower chart, and review airport finances and passenger feedback.">
-  <title>What’s changed in Airstry 0.10</title>
+  <meta name="description" content="See what changed in Airstry 0.11. Dispatch runway repair crews, use a closer airport map, choose your animation setting, and try four tower scenarios.">
+  <title>What’s changed in Airstry 0.11</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="stylesheet" href="styles.css">
   <script>
@@ -25,27 +25,27 @@
   </header>
 
   <main class="release-shell">
-    <header class="release-hero" id="version-0-10">
+    <header class="release-hero" id="version-0-11">
       <div>
-        <p class="release-version">Version 0.10</p>
+        <p class="release-version">Version 0.11</p>
         <h1>What’s changed</h1>
-        <p class="release-intro">Step back after a collision, work from a redesigned tower chart, and see how your airport is doing through its finances and passenger reviews.</p>
+        <p class="release-intro">Dispatch a crew for runway repairs, see more detail on the airport map, and practice tower operations with four repeatable scenarios.</p>
       </div>
       <figure class="release-figure">
-        <a href="assets/releases/0.10/collision-replay.png" aria-label="View the collision replay screenshot at full size">
-          <img src="assets/releases/0.10/collision-replay.png" width="1440" height="900" alt="The replay at Heathrow showing two aircraft at impact, their heading tracks, and recent radio calls beside the radar">
+        <a href="assets/releases/0.11/runway-repair-crew.png" aria-label="View the runway repair screenshot at full size">
+          <img src="assets/releases/0.11/runway-repair-crew.png" width="1440" height="900" alt="A repair vehicle working on a closed runway at Heathrow with the remaining closure time shown on the radar">
         </a>
-        <figcaption>Review the moment of impact and step back through the radar and radio history.</figcaption>
+        <figcaption>The radar marks the closed runway, the repair vehicle, and the time until the crew clears.</figcaption>
       </figure>
     </header>
 
     <div class="release-layout">
       <nav class="release-nav" aria-label="On this page">
-        <a href="#collision-replay">Collision replay</a>
-        <a href="#tower-chart">Tower chart</a>
-        <a href="#tower-clearances">Clearances and emergencies</a>
-        <a href="#passenger-reviews">Passenger reviews</a>
-        <a href="#airport-tools">Airport tools</a>
+        <a href="#timed-runway-repairs">Runway repair crews</a>
+        <a href="#radar-scale">Closer airport map</a>
+        <a href="#animation-controls">Animation controls</a>
+        <a href="#test-scenarios">Test scenarios</a>
+        <a href="#version-0-10">Version 0.10</a>
         <a href="#version-0-9">Version 0.9</a>
         <a href="#version-0-8">Version 0.8</a>
         <a href="#version-0-7">Version 0.7</a>
@@ -58,6 +58,48 @@
       </nav>
 
       <article class="release-notes" aria-label="Airstry release notes">
+        <section id="timed-runway-repairs" aria-labelledby="timed-runway-repairs-title">
+          <h2 id="timed-runway-repairs-title">Dispatch a runway repair crew</h2>
+          <ul>
+            <li>Open <strong>Operations → Runway maintenance</strong>, choose a target condition, and review the cost and estimated closure before selecting <strong>Dispatch repair</strong>. Larger repairs take longer, so a partial repair can save money and reduce downtime.</li>
+            <li>The vehicle drives to the runway and waits for traffic to clear. Both directions close as the crew enters and stay closed until it exits. Follow the vehicle and countdown on the radar and route traffic to another runway when available.</li>
+            <li>The condition improves after the crew exits. Paid orders are dispatched again after a reload and use the original payment.</li>
+          </ul>
+        </section>
+
+        <section id="radar-scale" aria-labelledby="radar-scale-title">
+          <h2 id="radar-scale-title">See more detail on the airport map</h2>
+          <p>The radar opens 1.5× closer so runways, taxiways, and terminal models are easier to see. Aircraft silhouettes, radar text, and controls use their original sizes. When the closer view puts an active runway threshold off-screen, its clearance label can move to the visible edge of the radar.</p>
+        </section>
+
+        <section id="animation-controls" aria-labelledby="animation-controls-title">
+          <h2 id="animation-controls-title">Choose how much motion you see</h2>
+          <p><strong>Animations</strong> is available in the main menu and under <strong>Settings → Display</strong>. <strong>System</strong> follows your device’s motion preference. Select <strong>Full</strong> to animate the menu and setup previews and alternate the amber runway guard lights. <strong>Reduced</strong> keeps those effects steady while live aircraft continue to move. Airstry saves your choice in your browser.</p>
+        </section>
+
+        <section id="test-scenarios" aria-labelledby="test-scenarios-title">
+          <h2 id="test-scenarios-title">Practice specific tower situations</h2>
+          <p>Enter a code under <strong>Settings → Cheat code</strong> to replace the current tower traffic with a test scenario. Close Settings to run it. Codes are repeatable and disable new achievements for that save.</p>
+          <ul>
+            <li><code>dev1</code> stages two aircraft on a head-on collision course. Vector one away or inspect the collision replay.</li>
+            <li><code>dev2</code> stages 12 aircraft, including departures at available stands and inbound flights.</li>
+            <li><code>dev3</code> places one departure on the runway to await takeoff clearance.</li>
+            <li><code>dev4</code> builds a hold-short queue. Clear the lead aircraft and watch the queue advance.</li>
+          </ul>
+        </section>
+
+        <section id="version-0-10" aria-labelledby="collision-replay-release-title">
+          <p class="release-version">Version 0.10</p>
+          <h2 id="collision-replay-release-title">Collision replay and a redesigned tower</h2>
+          <p>Step back after a collision, work from a redesigned tower chart, and see how your airport is doing through its finances and passenger reviews.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.10/collision-replay.png" aria-label="View the collision replay screenshot at full size">
+              <img src="assets/releases/0.10/collision-replay.png" width="1440" height="900" loading="lazy" alt="The replay at Heathrow showing two aircraft at impact, their heading tracks, and recent radio calls beside the radar">
+            </a>
+            <figcaption>Review the moment of impact and step back through the radar and radio history.</figcaption>
+          </figure>
+        </section>
+
         <section id="collision-replay" aria-labelledby="collision-replay-title">
           <h2 id="collision-replay-title">Review what led to a collision</h2>
           <p>Choose <strong>Replay collision</strong> on the radar in Passive mode or on the <strong>Game over</strong> screen in Realistic mode. The replay opens at impact. Use <strong>Back</strong> or <kbd>←</kbd> to inspect up to two earlier moments, roughly one and two simulated seconds before contact. Aircraft positions, routes, and recent radio calls follow the selected moment.</p>
