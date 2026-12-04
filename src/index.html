@@ -151,7 +151,7 @@
         </details>
       </section>
       <section class="settings-section" aria-labelledby="weather-title">
-        <div class="settings-row"><h3 id="weather-title">Weather</h3><button id="weather-settings" class="text-button" type="button" aria-haspopup="dialog">Weather settings</button></div>
+        <div class="settings-row"><h3 id="weather-title">Weather</h3><button id="weather-settings" class="text-button" type="button" aria-haspopup="dialog" aria-controls="weather-dialog">Weather settings</button></div>
         <div class="settings-weather">
           <div class="weather-current"><span class="weather-symbol"><svg class="icon" aria-hidden="true"><use id="weather-icon" href="#i-cloud"/></svg></span><div><strong id="weather-condition">Overcast</strong><span id="weather-temperature">-- °C</span></div></div>
           <p id="weather-panel-mode" class="panel-note">Simulated</p>
@@ -176,9 +176,11 @@
         <p id="cheat-achievement-warning" class="panel-note">Using a cheat permanently disables new achievements for this save.</p>
         <p id="cheat-feedback" class="panel-note settings-cheat-feedback" role="status" hidden></p>
         <details class="panel-note">
-          <summary>Test scenarios</summary>
-          <p>Each scenario replaces the current tower traffic.</p>
+          <summary>Test codes</summary>
+          <p>The <code>dev</code> scenarios replace the current tower traffic.</p>
           <ul>
+            <li><code>day</code> · Set the tower clock to 12:00 local</li>
+            <li><code>night</code> · Set the tower clock to 22:00 local</li>
             <li><code>dev1</code> · Head-on airborne conflict</li>
             <li><code>dev2</code> · Heavy traffic</li>
             <li><code>dev3</code> · Departure lined up for takeoff</li>
@@ -188,7 +190,7 @@
       </section>
       <div class="settings-section settings-actions">
         <button id="theme-toggle" class="secondary-button theme-button" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg><span>Dark mode</span></button>
-        <button id="tower-help-button" class="secondary-button help-button" type="button" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>How to play</span></button>
+        <button id="tower-help-button" class="secondary-button help-button" type="button" aria-haspopup="dialog" aria-controls="help-dialog"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>How to play</span></button>
       </div>
     </dialog>
   </header>
@@ -312,7 +314,7 @@
         </div>
       </div>
       <nav class="menu-project-links" aria-label="Airstry project">
-        <a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.13 (opens in a new tab)">What’s changed <span class="airport-code">v0.13</span> <span aria-hidden="true">↗</span></a>
+        <a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.14 (opens in a new tab)">What’s changed <span class="airport-code">v0.14</span> <span aria-hidden="true">↗</span></a>
         <a id="source-link" href="https://github.com/patrickklaeren/Airstry" target="_blank" rel="noopener" aria-label="Open source on GitHub (opens in a new tab)">Open source on GitHub <span aria-hidden="true">↗</span></a>
       </nav>
     </section>
@@ -353,7 +355,7 @@
                 <h3 id="setup-weather-title">Starting weather</h3>
                 <div class="setup-weather-heading-tools">
                   <span id="setup-weather-mode" class="panel-note">Simulated</span>
-                  <button id="setup-weather-settings" class="setup-advanced-trigger setup-weather-advanced" type="button" aria-label="Advanced weather settings" aria-haspopup="dialog">Advanced<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+                  <button id="setup-weather-settings" class="setup-advanced-trigger setup-weather-advanced" type="button" aria-label="Advanced weather settings" aria-haspopup="dialog" aria-controls="weather-dialog">Advanced<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
                 </div>
               </div>
               <dl class="setup-weather">
@@ -416,7 +418,7 @@
                     <label class="setup-tile"><input type="radio" name="setup-incident-rate" value="medium"><span class="setup-tile-body"><strong class="setup-tile-name">Medium</strong></span></label>
                     <label class="setup-tile"><input type="radio" name="setup-incident-rate" value="high"><span class="setup-tile-body"><strong class="setup-tile-name">High</strong></span></label>
                   </div>
-                  <p id="setup-incident-rate-note" class="panel-note">Controls arrival emergencies and takeoff configuration warnings.</p>
+                  <p id="setup-incident-rate-note" class="panel-note">Controls airborne emergencies, requests to return to stand, and runway incidents.</p>
                 </fieldset>
                 <div>
                   <label class="settings-row cinematic-setting">
@@ -478,12 +480,21 @@
   <main id="tower" class="dashboard" aria-labelledby="airport-title" hidden>
     <section class="radar-surface" id="radar-surface" aria-label="Airport radar">
       <canvas id="openmap-background" hidden aria-hidden="true"></canvas>
-      <canvas id="airport-map" tabindex="0" aria-keyshortcuts="W A S D Tab Shift+Tab G ArrowLeft ArrowRight Enter" aria-label="Top-down airport radar. Use W, A, S and D to pan. Select an aircraft to see its clearance controls in Traffic. Press G to assign a heading to a selected arrival. Click a highlighted taxiway label, waypoint, or runway label to issue clearance. Use Left or Right Arrow to cycle taxi targets and Enter to clear taxi."></canvas>
+      <canvas id="airport-map" tabindex="0" aria-keyshortcuts="W A S D Tab Shift+Tab G ArrowLeft ArrowRight Enter Escape" aria-label="Top-down airport radar. Use W, A, S and D to pan. Select an aircraft to see its clearance controls in Traffic. Press G to assign a heading to a selected arrival. Click a highlighted taxiway label, waypoint, or runway label to issue clearance. Use Left or Right Arrow to cycle taxi targets and Enter to clear taxi. Press Escape or click an empty area to clear flight selection. With no aircraft selected, click a runway label to set its active roles."></canvas>
       <canvas id="weather-effects" aria-hidden="true"></canvas>
     </section>
 
     <div id="tutorial-overlay" class="map-controls">
-      <div class="compass map-overlay" aria-label="North is up"><span>N</span><span class="compass-needle"></span></div>
+      <div id="radar-readouts" class="radar-readouts">
+        <div class="compass map-overlay" aria-label="North is up"><span>N</span><span class="compass-needle"></span></div>
+        <div class="radar-weather map-overlay" role="group" aria-label="Current weather">
+          <span class="radar-flight-rules" role="status"><span id="radar-flight-rules" aria-hidden="true"></span><span id="radar-flight-rules-announcement" class="tower-alert-announcement"></span></span>
+          <div class="radar-weather-summary">
+            <span class="radar-weather-conditions"><svg class="icon" aria-hidden="true"><use id="radar-weather-icon" href="#i-cloud"/></svg><span id="radar-weather-condition"></span></span>
+            <span id="radar-weather-readings" class="radar-weather-readings"></span>
+          </div>
+        </div>
+      </div>
       <p id="map-status" class="map-status map-overlay" role="status" hidden></p>
       <div id="radar-paused" class="radar-paused" hidden><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>Simulation paused</div>
       <div id="collision-alert" class="collision-alert" role="status" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="collision-alert-text"></span></div>
@@ -500,12 +511,12 @@
       <div id="airport-incident-announcement" class="tower-alert-announcement" role="status"></div>
       <button id="military-exercise-alert" class="pilot-alert" type="button" title="Show the restricted area on radar" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="military-exercise-text"></span></button>
       <button id="emergency-alert" class="emergency-alert" type="button" title="Select the most urgent emergency" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="emergency-alert-text"></span></button>
-      <button id="runway-response-alert" class="emergency-alert" type="button" title="Select the aircraft receiving emergency services" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="runway-response-alert-text"></span></button>
+      <button id="runway-response-alert" class="emergency-alert" type="button" title="Select the aircraft involved in the runway incident" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="runway-response-alert-text"></span></button>
       <button id="snow-runway-alert" class="pilot-alert" type="button" aria-controls="operations-tool" title="Open snow plowing operations" hidden><svg class="icon" aria-hidden="true"><use href="#i-snow"/></svg><span id="snow-runway-alert-text"></span><span id="snow-runway-countdown" aria-hidden="true"></span></button>
       <div id="snow-runway-announcement" class="tower-alert-announcement" role="status"></div>
       <button id="debris-runway-alert" class="pilot-alert" type="button" aria-controls="operations-tool" title="Open runway debris operations" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="debris-runway-alert-text"></span></button>
       <div id="debris-runway-announcement" class="tower-alert-announcement" role="status"></div>
-      <button id="departure-alert" class="pilot-alert" type="button" title="Select aircraft after a rejected takeoff" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="departure-alert-text"></span></button>
+      <button id="departure-alert" class="pilot-alert" type="button" title="Select the aircraft involved in the ground incident" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="departure-alert-text" aria-live="polite"></span></button>
       <div id="go-around-alert" class="pilot-alert" role="status" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="go-around-alert-text"></span></div>
       <button id="diversion-alert" class="pilot-alert" type="button" title="Select aircraft awaiting diversion handoff" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="diversion-alert-text" aria-live="polite"></span></button>
       <button id="runway-maintenance-alert" class="pilot-alert" type="button" title="Review runway maintenance" aria-controls="operations-tool" hidden><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><span id="runway-maintenance-alert-text"></span></button>
@@ -526,6 +537,13 @@
           <button id="tutorial-next" class="secondary-button" type="button">Next</button>
         </div>
       </aside>
+    </div>
+
+    <div id="runway-quick" class="runway-quick map-overlay" role="group" aria-labelledby="runway-quick-title" hidden>
+      <h2 id="runway-quick-title" tabindex="-1"></h2>
+      <label><input id="runway-quick-arrival" type="checkbox" value="arrival" aria-describedby="runway-quick-note">Arrivals</label>
+      <label><input id="runway-quick-departure" type="checkbox" value="departure" aria-describedby="runway-quick-note">Departures</label>
+      <p id="runway-quick-note" hidden></p>
     </div>
 
     <div class="tower-footer">
@@ -549,7 +567,7 @@
                 <path id="runway-wind-arrow" class="runway-wind-arrow" d="M149 38v20m-4-5 4 5 4-5" aria-hidden="true"/>
               </svg>
             </div>
-            <p id="runway-selection-note" class="panel-note runway-selection-note">Select one or more runways for each role.</p>
+            <p id="runway-selection-note" class="panel-note runway-selection-note">Keep one or more runways active for each role. Click empty radar space to deselect the aircraft, then click a runway label for quick controls.</p>
             <div class="runway-selects">
               <fieldset class="setup-choice-group" aria-describedby="runway-selection-note"><legend><svg class="icon arrival-text" aria-hidden="true"><use href="#i-land"/></svg>Arrivals</legend><div id="arrival-runway" class="setup-tile-grid"></div></fieldset>
               <fieldset class="setup-choice-group" aria-describedby="runway-selection-note"><legend><svg class="icon departure-text" aria-hidden="true"><use href="#i-takeoff"/></svg>Departures</legend><div id="departure-runway" class="setup-tile-grid"></div></fieldset>
@@ -614,7 +632,7 @@
             </div>
             <dl class="airport-stats-cycle-values">
               <div><dt id="airport-stats-income-label" title="Income from gate leases and terminal shops. A runway closure can pause these payments.">Income</dt><dd id="airport-stats-cycle-income">—</dd></div>
-              <div><dt title="Recurring maintenance crew wages">Expenses</dt><dd id="airport-stats-cycle-expenses">—</dd></div>
+              <div><dt title="Recurring crew and manager wages">Expenses</dt><dd id="airport-stats-cycle-expenses">—</dd></div>
             </dl>
           </section>
           <div class="airport-stats-reputation-row">
@@ -670,6 +688,10 @@
           <span id="taxi-target-announcement" class="clearance-announcement" role="status"></span>
           <p id="clearance-runway-advisory" class="clearance-runway-advisory" role="status" hidden></p>
           <p id="clearance-ground-timer" class="clearance-ground-timer" hidden></p>
+          <div id="arrival-readouts" class="arrival-readouts" hidden>
+            <span id="arrival-sequence" hidden></span>
+            <span id="arrival-fuel" hidden></span>
+          </div>
           <div id="approach-options" class="approach-options" hidden>
             <label id="approach-runway-row" class="clearance-runway-picker" hidden>
               <span class="approach-heading">Arrival runway</span>
@@ -694,12 +716,15 @@
                 aria-label="Assigned altitude in feet" aria-description="Aircraft maintain this altitude until the final descent.">
               <output id="approach-altitude-value" for="approach-altitude" aria-live="off">2,600 ft</output>
             </div>
-            <div class="approach-vector-row">
-              <button id="approach-vector" type="button" class="secondary-button" aria-pressed="false" aria-describedby="approach-vector-hint" aria-keyshortcuts="G">Assign heading<kbd class="keycap" aria-hidden="true">G</kbd></button>
+          </div>
+          <div id="clearance-actions" class="clearance-actions">
+            <div id="clearance-main" class="clearance-main"></div>
+            <div id="approach-tools" class="approach-tools" hidden>
+              <button id="approach-vector" type="button" class="text-button" aria-label="Assign heading" aria-pressed="false" aria-describedby="approach-vector-hint" aria-keyshortcuts="G" hidden>Heading<kbd class="keycap" aria-hidden="true">G</kbd></button>
+              <span id="approach-diversion"></span>
               <span id="approach-vector-hint" class="approach-hint" role="status" hidden></span>
             </div>
           </div>
-          <div id="clearance-actions" class="clearance-actions"></div>
         </div>
         <div class="traffic-footer">
           <span><strong id="handled-count">0</strong> handled</span>
@@ -803,7 +828,7 @@
             <button type="button" data-incident-rate="off" aria-pressed="false">Off</button><button type="button" data-incident-rate="low" aria-pressed="true">Low</button><button type="button" data-incident-rate="medium" aria-pressed="false">Medium</button><button type="button" data-incident-rate="high" aria-pressed="false">High</button>
           </div>
         </div>
-        <p id="incident-rate-note" class="panel-note">Controls arrival emergencies and takeoff configuration warnings.</p>
+        <p id="incident-rate-note" class="panel-note">Controls airborne emergencies, requests to return to stand, and runway incidents.</p>
         <label class="settings-row cinematic-setting">
           <span>Cinematic aircraft incidents</span>
           <input id="cinematic-aircraft-incidents" type="checkbox" aria-describedby="cinematic-aircraft-incidents-note">
@@ -1022,6 +1047,7 @@
           <div><dt>Gate leases</dt><dd id="finance-forecast-gates"></dd></div>
           <div><dt>Shops</dt><dd id="finance-forecast-shops"></dd></div>
           <div><dt>Crew wages</dt><dd id="finance-forecast-wages"></dd></div>
+          <div class="contract-manager-wage" hidden><dt>Manager wages</dt><dd id="finance-forecast-manager-wage"></dd></div>
         </dl>
         <p class="economy-forecast-assumptions">Excludes movement fees and penalties.</p>
         <p id="finance-forecast-note" class="panel-note" hidden></p>
@@ -1063,6 +1089,7 @@
             <div><dt>Gate leases</dt><dd id="airport-operating-gates"></dd></div>
             <div><dt>Shops</dt><dd id="airport-operating-shops"></dd></div>
             <div><dt>Crew wages</dt><dd id="airport-operating-wages"></dd></div>
+            <div class="contract-manager-wage" hidden><dt>Manager wages</dt><dd id="airport-operating-manager-wage"></dd></div>
           </dl>
           <p class="economy-forecast-assumptions">Excludes movement fees and penalties.</p>
           <p id="airport-operating-note" class="panel-note" hidden></p>
@@ -1100,6 +1127,19 @@
       </section>
     </div>
     <div id="airport-contracts-panel" role="tabpanel" aria-labelledby="airport-contracts-tab" tabindex="0" hidden>
+      <section class="economy-section contract-manager" aria-labelledby="contract-manager-title">
+        <div class="economy-section-heading">
+          <h3 id="contract-manager-title">Contracts manager</h3>
+          <button id="contract-manager-action" class="secondary-button" type="button" aria-describedby="contract-manager-cost contract-manager-note">Hire manager</button>
+        </div>
+        <p>Negotiates leases and renewals at random intervals while the tower runs. Rent can rise or fall.</p>
+        <p id="contract-manager-cost" class="contract-manager-cost"></p>
+        <p id="contract-manager-note" class="panel-note" hidden></p>
+        <details id="contract-manager-activity" class="contract-manager-activity" hidden>
+          <summary>Recent manager activity</summary>
+          <ol id="contract-manager-history" class="finance-transactions"></ol>
+        </details>
+      </section>
       <section class="economy-section" aria-labelledby="airport-contracts-title">
         <div class="economy-section-heading">
           <h3 id="airport-contracts-title" tabindex="-1">Active contracts</h3>
@@ -1226,7 +1266,7 @@
         <li><strong>Tense.</strong> Music by <a href="https://pixabay.com/users/yevhenastafiev-52618283/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=415584">Yevhen Astafiev</a> from <a href="https://pixabay.com/music/build-up-scenes-tense-tense-thriller-415584/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=415584">Pixabay</a></li>
       </ul>
     </section>
-    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.13 (opens in a new tab)">What’s changed in 0.13 <span aria-hidden="true">↗</span></a></p>
+    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.14 (opens in a new tab)">What’s changed in 0.14 <span aria-hidden="true">↗</span></a></p>
     <form method="dialog" class="dialog-footer"><button class="primary-button" type="submit">Done</button></form>
   </dialog>
 
@@ -1248,7 +1288,7 @@
       </ol>
       <p>Aircraft move forward as the hold-short queue clears. Flashing amber guard lights mark runway entries alongside the steady red stop bar. An authorized runway movement switches off the red bar and lights the green path ahead.</p>
       <p>Check the wake advisory before clearing the next departure. Larger aircraft leave a longer wake. A pilot encountering turbulence reports it and reduces the climb rate until clear.</p>
-      <p>Strong winds or a takeoff configuration warning can cause a rejected takeoff. Select the alert to find the aircraft. Once it stops, choose <strong>Vacate runway</strong>, then assign onward taxi or return it to a stand.</p>
+      <p>Strong winds, equipment faults, or a passenger emergency can cause a rejected takeoff. Select the alert to find the aircraft. Once it stops, choose <strong>Vacate runway</strong>, then give it taxi clearance. If the pilot requests a stand, send it there before issuing another departure clearance.</p>
     </div>
     <div class="help-section">
       <h3><svg class="icon arrival-text" aria-hidden="true"><use href="#i-land"/></svg>Arrivals</h3>
@@ -1256,22 +1296,27 @@
       <p>Choose <strong>Direct</strong> to join final, <strong>Base</strong> to approach from the side, or <strong>Downwind</strong> to fly parallel to the runway before turning onto base. <strong>Holding pattern</strong> keeps the aircraft circling until you give it another instruction.</p>
       <p>Press <kbd class="keycap">1</kbd> to assign Direct and clear the aircraft to land. You can also issue landing clearance with <strong>Clear to land</strong> or by clicking the highlighted runway label. A holding aircraft leaves the pattern to join final when cleared. Use <strong>Go around</strong> or press <kbd class="keycap">F</kbd> to send the aircraft around. Once it exits the runway, clear it to taxi to its stand.</p>
       <p>With several arrival runways active, use <strong>Arrival runway</strong> in Traffic to assign a runway, or click an eligible runway label to assign it and clear the aircraft in one step.</p>
+      <p>The first landing clearance starts a sequence for that runway. Check each aircraft’s number in Traffic. Aircraft adjust speed or hold for spacing. Assigned speeds override automatic speed changes. Press <kbd class="keycap">1</kbd> to re-clear an emergency direct and give it priority behind traffic already committed to landing.</p>
+      <p><strong>Fuel</strong> shows estimated airborne endurance. When a pilot reports <strong>Minimum fuel</strong>, avoid further delay. If fuel continues to fall, the pilot can declare a fuel emergency.</p>
       <p>Every arrival has a stand slot. Check the deadline in Traffic and allow time to land and taxi. <strong>Prioritise to schedule</strong> in Advanced gameplay lists flights with the earliest deadlines first, after emergencies.</p>
       <p>Grey aircraft are under another controller, including flights you just handed off. Adjust passing traffic in <strong>Advanced gameplay → Ambient traffic</strong>.</p>
-      <p>When a military exercise is announced, select the alert to locate the restricted area and vector arrivals around it.</p>
+      <p>When a military exercise is announced, select the alert to locate the restricted area and vector aircraft around it. Each controlled aircraft that enters the area costs $5,000 and 18 airport reputation points.</p>
       <p>If weather or another hazard prevents a cleared landing, the pilot reports a missed approach and goes around. The alert shows the reason. You can assign a new heading or approach, then wait until the aircraft has climbed clear of the runway before clearing it to land again.</p>
-      <p>On its third go-around, an arrival diverts to another airfield. Select the diversion alert and choose <strong>Hand off diversion</strong> to transfer it to the next controller.</p>
+      <p>When the radar shows <strong>IFR</strong>, cancel any affected landing or takeoff clearance. You can divert VFR-only aircraft in the air or return those on the ground to a stand and defer their departure until VFR conditions return.</p>
+      <p>Use <strong>Cancel departure</strong> to remove a flight and free its stand. Cancelling costs $1,500 and 6 airport reputation points. VFR-only departures cancelled during IFR conditions receive a waiver.</p>
+      <p>Use <strong>Divert</strong> for an arrival still under tower control, then <strong>Hand off diversion</strong> to transfer it to the next controller. Tower-ordered diversions cost $3,500 and 12 airport reputation points. VFR-only aircraft diverted during IFR weather receive a waiver. An arrival also diverts automatically after its third go-around.</p>
     </div>
     <div class="help-section"><h3>GA touch-and-go training</h3><p>Training flights request one to three touch-and-goes. Clear each pass separately. After each pass the aircraft climbs out and flies another circuit under your control. When practice ends, clear it for a full-stop landing and taxi to its stand. Change this traffic in Advanced gameplay.</p></div>
     <div class="help-section">
       <h3><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg>Emergencies</h3>
-      <p>Select the emergency alert to jump to the most urgent aircraft. Give it priority and land it before the countdown ends. A missed deadline counts as one incursion and the emergency stays marked. Fuel emergencies and flight-control problems can cause a crash if the aircraft is still airborne after the additional countdown. A crash counts as a collision. Set <strong>Aircraft incidents</strong> before starting or in Advanced gameplay.</p>
-      <p>After landing, the emergency aircraft stops on the runway for up to 120 simulated seconds. Fire and medical vehicles respond, then escort it off the runway to a stand. The airport pays for the response and cleanup. Ground delay penalties still apply.</p>
+      <p>Arrivals can declare an emergency during approach, and a departing aircraft can request to return before handoff. Select the emergency alert to jump to the most urgent aircraft. Give it priority and land it before the countdown ends. A missed deadline counts as one incursion and the emergency stays marked. Fuel emergencies and flight-control problems can cause a crash if the aircraft is still airborne after the additional countdown. A crash counts as a collision. Set <strong>Aircraft incidents</strong> before starting or in Advanced gameplay.</p>
+      <p>After landing, the emergency aircraft stops on the runway for up to 120 simulated seconds. Fire and medical vehicles respond, then escort it off the runway to a stand. The airport pays for the response and cleanup. The emergency arrival is exempt from delay fees. Other flights keep their ground deadlines.</p>
       <p>While the runway is occupied, use another runway, hold arrivals, or send an aircraft around. You can still clear an aircraft to land on the occupied runway. A touchdown there while the emergency aircraft is on the runway causes a collision.</p>
+      <p>An aircraft can run past the end of a runway or veer off during takeoff or landing. Both directions close until crews recover the aircraft. Use the runway alert to find it and replan traffic.</p>
     </div>
-    <div class="help-section"><h3>Airport incidents</h3><p>Drone sightings, bird activity, disabled vehicles, and other hazards can halt taxiing, takeoffs, and landings for up to 30 simulated seconds. The radar zooms in on a disabled vehicle and the incident alert shows its location and hold countdown. Use the countdown to plan approaches or assign holding to arriving traffic.</p><p>Debris closes the affected runway until a crew removes it. Open <strong>Operations → Runway debris</strong> and pay to dispatch a cleanup vehicle. Use an open runway while the crew works. Set the frequency or turn airport incidents off in Advanced gameplay.</p></div>
+    <div class="help-section"><h3>Airport incidents</h3><p>Drone sightings, bird activity, disabled vehicles, and other hazards can halt taxiing, takeoffs, and landings for up to 30 simulated seconds. Select <strong>Show on radar</strong> to locate the hazard. The camera also zooms in automatically when a vehicle breaks down. Use the countdown to plan approaches or assign holding to arriving traffic.</p><p>Debris closes the affected runway until a crew removes it. Open <strong>Operations → Runway debris</strong> and pay to dispatch a cleanup vehicle. Use an open runway while the crew works. Set the frequency or turn airport incidents off in Advanced gameplay.</p></div>
     <div class="help-section"><h3>Snow plowing</h3><p>Snow builds up on runways until they close. Open <strong>Operations</strong> to check each runway and pay for plowing. The crew closes one runway at a time for up to 60 simulated seconds. Use open runways or hold arrivals until a runway reopens.</p><p>At a custom airport, build an <strong>Airport operations center</strong> and connect it to the taxiway network to send out plows and debris crews.</p></div>
-    <div class="help-section"><h3>Ground traffic</h3><p>On taxiways, aircraft slow down behind traffic and wait for blocked routes or junctions to clear. They continue automatically once there is room. Use <strong>Return to stand</strong> to send a departure back to a reachable, free stand.</p></div>
+    <div class="help-section"><h3>Ground traffic</h3><p>On taxiways, aircraft slow down behind traffic and wait for blocked routes or junctions to clear. They continue automatically once there is room. A pilot may stop and request a stand for a passenger emergency or an aircraft fault. Select the alert and give the aircraft taxi clearance to a free stand.</p></div>
     <div class="help-section"><h3>Runway incursions</h3><p>When two or more aircraft occupy the same runway at once, an incursion is recorded in Traffic and the radio log. Incursions lower your rating. Handling flights successfully raises it.</p></div>
     <div class="help-section"><h3>Airport finances</h3><p>Completed runway movements earn service fees. Incursions, missed arrival slots, and missed commercial departure deadlines incur charges. Open <strong>Airport</strong> from the footer and use <strong>Finances</strong> to see your balance, forecast, and transactions.</p><p>Use <strong>Manage airport</strong> to invest in shops and staff, and <strong>Airline contracts</strong> to review and negotiate gate leases. Successful movements improve airport reputation, which helps you negotiate higher rent. Incursions and delays lower it.</p><p>Open <strong>Relationship history</strong> on an active lease or select an airline’s score in <strong>Airline bids</strong> to see what changed it.</p></div>
     <div class="help-section"><h3>Runway maintenance</h3><p>Open <strong>Operations → Runway maintenance</strong> to choose a target condition and preview the cost and estimated closure. Larger repairs take longer in simulated time. Choose <strong>Dispatch repair</strong> to send a vehicle. The crew waits for a clear runway, closes both directions while it works, and applies the repair once the vehicle clears the runway. Track the crew and the countdown from the radar.</p></div>

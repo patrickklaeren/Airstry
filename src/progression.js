@@ -5,6 +5,11 @@
   const PAYMENT_INTERVAL = 120;
   const CONTRACT_TERM = 1080;
   const RENEWAL_FEE = 900;
+  const MANAGER_HIRE_FEE = 3000;
+  const MANAGER_WAGE = 425;
+  const MANAGER_NEGOTIATION_INTERVAL = [90, 180];
+  const MANAGER_RENEWAL_WINDOW = 360;
+  const MANAGER_HISTORY_LIMIT = 8;
   const NEGOTIATION_COOLDOWNS = { cancelled: 300, withdrawn: 90, "airline-walked": 150 };
   const MARKETING_COOLDOWN = 300;
   const MARKETING_BUDGET = { min: 1000, max: 150000, step: 1000 };
@@ -16,6 +21,9 @@
   const STAFF_WAGE = 340;
   const DELAY_FEE = 425;
   const INCURSION_FEE = 1800;
+  const DEPARTURE_CANCELLATION_PENALTY = Object.freeze({ fee: 1500, reputation: 6 });
+  const DIVERSION_PENALTY = Object.freeze({ fee: 3500, reputation: 12 });
+  const RESTRICTED_AIRSPACE_PENALTY = Object.freeze({ fee: 5000, reputation: 18 });
   const EMERGENCY_RESPONSE_FEE = 2000;
   const RUNWAY_CLEANUP_FEE = 1250;
   const STARTING_AIRPORT_REPUTATION = 65;
@@ -78,11 +86,12 @@
   const runwayRolesOpen = (roles, maintenance) => roles.length > 0 && roles.every(runways =>
     runways.some(runway => runway.condition > CLOSED_CONDITION && !runwayInMaintenance(runway, maintenance)));
   const activeContractCount = airport => Object.values(airport.airlines).filter(airline => airline.contract).length;
-  const operatingRates = ({ airlines, shops, staff }) => ({
+  const operatingRates = ({ airlines, shops, staff, leaseCapacity, contractManager }) => ({
     paymentInterval: PAYMENT_INTERVAL,
     gateRent: Object.values(airlines).reduce((sum, { contract }) => sum + (contract?.rent ?? 0), 0),
     shopIncome: shops * SHOP_INCOME,
-    staffWage: staff * STAFF_WAGE
+    staffWage: staff * STAFF_WAGE,
+    managerWage: leaseCapacity && contractManager?.hired ? MANAGER_WAGE : 0
   });
   const shopPrice = airport => 6000 + airport.shops * 1600;
   const staffPrice = airport => 3250 + airport.staff * 950;
@@ -106,6 +115,19 @@
     return { time, budget: validMarketingBudget(budget) ? budget : 0, local, publicResponse,
       airportChange: clamp(number(airportChange), -6, 6),
       airlineChange: clamp(number(airlineChange), -4, 4), affectedAirlines: count(affectedAirlines) };
+  }
+
+  function savedContractReports(entries, elapsed) {
+    if (!Array.isArray(entries)) return [];
+    return entries.filter(entry => Number.isFinite(entry?.time) && entry.time >= 0 && entry.time <= elapsed
+      && typeof entry.airline === "string" && entry.airline.trim()
+      && ["signed", "renewed", "declined"].includes(entry.outcome))
+      .slice(-MANAGER_HISTORY_LIMIT)
+      .map(({ time, airline, outcome, rent, previousRent, fee, effectiveAt }) => ({
+        time, airline: airline.trim().slice(0, 80), outcome,
+        ...(outcome === "declined" ? {} : { rent: count(rent), previousRent: count(previousRent),
+          fee: count(fee), effectiveAt: Math.max(time, number(effectiveAt, time)) })
+      }));
   }
 
   function marketingCooldown(airport) {
@@ -445,6 +467,12 @@
 
     static get startingAirportReputation() { return STARTING_AIRPORT_REPUTATION; }
 
+    static get departureCancellationPenalty() { return DEPARTURE_CANCELLATION_PENALTY; }
+
+    static get diversionPenalty() { return DIVERSION_PENALTY; }
+
+    static get restrictedAirspacePenalty() { return RESTRICTED_AIRSPACE_PENALTY; }
+
     static preserveSavedCheatLock(profile, saved) {
       if (saved?.cheatsUsed !== true) return;
       profile.cheatsUsed = true;
@@ -598,9 +626,17 @@
         return [key, data];
       }));
       const passengerReviews = savedPassengerReviews(saved?.passengerReviews, elapsed);
+      const savedManager = record(saved?.contractManager);
+      const hired = savedManager.hired === true;
+      const nextAttemptAt = hired && leaseCapacity
+        ? Number.isFinite(savedManager.nextAttemptAt)
+          ? clamp(savedManager.nextAttemptAt, elapsed, elapsed + MANAGER_NEGOTIATION_INTERVAL[1])
+          : this.#nextManagedNegotiation(elapsed)
+        : null;
       const data = {
         icao, name, elapsed, leaseCapacity, maxShops, maxStaff, runways, capacity,
         passengerReviews,
+        contractManager: { hired, nextAttemptAt, history: savedContractReports(savedManager.history, elapsed) },
         marketingCampaign: savedMarketingCampaign(saved?.marketingCampaign, elapsed),
         nextPassengerReviewAt: Number.isFinite(saved?.nextPassengerReviewAt) && saved.nextPassengerReviewAt >= elapsed
           ? saved.nextPassengerReviewAt
@@ -701,8 +737,14 @@
       if (!airport) return null;
       const { name, elapsed, reputation, shops, staff, leaseCapacity, maxShops, maxStaff } = airport;
       const airlines = Object.values(airport.airlines);
+      const manager = airport.contractManager;
       return {
         icao, name, elapsed, reputation, shops, staff, leaseCapacity, maxShops, maxStaff,
+        contractManager: {
+          hired: manager?.hired === true, hireFee: MANAGER_HIRE_FEE, wage: MANAGER_WAGE,
+          nextAttemptIn: Number.isFinite(manager?.nextAttemptAt) ? Math.max(0, manager.nextAttemptAt - elapsed) : null,
+          history: (manager?.history ?? []).map(report => ({ ...report })).reverse()
+        },
         capacity: airport.capacity ? { ...airport.capacity } : null,
         marketing: { latest: airport.marketingCampaign ? { ...airport.marketingCampaign } : null,
           cooldownRemaining: marketingCooldown(airport) },
@@ -772,7 +814,8 @@
         for (const { contract } of airlines) {
           if (contract) nextPayment = Math.min(nextPayment, contract.nextRentAt, contract.expiresAt);
         }
-        const next = Math.min(until, nextPayment, airport.nextPassengerReviewAt);
+        const nextNegotiation = airport.contractManager?.nextAttemptAt ?? Infinity;
+        const next = Math.min(until, nextPayment, airport.nextPassengerReviewAt, nextNegotiation);
         const interval = Math.max(0, next - airport.elapsed);
         airport.elapsed = next;
         this.profile.elapsed += interval;
@@ -786,7 +829,18 @@
           airport.nextPassengerReviewAt = nextPassengerReview(airport.elapsed, PASSENGER_REVIEW_INTERVAL);
           changed = true;
         }
+        if (next === nextNegotiation) {
+          airport.contractManager.nextAttemptAt = this.#nextManagedNegotiation(next);
+          this.#expireNegotiationCooldowns(airport, airlines);
+          this.#negotiateManagedLease(airport, airlines);
+          changed = true;
+        }
       }
+      if (this.#expireNegotiationCooldowns(airport, airlines) || changed || this.profile.elapsed - this.lastSavedAt >= 15) this.save();
+    }
+
+    #expireNegotiationCooldowns(airport, airlines) {
+      let changed = false;
       for (const airline of airlines) {
         if (!airline.cooldownUntil || airline.cooldownUntil > airport.elapsed) continue;
         airline.cooldownUntil = 0;
@@ -794,7 +848,7 @@
         if (latestOffer(airline)?.status === "walked") airline.negotiation = null;
         changed = true;
       }
-      if (changed || this.profile.elapsed - this.lastSavedAt >= 15) this.save();
+      return changed;
     }
 
     settleAirport(airport, operational, airlines) {
@@ -807,6 +861,10 @@
         }
         if (airport.staff) {
           this.post(airport.icao, -airport.staff * STAFF_WAGE, "wages", "Maintenance crew wages");
+          changed = true;
+        }
+        if (airport.leaseCapacity && airport.contractManager?.hired) {
+          this.post(airport.icao, -MANAGER_WAGE, "contract-manager-wages", "Contracts manager wages");
           changed = true;
         }
       }
@@ -880,6 +938,26 @@
         if (flight?.kind === "commercial" && flight.airlineCode) affected.add(flight.airlineCode);
       }
       for (const prefix of affected) this.changeReputation(airport, prefix, -20, reason);
+      this.save();
+    }
+
+    recordDepartureCancellation(icao, flight) {
+      this.#recordTowerPenalty(icao, flight, DEPARTURE_CANCELLATION_PENALTY, "departure-cancellation", "Departure cancellation");
+    }
+
+    recordDiversion(icao, flight) {
+      this.#recordTowerPenalty(icao, flight, DIVERSION_PENALTY, "diversion", "Diversion penalty");
+    }
+
+    recordRestrictedAirspace(icao, flight) {
+      this.#recordTowerPenalty(icao, flight, RESTRICTED_AIRSPACE_PENALTY, "restricted-airspace", "Military airspace violation");
+    }
+
+    #recordTowerPenalty(icao, flight, { fee, reputation }, kind, label) {
+      const airport = this.airportState(icao);
+      if (!airport || !flight) return;
+      airport.reputation = Math.max(0, airport.reputation - reputation);
+      this.post(airport.icao, -fee, kind, `${label} · ${flight.callsign || "Flight"}`);
       this.save();
     }
 
@@ -985,6 +1063,77 @@
       airport.staff++;
       this.save();
       return success("Maintenance crew hired.");
+    }
+
+    setContractManager(icao, hired) {
+      const airport = this.airportState(icao);
+      if (!airport || typeof hired !== "boolean") return failure("Contracts manager unavailable.");
+      const manager = airport.contractManager ??= { hired: false, nextAttemptAt: null, history: [] };
+      if (manager.hired === hired) return failure(hired ? "A contracts manager is already hired." : "No contracts manager is hired.");
+      if (hired) {
+        if (!airport.leaseCapacity) return failure("There are no commercial lease slots at this airport.");
+        if (this.profile.balance < MANAGER_HIRE_FEE) return failure("Insufficient balance to hire a contracts manager.");
+        this.post(airport.icao, -MANAGER_HIRE_FEE, "contract-manager-hire", "Contracts manager hiring cost");
+      }
+      manager.hired = hired;
+      manager.nextAttemptAt = hired ? this.#nextManagedNegotiation(airport.elapsed) : null;
+      this.save();
+      return success(hired ? "Contracts manager hired." : "Contracts manager dismissed.");
+    }
+
+    #nextManagedNegotiation(elapsed) {
+      const [minimum, maximum] = MANAGER_NEGOTIATION_INTERVAL;
+      return elapsed + Math.round(minimum + this.random() * (maximum - minimum));
+    }
+
+    #negotiateManagedLease(airport, airlines) {
+      const renewals = [];
+      const openings = [];
+      const balance = this.profile.balance;
+      for (const airline of airlines) {
+        if (airline.negotiation || (airline.contract && airline.contract.expiresAt - airport.elapsed > MANAGER_RENEWAL_WINDOW)) continue;
+        const canNegotiate = kind => balance >= (kind === "renew" ? RENEWAL_FEE : airline.signingFee)
+          && !leaseProblem(airport, airline, kind, balance);
+        if (airline.contract) {
+          if (canNegotiate("renew")) renewals.push({ airline, kind: "renew" });
+        } else if (airline.status === "expired") {
+          if (canNegotiate("renew")) openings.push({ airline, kind: "renew" });
+        } else if (canNegotiate("bid")) openings.push({ airline, kind: "bid" });
+      }
+      renewals.sort((a, b) => a.airline.contract.expiresAt - b.airline.contract.expiresAt);
+      const target = renewals[0] ?? (openings.length ? openings[Math.min(openings.length - 1, Math.floor(this.random() * openings.length))] : null);
+      if (!target) return;
+
+      const { airline, kind } = target;
+      const percent = this.#managedRentOffer(airport, airline);
+      const report = { time: airport.elapsed, airline: airline.name, outcome: "declined" };
+      if (percent === null) {
+        startCooldown(airport, airline, "airline-walked");
+      } else {
+        const terms = leaseQuote(airline, percent, kind);
+        Object.assign(report, { outcome: kind === "renew" ? "renewed" : "signed", rent: terms.rent,
+          previousRent: airline.contract?.rent ?? 0, fee: terms.fee,
+          effectiveAt: airline.contract?.expiresAt ?? airport.elapsed });
+        this.#signLease(airport, airline, kind, terms, true);
+        recordCareerAirport(this.profile.career, airport.icao, airport);
+      }
+      const { history } = airport.contractManager;
+      history.push(report);
+      if (history.length > MANAGER_HISTORY_LIMIT) history.shift();
+    }
+
+    #managedRentOffer(airport, airline) {
+      const negotiation = { ...marketTerms(airport, airline), history: [] };
+      const { initialOfferPercent, maxOfferPercent, maxRounds } = negotiation;
+      const ambition = initialOfferPercent + Math.round(this.random() * (maxOfferPercent - initialOfferPercent + 12));
+      for (let round = 1; round <= maxRounds; round++) {
+        const ask = clamp(ambition - (round - 1) * 2, BID_MINIMUM, BID_MAXIMUM);
+        const offer = negotiationOffer(negotiation, ask, round);
+        if (round > 1 && offer.status !== "agreement" && this.random() < walkAwayRisk(airport, negotiation, offer)) return null;
+        if (offer.status !== "counter" || this.random() < 0.33) return offer.airlinePercent;
+        negotiation.history.push(offer);
+      }
+      return null;
     }
 
     quoteMarketingCampaign(icao, budget) {
@@ -1111,9 +1260,16 @@
       const problem = leaseProblem(airport, airline, kind, this.profile.balance);
       if (problem) return failure(problem);
 
+      const airportImpact = this.#signLease(airport, airline, kind, { rent, fee });
+      this.save();
+      return { ...success(kind === "renew" ? `Renewal signed with ${airline.name}.` : `Lease signed with ${airline.name}.`), airportImpact };
+    }
+
+    #signLease(airport, airline, kind, { rent, fee }, delegated = false) {
       const renewal = kind === "renew";
-      this.post(icao, -fee, renewal ? "contract-renewal" : "contract-signing",
-        `${airline.name} contract ${renewal ? "renewal" : "signing"}`);
+      const note = `${airline.name} contract ${renewal ? "renewal" : "signing"}`;
+      this.post(airport.icao, -fee, renewal ? "contract-renewal" : "contract-signing",
+        delegated ? `${note} · Contracts manager` : note);
       if (airline.contract) {
         airline.contract.renewal = { rent, expiresAt: airline.contract.expiresAt + CONTRACT_TERM };
       } else {
@@ -1126,8 +1282,7 @@
       airline.negotiation = null;
       const airportImpact = leaseReputationImpact(airport, airline);
       airport.reputation += airportImpact;
-      this.save();
-      return { ...success(renewal ? `Renewal signed with ${airline.name}.` : `Lease signed with ${airline.name}.`), airportImpact };
+      return airportImpact;
     }
 
     withdrawBid(icao, key) {

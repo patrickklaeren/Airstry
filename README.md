@@ -19,7 +19,7 @@
 
 ## Play
 
-Open [`src/index.html`](src/index.html) in a recent browser. Start a custom airport from a blank site or take over a real-world airport. The main menu’s **What’s changed** link opens the [Airstry 0.13 release notes](src/whats-changed.html#version-0-13).
+Open [`src/index.html`](src/index.html) in a recent browser. Start a custom airport from a blank site or take over a real-world airport. The main menu’s **What’s changed** link opens the [Airstry 0.14 release notes](src/whats-changed.html#version-0-14).
 
 ### Build an airport
 
@@ -33,7 +33,7 @@ Custom airfields have a generated street map with fictional settlements and road
 
 Connect a terminal to a gate with a **jet bridge**, or link two terminals with a **ground walkway** or **suspended walkway**. Build small, medium, or large parking lots to add parking spaces. Terminals and parking increase passenger capacity, which improves airline relationships and raises rent on new or renewed leases. See the breakdown under **Airport → Manage airport**.
 
-**Build** pauses a running custom tower and opens construction tools on the same radar at the current pan and zoom. **Finish building** resumes traffic if the layout is unchanged. Applying a layout change starts fresh traffic and carries over your finances. Custom airports show terminals with skylights and glazed façades alongside tapered control towers with octagonal cabs.
+**Build** pauses a running custom tower and opens construction tools on the same radar at the current pan and zoom. **Finish building** applies your edits and resumes the same traffic, clearances, and finances. Wait until aircraft and service vehicles clear before removing pavement or stands they are using. Custom airports show terminals with skylights and glazed façades alongside tapered control towers with octagonal cabs.
 
 [![A custom airfield under construction with terminals, parking lots, and ground and suspended walkways](src/assets/releases/0.9/passenger-facilities.png)](src/assets/releases/0.9/passenger-facilities.png)
 
@@ -49,14 +49,16 @@ The interactive tutorial uses your live tower and highlights the controls as you
 
 ### Work the tower
 
-- **Departures** start at a stand. Clear pushback, then click a highlighted taxiway label or waypoint on the radar to taxi there and hold. Click a highlighted departure runway label to taxi to its holding point, then issue takeoff clearance. Aircraft turn progressively, yield at taxiway junctions, and move forward in the hold-short queue as space opens. Red stop bars mark runway entries, flanked by flashing amber guard lights. Space out takeoffs to avoid wake turbulence and a reduced climb rate. The wake advisory accounts for the class of both aircraft. Hand off a departure within 30 simulated seconds of liftoff to avoid a delay fee. It remains on radar briefly as background traffic.
-- **Standard arrivals** enter from all directions and receive a stand slot on first contact. Select an aircraft and choose **Assign heading** or press **G** to vector it. Assign a speed, altitude, and approach as needed, then clear it to land and taxi to a stand. Aircraft change altitude gradually and go around if they are too high to land. Aircraft bank into turns and divert after a third go-around. Hand a diversion off to the next controller.
+- **Departures** usually start at a stand. Each tower session opens with a small number of departures, sometimes with one ready to taxi or holding short. The first arrival calls in after 30–60 simulated seconds. Clear pushback, then click a highlighted taxiway label or waypoint on the radar to taxi there and hold. Click a highlighted departure runway label to taxi to its holding point, then issue takeoff clearance. Aircraft turn progressively, yield at taxiway junctions, and move forward in the hold-short queue as space opens. Red stop bars mark runway entries, flanked by flashing amber guard lights. Space out takeoffs to avoid wake turbulence and a reduced climb rate. The wake advisory accounts for the class of both aircraft. Hand off a departure within 30 simulated seconds of liftoff to avoid a delay fee. It remains on radar briefly as background traffic.
+- **Standard arrivals** enter from all directions and receive a stand slot on first contact. Select an aircraft and choose **Heading** or press **G** to vector it. Assign an altitude and approach as needed, then clear it to land and taxi to a stand. The first landing clearance starts a sequence for that runway. Subsequent arrivals assigned to an approach join in instruction order. They adjust speed or hold for spacing, while a manual speed, heading, or hold takes precedence. Aircraft change altitude gradually and go around if they are too high to land. Aircraft bank into turns and divert after a third go-around. Hand a diversion off to the next controller.
+- **Arrival fuel** starts at 70–85 minutes of endurance, including a conservative 45-minute reserve benchmark based on [U.S. IFR fuel requirements](https://www.ecfr.gov/current/title-14/chapter-I/subchapter-F/part-91/subpart-B/section-91.167) and [domestic airline fuel requirements](https://www.ecfr.gov/current/title-14/chapter-I/subchapter-G/part-121/subpart-U/section-121.639). Aircraft use four minutes of fuel per simulated minute in the air. A minimum-fuel advisory comes before a fuel emergency, and fuel exhaustion causes a crash.
 - **GA training** flights request one to three touch-and-goes. Clear each pass separately. The pilot stays in your circuit and requests a full-stop landing after the last pass.
 - **Traffic** includes general aviation and commercial flights, from piston singles and twins to turboprops and widebody jets. Radar silhouettes distinguish aircraft families. Weather, runway condition, and traffic separation affect how smoothly flights can operate.
-- **Aircraft incidents** include random arrival emergencies and takeoff configuration warnings. Emergency arrivals are exempt from arrival delay fees. Overdue emergencies stay marked on the radar, and an unresolved fuel or flight-control emergency can end in a crash. Emergency landings occupy the runway while response crews attend and escort the aircraft. After a rejected takeoff, clear the pilot to vacate using the farthest available exit in their takeoff direction.
-- **Airport incidents** such as drone sightings and bird activity can suspend movements for up to 30 simulated seconds. The radar focuses on disabled vehicles and the incident alert gives their location and hold countdown. A debris report closes the affected runway until a paid cleanup vehicle collects the debris and exits.
+- **Aircraft incidents** include emergencies during approach, priority returns after takeoff, and stand requests for passenger emergencies or faults. After a rejected takeoff, clear the pilot to vacate before issuing onward taxi instructions. Overruns and veer-offs close the runway while recovery crews tow the aircraft clear. Emergency arrivals are exempt from delay fees, and unresolved fuel or flight-control emergencies can end in a crash.
+- **Airport incidents** such as drone sightings, bird activity, and disabled vehicles can suspend movements for up to 30 simulated seconds. The alert gives the location and countdown. Select **Show on radar** to find the hazard. A debris report closes the affected runway until a paid cleanup vehicle collects the debris and exits.
 - **Military exercises** temporarily restrict part of the airspace away from the airport. Select the exercise alert to locate it on radar and vector traffic around the marked area. Set background flight density in **Settings → Advanced gameplay → Ambient traffic**.
 - **Winter operations** include snow buildup that can close a runway. Track snow levels and order plowing in **Operations**. The crew clears one runway at a time.
+- **Evening operations** switch on runway, taxiway, apron, and aircraft lights from **18:00 to 06:00** local tower time. A green and white beacon marks the airport, and taxiing aircraft cast a beam ahead of the nose.
 
 ### Sound options
 
@@ -73,6 +75,8 @@ Enter a code in **Settings → Cheat code** while running a tower. Codes can be 
 | `motherlode` | Adds $50,000 to the airport balance. |
 | `7700` | Spawns an aircraft declaring a random emergency and requesting a priority landing. |
 | `standstill` | Starts a random airport incident. Repeated movement holds extend the time remaining. |
+| `day` | Sets the tower clock to 12:00 local. |
+| `night` | Sets the tower clock to 22:00 local. |
 | `dev1` | Puts two aircraft on opposing headings at the same altitude. Vector one to avoid a collision, or let them collide and inspect the replay. |
 | `dev2` | Loads heavy traffic with inbound aircraft and departures at available stands. |
 | `dev3` | Places one departure on the runway, lined up and waiting for takeoff clearance. |
@@ -101,11 +105,15 @@ The `dev` scenarios replace the current tower traffic at your airport. Settings 
 
 Takeoffs and landings earn fees. Incursions and flight delays cost money and can hurt airport reputation. Gate leases provide recurring rent, and airlines consider their relationship with your airport when negotiating or renewing a contract. A real-world assignment begins with **$25,000**. At a custom airport, construction and operations draw from one balance.
 
+Cancelling a departure at its stand costs **$1,500** and **6 airport reputation points**. A diversion penalty costs **$3,500** and **12 airport reputation points**. VFR-only aircraft cancelled or diverted during IFR conditions are exempt. A military airspace violation costs **$5,000** and **18 airport reputation points**. These penalties appear in Finances.
+
 The **Airport** sidebar shows your balance, active airline contracts, and recurring income and expenses. Open **Airport** in the footer for **Finances**, **Manage airport**, and **Airline contracts**, where you can review leases and browse bids. Open **Profile → Achievements** to see your milestones.
 
 The **Reviews** panel collects fictional passenger feedback about the airport. Reviews appear every few simulated minutes and can point to improvements like adding shops or keeping delays down.
 
 Open **Relationship history** on a contract or select an airline’s relationship score in **Airline bids** to see which flights and other events changed its score. The contracts tab shows each airline’s relationship score and mood and suggests ways to improve it. During negotiations, you can fill the offer field with the airline’s latest counteroffer plus 10 percentage points, up to the offer limit.
+
+Hire a **Contracts manager** under **Airport → Airline contracts** for **$3,000** plus **$425 every two simulated minutes**. The manager negotiates at irregular intervals during play, pursuing renewals and new leases. Airlines can walk away or sign at a higher or lower rent. Signed renewals change rent when the current lease ends. The contracts tab shows recent outcomes, and you can still negotiate directly or dismiss the manager.
 
 Start a **Marketing campaign** from **Airport → Manage airport** and set a budget from **$1,000 to $150,000**. A bigger budget improves your odds of a positive reception, though any campaign can backfire. The cost appears in Finances. The newspaper shows how the local area and the wider public reacted and how their response affected airport reputation and airline relationships. Wait five minutes of tower time before launching another campaign.
 

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#00a8ff">
-  <meta name="description" content="See what changed in Airstry 0.13. Aircraft roll through gentle taxiway bends, live tower traffic survives construction edits, and custom control towers draw above the pavement.">
-  <title>What’s changed in Airstry 0.13</title>
+  <meta name="description" content="See what changed in Airstry 0.14. Sequence arrivals, manage fuel and runway incidents, operate at night, and hire a contracts manager.">
+  <title>What’s changed in Airstry 0.14</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="stylesheet" href="styles.css">
   <script>
@@ -25,48 +25,97 @@
   </header>
 
   <main class="release-shell">
-    <header class="release-hero" id="version-0-13">
+    <header class="release-hero" id="version-0-14">
       <div>
-        <p class="release-version">Version 0.13</p>
+        <p class="release-version">Version 0.14</p>
         <h1>What’s changed</h1>
-        <p class="release-intro">Watch aircraft roll through gentle taxiway bends and extend your custom airport while keeping the same tower session.</p>
+        <p class="release-intro">Sequence arrivals, respond to runway incidents, and work the tower after dark. Hire a contracts manager to handle airline negotiations while you run the airport.</p>
       </div>
       <figure class="release-figure">
-        <a href="assets/releases/0.13/taxiway-turn.png" aria-label="View the Frankfurt taxiway screenshot at full size">
-          <img src="assets/releases/0.13/taxiway-turn.png" width="1440" height="900" alt="An A320 following a curved taxi route in the night radar view at Frankfurt">
+        <a href="assets/releases/0.14/heathrow-night.png" aria-label="View the Heathrow night operations screenshot at full size">
+          <img src="assets/releases/0.14/heathrow-night.png" width="1440" height="900" alt="Heathrow radar at night with illuminated runways and taxiways, a green beacon on the terminal roof, and aircraft navigation lights">
         </a>
-        <figcaption>An A320 follows the curve at Frankfurt while taxiing to runway 07C.</figcaption>
+        <figcaption>Heathrow’s ramps, taxiways, and runways light up after dusk.</figcaption>
       </figure>
     </header>
 
     <div class="release-layout">
-      <nav class="release-nav" aria-label="On this page">
-        <a href="#taxiway-turns-0-13">Taxiway turns</a>
-        <a href="#live-construction-0-13">Live construction</a>
-        <a href="#custom-towers-0-13">Custom control towers</a>
-        <a href="#version-0-12">Version 0.12</a>
-        <a href="#flight-control-0-12">Flight control</a>
-        <a href="#airspace-0-12">Airspace and handoffs</a>
-        <a href="#airline-marketing-0-12">Airline contracts and marketing</a>
-        <a href="#tower-performance-0-12">Radar and radio performance</a>
-        <a href="#version-0-11">Version 0.11</a>
-        <a href="#timed-runway-repairs">Runway repair crews</a>
-        <a href="#radar-scale">Closer airport map</a>
-        <a href="#animation-controls">Animation controls</a>
-        <a href="#test-scenarios">Test scenarios</a>
-        <a href="#version-0-10">Version 0.10</a>
-        <a href="#version-0-9">Version 0.9</a>
-        <a href="#version-0-8">Version 0.8</a>
-        <a href="#version-0-7">Version 0.7</a>
-        <a href="#version-0-6">Version 0.6</a>
-        <a href="#version-0-5">Version 0.5</a>
-        <a href="#version-0-4">Version 0.4</a>
-        <a href="#version-0-3">Version 0.3</a>
-        <a href="#version-0-2">Version 0.2</a>
-        <a href="#version-0-1">Version 0.1</a>
+      <nav class="release-nav" aria-label="Latest release highlights">
+        <a href="#arrivals-0-14">Arrival sequencing and fuel</a>
+        <a href="#weather-0-14">Weather and clearances</a>
+        <a href="#incidents-0-14">Incidents and recovery</a>
+        <a href="#radar-0-14">Night operations and radar</a>
+        <a href="#contracts-0-14">Contracts manager</a>
       </nav>
 
       <article class="release-notes" aria-label="Airstry release notes">
+        <section id="arrivals-0-14" aria-labelledby="arrivals-0-14-title">
+          <h2 id="arrivals-0-14-title">Sequence arrivals and watch their fuel</h2>
+          <ul>
+            <li>The first landing clearance starts a sequence for that runway. Subsequent arrivals assigned to the runway join in instruction order and adjust speed or hold to maintain spacing. Manual speed, heading, and holding instructions take precedence. Re-clear an emergency direct to give it priority behind traffic already committed to landing.</li>
+            <li>Arrivals have finite endurance. The clearance panel shows fuel remaining, and pilots report minimum fuel before declaring a fuel emergency. An aircraft that runs out of fuel crashes.</li>
+            <li>Any arrival can declare an emergency, including aircraft already in sequence. A departure may request a priority return after liftoff. Use <strong>Hand off to departure</strong> for routine airborne departures.</li>
+            <li>New sessions open with a small, varied mix of departures at stands, ready to taxi, or holding short. The first arrival gives you 30–60 simulated seconds to get settled.</li>
+          </ul>
+        </section>
+
+        <section id="weather-0-14" aria-labelledby="weather-0-14-title">
+          <h2 id="weather-0-14-title">Make clearance decisions with live weather</h2>
+          <ul>
+            <li>The radar shows VFR or IFR alongside current conditions, wind, and visibility. Windsocks show wind direction and strength on the airfield.</li>
+            <li>During IFR conditions, cancel an affected VFR clearance, divert a VFR-only arrival, or return a departure to stand and defer it. VFR-only cancellations at the stand and diversions during IFR conditions receive a penalty waiver.</li>
+            <li>The standard penalty for cancelling a departure at its stand is $1,500 and 6 reputation points. A tower-ordered diversion costs $3,500 and 12 points. Entering a military exercise zone costs $5,000 and 18 points per aircraft.</li>
+          </ul>
+        </section>
+
+        <section id="incidents-0-14" aria-labelledby="incidents-0-14-title">
+          <h2 id="incidents-0-14-title">Respond to incidents on and around the airfield</h2>
+          <ul>
+            <li>Aircraft can overrun or veer off during takeoff or landing. Both runway directions close while emergency services respond and tow the aircraft clear.</li>
+            <li>Passenger emergencies and aircraft faults can interrupt taxiing or cause a rejected takeoff. Select the alert and clear the aircraft back to a stand. When it stops on a runway after rejecting takeoff, clear it to vacate first.</li>
+            <li>Bird flocks, drones, and disabled vehicles have visible radar markers. Movement hold alerts name the location and offer <strong>Show on radar</strong>.</li>
+          </ul>
+          <figure class="release-figure">
+            <a href="assets/releases/0.14/bird-activity.png" aria-label="View the bird activity screenshot at full size">
+              <img src="assets/releases/0.14/bird-activity.png" width="1440" height="900" loading="lazy" alt="Bird flock marked on final approach to runway 27R at Heathrow, with the remaining movement hold time shown in the alert">
+            </a>
+            <figcaption>Bird activity on final to 27R puts movements on hold.</figcaption>
+          </figure>
+        </section>
+
+        <section id="radar-0-14" aria-labelledby="radar-0-14-title">
+          <h2 id="radar-0-14-title">Work after dark and keep your radar view</h2>
+          <ul>
+            <li>Runway, taxiway, and apron lights and an airport identification beacon switch on from 18:00 to 06:00 local tower time. Aircraft models are 12% larger and have visible navigation lights, beacons, and forward beams. Use the <code>day</code> or <code>night</code> cheat to set the clock to noon or 22:00.</li>
+            <li>The arrival panel groups clearances and shows approach controls in a smaller space. Click blank radar space to deselect the aircraft, then click a runway label to toggle its arrival and departure roles.</li>
+            <li>The radar holds its view when traffic filters change, when an aircraft is handed off, and when routine traffic moves away. Selecting an offscreen or edge-of-screen aircraft pans to it once.</li>
+            <li>Click the same toolbar icon again to close its dialog.</li>
+          </ul>
+        </section>
+
+        <section id="contracts-0-14" aria-labelledby="contracts-0-14-title">
+          <h2 id="contracts-0-14-title">Delegate airline negotiations</h2>
+          <p>Open <strong>Airport → Airline contracts</strong> to hire a contracts manager for $3,000 plus $425 every two simulated minutes. The manager makes offers and pursues renewals periodically. Airlines can decline or sign at a higher or lower rent. Review outcomes in <strong>Recent manager activity</strong> and see fees and wages in <strong>Finances</strong>.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.14/contracts-manager.png" aria-label="View the contracts manager screenshot at full size">
+              <img src="assets/releases/0.14/contracts-manager.png" width="1440" height="900" loading="lazy" alt="Airline contracts tab showing a manager’s wages, countdown to the next review, and a new United lease">
+            </a>
+            <figcaption>The contracts manager reports each negotiation outcome alongside active leases.</figcaption>
+          </figure>
+        </section>
+
+        <section id="version-0-13" aria-labelledby="taxiway-release-title">
+          <p class="release-version">Version 0.13</p>
+          <h2 id="taxiway-release-title">Gentle taxiway turns and live construction</h2>
+          <p>Watch aircraft roll through gentle taxiway bends and extend your custom airport while keeping the same tower session.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.13/taxiway-turn.png" aria-label="View the Frankfurt taxiway screenshot at full size">
+              <img src="assets/releases/0.13/taxiway-turn.png" width="1440" height="900" loading="lazy" alt="An A320 following a curved taxi route in the night radar view at Frankfurt">
+            </a>
+            <figcaption>An A320 follows the curve at Frankfurt while taxiing to runway 07C.</figcaption>
+          </figure>
+        </section>
+
         <section id="taxiway-turns-0-13" aria-labelledby="taxiway-turns-0-13-title">
           <h2 id="taxiway-turns-0-13-title">Roll through gentle taxiway bends</h2>
           <p>Aircraft slow into gentle bends and roll through a curve with the nose following the path. At sharp corners or where space is limited, they slow to a stop, turn, and then roll forward along the next taxiway. If you hold an aircraft mid-turn, it stops in place. Resume taxiing to continue through the bend.</p>
