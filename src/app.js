@@ -303,7 +303,7 @@
       return { top: area.top, left: area.left, right: width - area.right, bottom: height - area.bottom };
     }
     const sidebar = controls["tower-sidebar"];
-    const tools = controls["tower-operations"];
+    const tools = controls["tower-operations"].getBoundingClientRect();
     const top = Math.ceil(Math.max(masthead.getBoundingClientRect().bottom + 18,
       controls["radar-readouts"].getBoundingClientRect().bottom + 6));
     if (width <= 760) {
@@ -312,12 +312,17 @@
         ? Math.ceil(guide.getBoundingClientRect().bottom + 6) : 0;
       const incidentBottom = controls["airport-incident-detail"].hidden ? 0
         : Math.ceil(controls["tutorial-overlay"].getBoundingClientRect().bottom + 6);
-      const lowerOverlay = getComputedStyle(sidebar).visibility === "hidden"
-        ? controls["radio-log"] : sidebar;
+      const overviewVisible = getComputedStyle(sidebar).visibility !== "hidden";
+      const lowerOverlay = overviewVisible ? controls["airport-stats-panel"] : controls["radio-log"];
       const bottom = height - lowerOverlay.getBoundingClientRect().top + 8;
-      return { top: Math.max(guideBottom, incidentBottom, Math.min(top, height * 0.38)), right: 12, bottom, left: 12 };
+      const clearance = controls["clearance-panel"];
+      const clearanceTop = overviewVisible && !clearance.hidden ? clearance.getBoundingClientRect().top - 8 : undefined;
+      return {
+        top: Math.max(guideBottom, incidentBottom, Math.min(top, height * 0.38)),
+        right: width - tools.right + 12, bottom, left: tools.left + 12, clearanceTop
+      };
     }
-    return { top, right: width - sidebar.getBoundingClientRect().left + 24, bottom: height - tools.getBoundingClientRect().top + 14, left: 27 };
+    return { top, right: width - sidebar.getBoundingClientRect().left + 24, bottom: height - tools.top + 14, left: tools.left + 27 };
   }
 
   function renderMenuMap(delta = 0) {
@@ -805,7 +810,7 @@
     flightStrips.clear();
     controls["flight-list"].replaceChildren();
     controls["traffic-panel"].open = !narrow;
-    controls["airport-stats-panel"].open = window.innerWidth > 760 || window.innerHeight > 460;
+    controls["airport-stats-panel"].open = !narrow;
     controls["passenger-reviews-panel"].open = false;
     mountAirportControls(airport);
     controls["operations-tool"].open = false;
@@ -2597,7 +2602,8 @@
   function focusAirportIncident(incident) {
     if (window.innerWidth <= 760) {
       const overlayBottom = controls["tutorial-overlay"].getBoundingClientRect().bottom;
-      const sidebarTop = controls["tower-sidebar"].getBoundingClientRect().top;
+      const clearance = controls["clearance-panel"];
+      const sidebarTop = (clearance.hidden ? controls["airport-stats-panel"] : clearance).getBoundingClientRect().top;
       if (sidebarTop - overlayBottom < 90) {
         controls["traffic-panel"].open = false;
         controls["airport-stats-panel"].open = false;

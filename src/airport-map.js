@@ -649,9 +649,11 @@
     advanceCamera(focus, point, zoom, delta, reducedMotion) {
       const { x: centerOffsetX, y: centerOffsetY } = unprojectDirection(
         this.width / 2 - this.screenCenter.x, this.height / 2 - this.screenCenter.y);
+      const { left, top, right, bottom } = this.usableArea;
+      const focusOffset = unprojectDirection((this.width - left - right) / 2, (this.height - top - bottom) / 2);
       const targetScale = this.layoutFitScale * zoom;
-      const targetX = point.x + centerOffsetX / targetScale;
-      const targetY = point.y + centerOffsetY / targetScale;
+      const targetX = point.x + focusOffset.x / targetScale;
+      const targetY = point.y + focusOffset.y / targetScale;
       if (focus.travel) {
         focus.travel.elapsed += delta;
       } else {
@@ -1073,20 +1075,28 @@
       const top = clamp(Number(insets.top) || 0, 0, this.height * 0.45);
       const right = this.width - clamp(Number(insets.right) || 0, 0, this.width * 0.45);
       const minimumHeight = Math.min(110, this.height * 0.33);
-      const labelBottom = this.height - clamp(Number(insets.bottom) || 0, 0, this.height);
-      const bottom = Math.max(labelBottom, top + minimumHeight);
-      // The camera reserves a minimum height, but clearance labels must stay above the panels.
+      const dockTop = this.height - clamp(Number(insets.bottom) || 0, 0, this.height);
+      const layoutBottom = Math.max(dockTop, top + minimumHeight);
+      // Clearance changes where targets can be drawn while the map keeps its framing.
+      const labelBottom = Math.min(dockTop, insets.clearanceTop ?? dockTop);
+      const bottom = insets.clearanceTop == null ? layoutBottom : Math.max(labelBottom, top + 1);
+      const previous = this.usableArea;
+      const sameEdges = previous?.left === left && previous.top === top && previous.right === right;
+      if (!sameEdges || previous.bottom !== bottom) {
+        this.usableArea = { left, top, right, bottom };
+        this.terrainKey = null;
+      }
       if (this.runwayLabelBottom !== labelBottom) {
         this.runwayLabelBottom = labelBottom;
         this.terrainKey = null;
       }
-      const previous = this.usableArea;
       const firstAimFrame = aiming && !aiming.viewport;
       if (aiming) aiming.viewport = { width: this.width, height: this.height };
       const keepConstructionView = this.constructionInput || this.constructionViewPending;
       this.constructionViewPending = false;
-      if (previous && previous.left === left && previous.top === top && previous.right === right && previous.bottom === bottom) return;
-      const center = { x: (left + right) / 2, y: (top + bottom) / 2 };
+      if (sameEdges && this.layoutBottom === layoutBottom) return;
+      this.layoutBottom = layoutBottom;
+      const center = { x: (left + right) / 2, y: (top + layoutBottom) / 2 };
       if ((keepConstructionView || firstAimFrame) && previous && this.fitScale && !this.cameraInTransit) {
         // Changing the panels can change the usable area while the map stays in place.
         this.heldFitScale = this.fitScale;
@@ -1164,9 +1174,9 @@
       this.lastFrameTime = frameTime;
       this.setAirport(airport, { preserveView: this.airport?.custom && airport.custom });
       this.updateUsableArea();
-      const { left, top, right, bottom } = this.usableArea;
+      const { left, top, right } = this.usableArea;
       const horizontalRoom = (right - left) * (this.width > 620 ? 0.89 : 0.92);
-      const verticalRoom = (bottom - top) * 0.88;
+      const verticalRoom = (this.layoutBottom - top) * 0.88;
       const previousScale = this.scale;
       this.layoutFitScale = modelScale * Math.min(horizontalRoom / Math.max(this.fit.width, 1),
         verticalRoom / Math.max(this.fit.height, 1));

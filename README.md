@@ -19,7 +19,7 @@
 
 ## Play
 
-Open [`src/index.html`](src/index.html) in a recent browser. Start a custom airport from a blank site or take over a real-world airport. The main menu’s **What’s changed** link opens the [Airstry 0.15 release notes](src/whats-changed.html#version-0-15).
+Open [`src/index.html`](src/index.html) in a recent browser. Start a custom airport from a blank site or take over a real-world airport. The main menu’s **What’s changed** link opens the [Airstry 0.16 release notes](src/whats-changed.html#version-0-16).
 
 ### Install on your home screen
 
@@ -55,7 +55,7 @@ The interactive tutorial uses your live tower and highlights the controls as you
 
 ### Work the tower
 
-Select an aircraft on the angled radar to open **Clearance**. Expand **Traffic** to see arrivals and departures together. On touch screens, drag with one finger to pan and pinch with two to zoom.
+Select an aircraft on the angled radar to open **Clearance**. Expand **Traffic** to see arrivals and departures together. On narrow screens, **Clearance** opens above the Airport and Traffic rows, and tapping empty radar space dismisses it at the current pan and zoom. Drag with one finger to pan and pinch with two to zoom.
 
 - **Departures** usually start at a stand. Each tower session opens with a small number of departures, sometimes with one ready to taxi or holding short. The first arrival calls in after 30–60 simulated seconds. Clear pushback, then click a highlighted taxiway label or waypoint on the radar to taxi there and hold. Click a highlighted departure runway label to taxi to its holding point, then issue takeoff clearance. Aircraft turn progressively, yield at taxiway junctions, and move forward in the hold-short queue as space opens. Red stop bars mark runway entries, flanked by flashing amber guard lights. Space out takeoffs to avoid wake turbulence and a reduced climb rate. The wake advisory accounts for the class of both aircraft. Hand off a departure within 30 simulated seconds of liftoff to avoid a delay fee. It remains on radar briefly as background traffic.
 - **Standard arrivals** enter from all directions and receive a stand slot on first contact. Select an aircraft and choose **Heading** or press **G** to vector it. Assign an altitude and approach as needed, then clear it to land and taxi to a stand. The first landing clearance starts a sequence for that runway. Subsequent arrivals assigned to an approach join in instruction order. They adjust speed or hold for spacing, while a manual speed, heading, or hold takes precedence. Aircraft change altitude gradually and go around if they are too high to land. Aircraft bank into turns and divert after a third go-around. Hand a diversion off to the next controller.

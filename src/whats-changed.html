@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#00a8ff">
-  <meta name="description" content="See what changed in Airstry 0.15. Explore the angled radar and larger airport models, use independent clearance controls, and install Airstry on your home screen.">
-  <title>What’s changed in Airstry 0.15</title>
+  <meta name="description" content="Airstry 0.16 keeps the mobile radar steady when you select aircraft and gives tower controls room above the iPhone home indicator.">
+  <title>What’s changed in Airstry 0.16</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="stylesheet" href="styles.css">
   <script>
@@ -25,28 +25,19 @@
   </header>
 
   <main class="release-shell">
-    <header class="release-hero" id="version-0-15">
+    <header class="release-hero" id="version-0-16">
       <div>
-        <p class="release-version">Version 0.15</p>
+        <p class="release-version">Version 0.16</p>
         <h1>What’s changed</h1>
-        <p class="release-intro">See the airfield from a slight angle, with wider pavement and larger aircraft. Work clearances with the traffic list folded away, and add Airstry to your home screen.</p>
+        <p class="release-intro">Switch between aircraft on a steadier mobile radar and reach the tower tools above the iPhone home indicator.</p>
       </div>
-      <figure class="release-figure">
-        <a href="assets/releases/0.15/angled-san-francisco.png" aria-label="View the angled San Francisco radar screenshot at full size">
-          <img src="assets/releases/0.15/angled-san-francisco.png" width="1440" height="900" alt="Angled radar at San Francisco showing wider intersecting runways, raised terminal buildings, and aircraft beside the shoreline">
-        </a>
-        <figcaption>The angled airfield and street map align at San Francisco.</figcaption>
-      </figure>
     </header>
 
     <div class="release-layout">
       <nav class="release-nav" aria-label="On this page">
-        <a href="#angled-radar-0-15">Angled radar</a>
-        <a href="#pinch-zoom-0-15">Pinch to zoom</a>
-        <a href="#clearance-panel-0-15">Independent Clearance panel</a>
-        <a href="#reviews-0-15">Passenger reviews</a>
-        <a href="#sound-options-0-15">Sound options</a>
-        <a href="#install-0-15">Home-screen installation</a>
+        <a href="#mobile-clearance-0-16">Steadier mobile radar</a>
+        <a href="#iphone-footer-0-16">iPhone footer spacing</a>
+        <a href="#version-0-15">Version 0.15</a>
         <a href="#version-0-14">Version 0.14</a>
         <a href="#version-0-13">Version 0.13</a>
         <a href="#version-0-12">Version 0.12</a>
@@ -64,6 +55,34 @@
       </nav>
 
       <article class="release-notes" aria-label="Airstry release notes">
+        <section id="mobile-clearance-0-16" aria-labelledby="mobile-clearance-0-16-title">
+          <h2 id="mobile-clearance-0-16-title">Switch aircraft without shifting the radar</h2>
+          <p>On narrow screens, Clearance opens above the anchored Airport and Traffic rows. Switching between visible aircraft or tapping empty radar space preserves the map’s position and zoom. Airport and Traffic start collapsed to give you more room to work.</p>
+        </section>
+
+        <section id="iphone-footer-0-16" aria-labelledby="iphone-footer-0-16-title">
+          <h2 id="iphone-footer-0-16-title">Reach the tower tools on iPhone</h2>
+          <p>The footer reserves space above the home indicator in the installed app. Buttons have taller touch targets on phones, and Radio log and Reviews open above the padded footer. The menu, setup, and tower controls also account for the safe edges in landscape.</p>
+          <figure class="release-figure release-figure-phone">
+            <a href="assets/releases/0.16/mobile-tower.png" aria-label="View the mobile tower screenshot at full size">
+              <img src="assets/releases/0.16/mobile-tower.png" width="393" height="852" loading="lazy" alt="Heathrow radar above Clearance, collapsed Airport and Traffic rows, and a footer with space below its controls">
+            </a>
+            <figcaption>Heathrow with Clearance open and simulated iPhone safe-area spacing.</figcaption>
+          </figure>
+        </section>
+
+        <section id="version-0-15" aria-labelledby="mobile-release-0-15-title">
+          <p class="release-version">Version 0.15</p>
+          <h2 id="mobile-release-0-15-title">Angled radar and home-screen installation</h2>
+          <p>See the airfield from a slight angle, with wider pavement and larger aircraft. Work clearances with the traffic list folded away, and add Airstry to your home screen.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.15/angled-san-francisco.png" aria-label="View the angled San Francisco radar screenshot at full size">
+              <img src="assets/releases/0.15/angled-san-francisco.png" width="1440" height="900" loading="lazy" alt="Angled radar at San Francisco showing wider intersecting runways, raised terminal buildings, and aircraft beside the shoreline">
+            </a>
+            <figcaption>The angled airfield and street map align at San Francisco.</figcaption>
+          </figure>
+        </section>
+
         <section id="angled-radar-0-15" aria-labelledby="angled-radar-0-15-title">
           <h2 id="angled-radar-0-15-title">See more of the airfield’s shape</h2>
           <p>The radar uses a slightly angled view at real-world and custom airports. Runways and taxiways are wider, terminals and control towers have deeper façades, and aircraft and service vehicles are larger. Street maps, routes, and construction placements follow the same angle. Labels and controls remain upright at their usual size.</p>
