@@ -7,6 +7,7 @@
   const metersPerDegree = 111195;
   const maxCachedTiles = 160;
   const tileByteBudget = 8 * 1024 * 1024;
+  const flatProjection = { a: 1, b: 0, c: 0, d: 1 };
 
   const clamp = (value, minimum, maximum) => Math.max(minimum, Math.min(maximum, value));
   const wrap = (value, divisor) => ((value % divisor) + divisor) % divisor;
@@ -24,12 +25,17 @@
     const { x, y, worldPerMeter } = airport.geo;
     const longitudeScale = worldPerMeter * metersPerDegree * Math.cos(airport.lat * radians);
     const latitudeScale = worldPerMeter * metersPerDegree;
-    const longitudeAt = screenX => airport.lon + (view.centerX + (screenX - view.width / 2) / view.scale - x) / longitudeScale;
-    const latitudeAtScreen = screenY => airport.lat - (view.centerY + (screenY - view.height / 2) / view.scale - y) / latitudeScale;
-    const west = (longitudeAt(0) + 180) / 360;
-    const east = (longitudeAt(view.width) + 180) / 360;
-    const north = mercatorY(latitudeAtScreen(0));
-    const south = mercatorY(latitudeAtScreen(view.height));
+    const { a, b, c, d } = view.projection ?? flatProjection;
+    // Bound all four screen corners in the unprojected plane before requesting tiles.
+    const inverseScale = 1 / (2 * Math.abs(a * d - b * c) * view.scale);
+    const halfWidth = (Math.abs(d) * view.width + Math.abs(c) * view.height) * inverseScale;
+    const halfHeight = (Math.abs(b) * view.width + Math.abs(a) * view.height) * inverseScale;
+    const longitudeAt = worldX => airport.lon + (worldX - x) / longitudeScale;
+    const latitudeAtWorld = worldY => airport.lat - (worldY - y) / latitudeScale;
+    const west = (longitudeAt(view.centerX - halfWidth) + 180) / 360;
+    const east = (longitudeAt(view.centerX + halfWidth) + 180) / 360;
+    const north = mercatorY(latitudeAtWorld(view.centerY - halfHeight));
+    const south = mercatorY(latitudeAtWorld(view.centerY + halfHeight));
     const worldPixelWidth = longitudeScale * 360 * view.scale;
     let zoom = clamp(Math.round(Math.log2(worldPixelWidth / tileSize)), 0, maxZoom);
     const tileRange = level => {
@@ -56,7 +62,9 @@
       for (let column = firstX; column <= lastX; column++) {
         const left = screenX(column);
         const width = screenX(column + 1) - left;
-        const priority = Math.hypot(left + width / 2 - view.width / 2, top + height / 2 - view.height / 2);
+        const dx = left + width / 2 - view.width / 2;
+        const dy = top + height / 2 - view.height / 2;
+        const priority = Math.hypot(a * dx + c * dy, b * dx + d * dy);
         tiles.push({ column: wrap(column, count), row, zoom, left, top, width, height, priority });
       }
     }
@@ -212,7 +220,9 @@
         this.dirty = true;
       }
       const place = Number.isFinite(labelScales?.place) ? clamp(labelScales.place, 0.75, 2) : 1;
-      const key = [this.layer, airport.icao, view.width, view.height, view.centerX, view.centerY, view.scale, view.pixelRatio, theme, place].join("/");
+      const { a, b, c, d } = view.projection ?? flatProjection;
+      const key = [this.layer, airport.icao, view.width, view.height, view.centerX, view.centerY,
+        view.scale, view.pixelRatio, a, b, c, d, theme, place].join("/");
       if (!this.dirty && key === this.viewKey) return this.visible;
       this.viewKey = key;
       this.dirty = false;

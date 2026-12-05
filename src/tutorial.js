@@ -80,7 +80,7 @@
         const flight = findFlight(context, ready);
         if (!flight) return flightGuide("Taxi a departure to an active departure runway. It will hold short until you clear it for takeoff.");
         if (flight !== selectedFlight) return flightGuide(`Select ${flight.callsign} to give takeoff clearance when the runway is clear.`, flight);
-        return flightGuide("Check that the runway and departure path are clear. Choose Clear takeoff at the holding point, or issue it while the aircraft is taxiing to that point. If wind or runway condition blocks clearance, read the reason in Traffic.", flight, commandTarget("takeoff"));
+        return flightGuide("Check that the runway and departure path are clear. Choose Clear takeoff at the holding point, or issue it while the aircraft is taxiing to that point. If wind or runway condition blocks clearance, read the reason in Clearance.", flight, commandTarget("takeoff"));
       }
     },
     {

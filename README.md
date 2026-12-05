@@ -19,7 +19,13 @@
 
 ## Play
 
-Open [`src/index.html`](src/index.html) in a recent browser. Start a custom airport from a blank site or take over a real-world airport. The main menu’s **What’s changed** link opens the [Airstry 0.14 release notes](src/whats-changed.html#version-0-14).
+Open [`src/index.html`](src/index.html) in a recent browser. Start a custom airport from a blank site or take over a real-world airport. The main menu’s **What’s changed** link opens the [Airstry 0.15 release notes](src/whats-changed.html#version-0-15).
+
+### Install on your home screen
+
+Open the hosted game over HTTPS. On Android, open Chrome’s menu and choose **Install** or **Add to home screen**. On iPhone or iPad, open Safari and choose **Share → Add to Home Screen**, then enable **Open as Web App** if offered. [Chrome installation guide](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid) · [Safari installation guide](https://support.apple.com/guide/iphone/turn-a-website-into-an-app-iphea86e5236/ios)
+
+After the game loads online, Airport diagram and generated custom maps are available offline. Real-world street tiles, music, and voice pack downloads use the network. Use `http://localhost:8080` to test installation with the local Docker image.
 
 ### Build an airport
 
@@ -49,6 +55,8 @@ The interactive tutorial uses your live tower and highlights the controls as you
 
 ### Work the tower
 
+Select an aircraft on the angled radar to open **Clearance**. Expand **Traffic** to see arrivals and departures together. On touch screens, drag with one finger to pan and pinch with two to zoom.
+
 - **Departures** usually start at a stand. Each tower session opens with a small number of departures, sometimes with one ready to taxi or holding short. The first arrival calls in after 30–60 simulated seconds. Clear pushback, then click a highlighted taxiway label or waypoint on the radar to taxi there and hold. Click a highlighted departure runway label to taxi to its holding point, then issue takeoff clearance. Aircraft turn progressively, yield at taxiway junctions, and move forward in the hold-short queue as space opens. Red stop bars mark runway entries, flanked by flashing amber guard lights. Space out takeoffs to avoid wake turbulence and a reduced climb rate. The wake advisory accounts for the class of both aircraft. Hand off a departure within 30 simulated seconds of liftoff to avoid a delay fee. It remains on radar briefly as background traffic.
 - **Standard arrivals** enter from all directions and receive a stand slot on first contact. Select an aircraft and choose **Heading** or press **G** to vector it. Assign an altitude and approach as needed, then clear it to land and taxi to a stand. The first landing clearance starts a sequence for that runway. Subsequent arrivals assigned to an approach join in instruction order. They adjust speed or hold for spacing, while a manual speed, heading, or hold takes precedence. Aircraft change altitude gradually and go around if they are too high to land. Aircraft bank into turns and divert after a third go-around. Hand a diversion off to the next controller.
 - **Arrival fuel** starts at 70–85 minutes of endurance, including a conservative 45-minute reserve benchmark based on [U.S. IFR fuel requirements](https://www.ecfr.gov/current/title-14/chapter-I/subchapter-F/part-91/subpart-B/section-91.167) and [domestic airline fuel requirements](https://www.ecfr.gov/current/title-14/chapter-I/subchapter-G/part-121/subpart-U/section-121.639). Aircraft use four minutes of fuel per simulated minute in the air. A minimum-fuel advisory comes before a fuel emergency, and fuel exhaustion causes a crash.
@@ -62,7 +70,7 @@ The interactive tutorial uses your live tower and highlights the controls as you
 
 ### Sound options
 
-Open **Sound options** from the main menu or the tower header. Choose a track or press **Random** to play a different one. **Play endless random** keeps choosing another track each time one ends. **Loop track** repeats the selected track. Set separate music and spoken radio volumes and manage your voice and Kokoro settings in the same panel. The game saves your sound preferences in your browser. Music that was playing pauses and resumes with the game. See the [music credits](#music-from-pixabay) below.
+Open **Sound options** from the main menu or the tower header. Choose a track or press **Random** to play a different one. **Play endless random** keeps choosing another track each time one ends. **Loop track** repeats the selected track. Set separate music and spoken radio volumes and manage your voice and Kokoro settings in the same panel. Click or tap outside the panel to close it. The game saves your sound preferences in your browser. Music that was playing pauses and resumes with the game. See the [music credits](#music-from-pixabay) below.
 
 Enable **Cinematic aircraft incidents** in tower setup or **Settings → Advanced gameplay**. The radar eases toward a priority arrival and plays the emergency soundtrack until touchdown. Any music that was playing resumes from where it paused. The cue uses the Music volume setting.
 
@@ -109,7 +117,7 @@ Cancelling a departure at its stand costs **$1,500** and **6 airport reputation 
 
 The **Airport** sidebar shows your balance, active airline contracts, and recurring income and expenses. Open **Airport** in the footer for **Finances**, **Manage airport**, and **Airline contracts**, where you can review leases and browse bids. Open **Profile → Achievements** to see your milestones.
 
-The **Reviews** panel collects fictional passenger feedback about the airport. Reviews appear every few simulated minutes and can point to improvements like adding shops or keeping delays down.
+Select the footer star to read fictional passenger reviews. They appear every few simulated minutes and can point to improvements like adding shops or keeping delays down.
 
 Open **Relationship history** on a contract or select an airline’s relationship score in **Airline bids** to see which flights and other events changed its score. The contracts tab shows each airline’s relationship score and mood and suggests ways to improve it. During negotiations, you can fill the offer field with the airline’s latest counteroffer plus 10 percentage points, up to the offer limit.
 

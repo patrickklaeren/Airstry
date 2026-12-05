@@ -8,13 +8,13 @@
     "main-menu", "menu-map", "menu-panel", "new-game", "resume-game", "resume-game-label", "transfer-game", "menu-base-airport",
     "custom-airport-button", "custom-airport-label", "edit-custom-airport", "builder-reset-dialog",
     "menu-button", "session-nav", "session-controls", "tower",
-    "theme-toggle", "menu-theme-toggle", "menu-animations", "tower-animations", "airport-info", "settings-toggle", "tower-settings",
+    "theme-toggle", "menu-theme-toggle", "menu-animations", "tower-animations", "settings-toggle", "tower-settings",
     "cheat-form", "cheat-code", "cheat-achievement-warning", "cheat-feedback", "achievements-cheats-note",
     "music-player", "music-audio", "music-tracks", "music-play", "music-random", "music-endless-random",
     "music-volume", "music-volume-value", "music-loop", "music-status", "cinematic-audio",
     "cinematic-aircraft-incidents", "setup-cinematic-aircraft-incidents",
     "advanced-gameplay", "advanced-gameplay-dialog", "schedule-priority",
-    "airport-code", "airport-title", "airport-location", "menu-setup", "setup-content", "setup-cancel", "setup-title", "start-game",
+    "airport-title", "menu-setup", "setup-content", "setup-cancel", "setup-title", "start-game",
     "airport-search", "airport-results", "airport-results-label", "airport-change-note", "help-button", "tower-help-button",
     "about-button", "about-dialog", "setup-airports", "setup-config", "setup-next", "setup-back", "setup-airport-name", "setup-transfer-note",
     "setup-weather-condition", "setup-weather-wind", "setup-weather-visibility", "setup-weather-temperature",
@@ -29,8 +29,8 @@
     "tutorial-next", "tutorial-skip", "tutorial-restart",
     "clock-zone", "difficulty-slider", "difficulty-value", "airport-map", "radar-paused",
     "openmap-background", "geography-layer", "map-status", "map-attribution", "fullscreen-toggle", "tower-sidebar", "tower-operations", "traffic-panel",
-    "zoom-in", "zoom-out", "reset-map", "active-count", "traffic-filters",
-    "flight-list", "clearance-callsign", "clearance-description", "clearance-actions", "taxi-target-announcement",
+    "zoom-in", "zoom-out", "reset-map", "active-count",
+    "flight-list", "clearance-panel", "clearance-callsign", "clearance-description", "clearance-actions", "taxi-target-announcement",
     "clearance-main", "approach-tools", "approach-diversion",
     "arrival-readouts", "arrival-sequence", "arrival-fuel",
     "approach-options", "approach-choices", "approach-speed", "approach-speed-value",
@@ -167,7 +167,7 @@
   const flightStrips = new Map();
   const snowRunwayRows = new Map();
   const runwayMaintenanceRows = new Map();
-  const flightEmpty = makeElement("p", "flight-empty");
+  const flightEmpty = makeElement("p", "flight-empty", "Waiting for aircraft to call in.");
   const spaceKey = makeElement("kbd", "keycap", "Space");
   spaceKey.setAttribute("aria-hidden", "true");
   const overlayOptions = { basemap: "diagram", theme: "light", chartStyle: true, labelScales: {} };
@@ -225,7 +225,6 @@
   let vectorFlightId;
   let lastApproachSpeed;
   let lastApproachAltitude;
-  let filter = "all";
   let prioritiseSchedule = savedSchedulePriority();
   let cinematicAircraftIncidents = savedCinematicAircraftIncidents();
   let cinematicFlight;
@@ -271,6 +270,7 @@
     onTaxiDestination: issueProgressiveTaxi, onTaxiDestinationHover: previewProgressiveTaxi,
     onVector: issueVector, onVectorCancel: finishVectorDrawing
   });
+  controls["radar-readouts"].querySelector(".compass-needle").style.transform = `rotate(${map.projectedHeading(0)}rad)`;
   const collisionReplayMap = new window.AirstryMap(controls["collision-replay-map"], {
     getInsets: () => ({ top: 8, right: 8, bottom: 8, left: 8 }),
     onViewChange: scheduleCollisionReplayMap,
@@ -788,8 +788,8 @@
     mountedSimulation = simulation;
     clockFormat = localClock(airport.timezone);
     slotClockFormat = localClock(airport.timezone, true);
-    filter = "all";
-    selectedFlightId = state.flights[0]?.id;
+    const narrow = window.innerWidth <= 760;
+    selectedFlightId = narrow ? null : state.flights[0]?.id;
     lastClearance = "";
     lastWeather = undefined;
     lastRunways = undefined;
@@ -804,7 +804,7 @@
     gameOverRevealAt = undefined;
     flightStrips.clear();
     controls["flight-list"].replaceChildren();
-    controls["traffic-panel"].open = window.innerWidth > 760;
+    controls["traffic-panel"].open = !narrow;
     controls["airport-stats-panel"].open = window.innerWidth > 760 || window.innerHeight > 460;
     controls["passenger-reviews-panel"].open = false;
     mountAirportControls(airport);
@@ -820,12 +820,9 @@
     else map.setAirport(airport, { preserveView: map.airport?.custom && airport.custom });
   }
 
-  function renderTowerHeading(name, code, location) {
-    setText("airport-title", name);
-    controls["airport-title"].title = name;
-    setText("airport-code", code);
-    setText("airport-location", location);
-    controls["airport-location"].title = location;
+  function renderTowerHeading(name, code) {
+    setText("airport-title", code);
+    controls["airport-title"].setAttribute("aria-label", `${name} (${code})`);
   }
 
   function showTowerWindow() {
@@ -834,7 +831,6 @@
     controls.tower.hidden = false;
     controls["session-nav"].hidden = false;
     controls["session-controls"].hidden = false;
-    controls["airport-info"].hidden = false;
   }
 
   function showTower() {
@@ -848,7 +844,7 @@
     radioSpeech.unlockAudio();
     if (state.weather.preset === "chaos") weatherEffects.unlockAudio();
     showTowerWindow();
-    renderTowerHeading(state.airport.name, state.airport.icao, airportLocation(state.airport));
+    renderTowerHeading(state.airport.name, state.airport.icao);
     controls["edit-custom-airport"].hidden = !state.airport.custom;
     document.title = `Airstry · ${state.airport.icao} Tower`;
     if (!tutorial && !hasSeenTutorial()) tutorial = new window.AirstryTutorial();
@@ -877,7 +873,6 @@
     syncMusicPause(false);
     controls["session-nav"].hidden = true;
     controls["session-controls"].hidden = true;
-    controls["airport-info"].hidden = true;
     setTowerBuilding(false);
     if (towerMode === "custom") {
       switchTowerMode("real");
@@ -906,6 +901,7 @@
     }
     if (enabled) {
       closeRunwayQuick();
+      controls["passenger-reviews-panel"].open = false;
       updateCinematicIncident(null);
       map.setConstruction({
         onPoint: point => customBuilderUI.pointAt(point),
@@ -920,7 +916,7 @@
   }
 
   function renderCustomTowerHeading() {
-    renderTowerHeading(customAirport.design.name, window.AirstryAirportBuilder.airportCode, "Custom airport");
+    renderTowerHeading(customAirport.design.name, window.AirstryAirportBuilder.airportCode);
   }
 
   function mountAirportControls(airport) {
@@ -1101,7 +1097,8 @@
     setText("tutorial-next", view.nextLabel ?? "Skip step");
     const targetChanged = target !== tutorialTarget;
     highlightTutorialTarget(target);
-    if (target && (surface || controls["traffic-panel"].contains(target) || (operationsOpen && controls["operations-tool"].contains(target)))
+    if (target && (surface || controls["traffic-panel"].contains(target) || controls["clearance-panel"].contains(target)
+      || (operationsOpen && controls["operations-tool"].contains(target)))
       && (moved || targetChanged || view.id !== tutorialStepId)) {
       target.scrollIntoView({ block: "nearest" });
     }
@@ -1723,19 +1720,13 @@
   }
 
   function renderFlights(state) {
-    const active = state.flights.filter(flight => !completeStatuses.has(flight.status));
-    const selected = active.find(flight => flight.id === selectedFlightId);
-    if (filter === "departure" && selected?.direction === "arrival"
-      && flightStrips.get(selected.id)?.direction.dataset.direction === "departure") filter = "all";
-    const filtered = prioritizedTraffic(state.flights.filter(flight => filter === "all" || flight.direction === filter));
+    const flights = prioritizedTraffic(state.flights);
+    const active = flights.filter(flight => !completeStatuses.has(flight.status));
     // Keep the traffic selection usable without moving the radar camera.
-    if (selectedFlightId !== null && !filtered.some(flight => flight.id === selectedFlightId)) {
-      selectedFlightId = filtered.find(flight => !completeStatuses.has(flight.status))?.id;
+    if (selectedFlightId !== null && !flights.some(flight => flight.id === selectedFlightId)) {
+      selectedFlightId = active[0]?.id;
     }
     setText("active-count", `${active.length} active`);
-    for (const button of controls["traffic-filters"].children) {
-      button.setAttribute("aria-pressed", button.dataset.filter === filter);
-    }
 
     const liveIds = new Set(state.flights.map(flight => flight.id));
     for (const [id, strip] of flightStrips) {
@@ -1746,20 +1737,14 @@
     }
 
     const list = controls["flight-list"];
-    if (!filtered.length) {
-      const message = filter === "all" ? "Waiting for aircraft to call in." : `No active ${filter}s.`;
-      if (flightEmpty.textContent !== message) flightEmpty.textContent = message;
+    if (!flights.length) {
       if (list.firstElementChild !== flightEmpty) list.replaceChildren(flightEmpty);
       return;
     }
 
-    const visibleIds = new Set(filtered.map(flight => String(flight.id)));
-    for (const card of [...list.children]) {
-      if (!visibleIds.has(card.dataset.flightId)) card.remove();
-    }
-
+    flightEmpty.remove();
     let current = list.firstElementChild;
-    for (const flight of filtered) {
+    for (const flight of flights) {
       if (!flightStrips.has(flight.id)) flightStrips.set(flight.id, makeFlightStrip(flight));
       const { button, direction, status, detail, deadline, turnaround } = flightStrips.get(flight.id);
       renderFlightDirection(direction, flight);
@@ -2155,6 +2140,7 @@
 
   function renderClearance(state, occupied = occupiedResponseRunways(state)) {
     const flight = state.flights.find(item => item.id === selectedFlightId);
+    controls["clearance-panel"].hidden = !flight;
     renderFlightIncident(flight, state.elapsed);
     renderFlightDeadline(controls["clearance-ground-timer"], flight, state.elapsed);
     renderArrivalReadouts(flight);
@@ -3713,10 +3699,9 @@
     if (flight.id !== selectedFlightId) map.cancelVector();
     selectedFlightId = flight.id;
     tutorial?.select(flight);
-    controls["traffic-panel"].open = true;
     if (vectorFlightId !== flight.id) map.focusFlight(flight);
-    if (filter !== "all" && filter !== flight.direction) filter = "all";
     renderHud(state);
+    if (!controls["traffic-panel"].open) return;
     const strip = flightStrips.get(flight.id)?.button;
     const list = controls["flight-list"];
     if (strip?.offsetTop < list.scrollTop) list.scrollTop = strip.offsetTop;
@@ -4224,7 +4209,7 @@
         return;
       }
       controls["traffic-panel"].open = true;
-      controls["clearance-description"].focus();
+      controls["traffic-panel"].querySelector("summary").focus();
       return;
     }
 
@@ -4237,7 +4222,8 @@
       : (current + (event.shiftKey ? -1 : 1) + active.length) % active.length;
     const id = active[next].id;
     selectFlight(id);
-    flightStrips.get(id)?.button.focus();
+    const focus = controls["traffic-panel"].open ? flightStrips.get(id)?.button : controls["airport-map"];
+    focus?.focus({ preventScroll: true });
   }
 
   function handleFlightCommandShortcut(event) {
@@ -4266,16 +4252,12 @@
 
   function bindProgressionControls() {
     const reviews = controls["passenger-reviews-panel"];
-    const otherPanels = [controls["airport-stats-panel"], controls["traffic-panel"]];
-    reviews.addEventListener("toggle", () => {
-      if (!reviews.open || window.innerWidth > 760) return;
-      for (const panel of otherPanels) panel.open = false;
+    reviews.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || !reviews.open) return;
+      event.preventDefault();
+      reviews.open = false;
+      reviews.querySelector("summary").focus({ preventScroll: true });
     });
-    for (const panel of otherPanels) {
-      panel.addEventListener("toggle", () => {
-        if (panel.open && window.innerWidth <= 760) reviews.open = false;
-      });
-    }
     const entries = {
       "profile-button": "profile-dialog", "tower-profile-button": "profile-dialog",
       "airport-tool": "airport-management-dialog"
@@ -4607,6 +4589,10 @@
       if (!event.isPrimary || event.button !== 0 || !(dialog instanceof HTMLDialogElement)
         || !dialog.matches(":modal") || includesPointer(dialog, event)) return;
 
+      if (dialog === controls["music-player"]) {
+        pressedToggle = { dialog, x: event.clientX, y: event.clientY };
+        return;
+      }
       const buttons = document.querySelectorAll(`button[aria-haspopup="dialog"][aria-controls="${CSS.escape(dialog.id)}"]`);
       const button = Array.from(buttons).find(candidate => !candidate.disabled && includesPointer(candidate, event)
         && getComputedStyle(candidate).visibility === "visible");
@@ -4618,8 +4604,9 @@
       pressedToggle = null;
       if (!toggle) return;
       const { dialog, button } = toggle;
-      if (event.target === dialog && dialog.matches(":modal") && !includesPointer(dialog, event)
-        && includesPointer(button, event)) dialog.close();
+      if (event.target !== dialog || !dialog.matches(":modal") || includesPointer(dialog, event)) return;
+      const clicked = button ? includesPointer(button, event) : Math.hypot(event.clientX - toggle.x, event.clientY - toggle.y) < 6;
+      if (clicked) dialog.close();
     });
   }
 
@@ -4941,12 +4928,6 @@
       if (document.hidden) cameraKeys.clear();
     });
 
-    controls["traffic-filters"].addEventListener("click", event => {
-      if (!event.target.dataset.filter) return;
-      filter = event.target.dataset.filter;
-      controls["flight-list"].scrollTop = 0;
-      renderHud(simulation.getState());
-    });
     controls["approach-choices"].addEventListener("click", event => {
       const mode = event.target.closest("[data-approach]")?.dataset.approach;
       if (mode && issueSelectedCommand("approach", mode) && event.detail > 0) controls["airport-map"].focus({ preventScroll: true });

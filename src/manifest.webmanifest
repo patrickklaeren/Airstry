@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Airstry",
+  "short_name": "Airstry",
+  "description": "Build or run an airport, coordinate traffic, and dispatch ground crews.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#f7f6f1",
+  "background_color": "#f7f6f1",
+  "icons": [
+    { "src": "assets/airstry-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/airstry-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/airstry-icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

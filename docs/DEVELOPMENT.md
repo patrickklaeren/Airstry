@@ -15,6 +15,7 @@ Airstry is a static browser game. `src/index.html` loads the styles and scripts 
 | `src/airport-map.js`, `src/openmap.js`, `src/street-map.js`, `src/weather-effects.js` | Radar rendering, camera, map selection targets, street-map tiles, and weather overlays |
 | `src/airport-builder.js`, `src/airport-builder-ui.js`, `src/custom-geography.js` | Custom airport layout and construction, plus offline geography generated from the saved site seed |
 | `src/radio-speech.js`, `src/radio-kokoro.js` | Device speech and the optional downloaded Kokoro voice pack |
+| `src/manifest.webmanifest`, `src/pwa.js`, `src/service-worker.js` | Home-screen installation and offline game assets |
 | `src/assets/`, `src/vendor/` | Logo, font, and vendored map parser with their license files |
 
 Keep the diagram, generated custom map, and bundled airport data usable without a network connection. Test the real-world street map and Kokoro separately with network access. Browser preferences and downloaded voice assets belong to the browser profile and site origin.
@@ -29,6 +30,8 @@ The tutorial uses the active session. Verify flight lessons using successful cle
 2. Open `src/index.html` or use the Docker commands in the [README](../README.md). Start a new game at Heathrow and select **Diagram** for a check that uses bundled data. Confirm that the preview, setup selections, and game load without browser console errors.
 3. Exercise the behavior you changed with the actual game controls. For UI changes, check light and dark themes and a narrow viewport. For movement or clearance changes, check a general aviation aircraft and a commercial aircraft when both are supported.
 4. For Docker changes, use the container URL and check the homepage and representative JavaScript, stylesheet, and asset requests. GitHub Actions builds and smoke-tests the image on pull requests, manual runs, and default-branch pushes. Default-branch runs also publish the tested image to the GitHub Container Registry.
+
+For changes to installation or offline assets, use HTTPS or localhost. Load the sandbox online, wait for the service worker to control the page, then reload offline and start a session in **Airport diagram**. Keep the service worker’s offline asset list in sync when adding a script or stylesheet to `index.html`. Docker fingerprints the core files so a new worker can cache a complete version before it takes over.
 
 ## Public deployment
 

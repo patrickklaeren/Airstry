@@ -5,10 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f6f1">
   <meta name="application-name" content="Airstry">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="Airstry is an open-source airport operations management game. Build or run an airport, coordinate aircraft, dispatch ground crews, and manage your budget.">
   <meta name="robots" content="max-image-preview:large">
   <title>Airstry | Airport Operations Management Game</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/airstry-touch-icon.png" sizes="180x180">
   <!-- AIRSTRY_CANONICAL -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Airstry">
@@ -43,6 +46,7 @@
   <script defer src="airport-builder.js"></script>
   <script defer src="airport-builder-ui.js"></script>
   <script defer src="app.js"></script>
+  <script defer src="pwa.js"></script>
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -98,12 +102,6 @@
         <div class="masthead-divider"></div>
         <button id="menu-button" class="menu-button" type="button">Main menu</button>
         <button id="edit-custom-airport" class="menu-button" type="button" aria-controls="airport-builder" hidden><svg class="icon" aria-hidden="true"><use href="#i-build"/></svg><span>Build</span></button>
-      </div>
-      <div id="airport-info" class="location-heading" hidden>
-        <span id="airport-code" class="airport-code"></span>
-        <h1 id="airport-title" tabindex="-1"></h1>
-        <span class="location-divider" aria-hidden="true">/</span>
-        <span id="airport-location"></span>
       </div>
       <div id="session-controls" class="session-controls" hidden>
         <div class="masthead-divider clock-divider"></div>
@@ -314,7 +312,7 @@
         </div>
       </div>
       <nav class="menu-project-links" aria-label="Airstry project">
-        <a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.14 (opens in a new tab)">What’s changed <span class="airport-code">v0.14</span> <span aria-hidden="true">↗</span></a>
+        <a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.15 (opens in a new tab)">What’s changed <span class="airport-code">v0.15</span> <span aria-hidden="true">↗</span></a>
         <a id="source-link" href="https://github.com/patrickklaeren/Airstry" target="_blank" rel="noopener" aria-label="Open source on GitHub (opens in a new tab)">Open source on GitHub <span aria-hidden="true">↗</span></a>
       </nav>
     </section>
@@ -480,15 +478,16 @@
   <main id="tower" class="dashboard" aria-labelledby="airport-title" hidden>
     <section class="radar-surface" id="radar-surface" aria-label="Airport radar">
       <canvas id="openmap-background" hidden aria-hidden="true"></canvas>
-      <canvas id="airport-map" tabindex="0" aria-keyshortcuts="W A S D Tab Shift+Tab G ArrowLeft ArrowRight Enter Escape" aria-label="Top-down airport radar. Use W, A, S and D to pan. Select an aircraft to see its clearance controls in Traffic. Press G to assign a heading to a selected arrival. Click a highlighted taxiway label, waypoint, or runway label to issue clearance. Use Left or Right Arrow to cycle taxi targets and Enter to clear taxi. Press Escape or click an empty area to clear flight selection. With no aircraft selected, click a runway label to set its active roles."></canvas>
+      <canvas id="airport-map" tabindex="0" aria-keyshortcuts="W A S D Tab Shift+Tab G ArrowLeft ArrowRight Enter Escape" aria-label="Angled airport radar. Use W, A, S and D to pan. On touch screens, drag to pan and pinch to zoom. Select an aircraft to open Clearance. Press G to assign a heading to a selected arrival. Click a highlighted taxiway label, waypoint, or runway label to issue clearance. Use Left or Right Arrow to cycle taxi targets and Enter to clear taxi. Press Escape or click an empty area to clear flight selection. With no aircraft selected, click a runway label to set its active roles."></canvas>
       <canvas id="weather-effects" aria-hidden="true"></canvas>
     </section>
 
     <div id="tutorial-overlay" class="map-controls">
       <div id="radar-readouts" class="radar-readouts">
-        <div class="compass map-overlay" aria-label="North is up"><span>N</span><span class="compass-needle"></span></div>
-        <div class="radar-weather map-overlay" role="group" aria-label="Current weather">
+        <div class="compass map-overlay" aria-label="North"><span>N</span><span class="compass-needle" aria-hidden="true"></span></div>
+        <div class="radar-weather map-overlay" role="group" aria-label="Airport and current weather">
           <span class="radar-flight-rules" role="status"><span id="radar-flight-rules" aria-hidden="true"></span><span id="radar-flight-rules-announcement" class="tower-alert-announcement"></span></span>
+          <h1 id="airport-title" class="radar-airport-code" tabindex="-1"></h1>
           <div class="radar-weather-summary">
             <span class="radar-weather-conditions"><svg class="icon" aria-hidden="true"><use id="radar-weather-icon" href="#i-cloud"/></svg><span id="radar-weather-condition"></span></span>
             <span id="radar-weather-readings" class="radar-weather-readings"></span>
@@ -609,12 +608,22 @@
         </details>
         <button id="airport-tool" class="map-overlay tower-tool-button" type="button" aria-haspopup="dialog" aria-controls="airport-management-dialog">Airport</button>
         <button id="tower-profile-button" class="map-overlay tower-tool-button tower-tool-shortcut" type="button" aria-label="Profile" title="Profile" aria-haspopup="dialog" aria-controls="profile-dialog"><svg class="icon" aria-hidden="true"><use href="#i-profile"/></svg><span>Profile</span></button>
+        <details id="passenger-reviews-panel" name="tower-tools" class="tower-tool">
+          <summary class="map-overlay reviews-trigger" aria-label="Passenger reviews" title="Passenger reviews"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg></summary>
+          <section class="panel operation-panel passenger-reviews-panel" aria-labelledby="passenger-reviews-title" tabindex="0">
+            <div class="panel-heading"><h2 id="passenger-reviews-title">Passenger reviews</h2><span id="passenger-reviews-count" class="traffic-count">No reviews</span></div>
+            <div class="airport-reviews-body">
+              <p id="passenger-reviews-empty" class="panel-note">Passenger reviews appear after a few minutes of tower operation.</p>
+              <ol id="passenger-reviews-feed" class="passenger-reviews-feed" hidden></ol>
+            </div>
+          </section>
+        </details>
         <p id="radio-preview" class="radio-preview" aria-hidden="true"></p>
       </section>
       <div id="map-attribution" class="map-attribution" hidden></div>
     </div>
 
-    <aside id="tower-sidebar" class="tower-sidebar" aria-label="Airport, passenger reviews, and traffic">
+    <aside id="tower-sidebar" class="tower-sidebar" aria-label="Airport and traffic">
       <details id="airport-stats-panel" class="map-overlay airport-stats" open>
         <summary class="panel-heading airport-stats-heading">
           <span>Airport</span>
@@ -655,85 +664,71 @@
           <p id="airport-stats-empty" class="airport-stats-empty">No recent transactions</p>
         </div>
       </details>
-      <details id="passenger-reviews-panel" class="map-overlay airport-reviews">
-        <summary class="panel-heading reviews-heading">
-          <span>Reviews</span>
-          <span id="passenger-reviews-count" class="traffic-count">No reviews</span>
-          <svg class="icon collapse-icon" aria-hidden="true"><use href="#i-chevron"/></svg>
-        </summary>
-        <div class="airport-reviews-body" role="region" aria-label="Fictional passenger reviews" tabindex="0">
-          <p id="passenger-reviews-empty" class="panel-note">Passenger reviews appear after a few minutes of tower operation.</p>
-          <ol id="passenger-reviews-feed" class="passenger-reviews-feed" hidden></ol>
-        </div>
-      </details>
       <details class="map-overlay traffic" id="traffic-panel" open>
         <summary class="panel-heading traffic-heading">
           <span id="traffic-title">Traffic</span>
           <span class="traffic-count" id="active-count">0 active</span>
           <svg class="icon collapse-icon" aria-hidden="true"><use href="#i-chevron"/></svg>
         </summary>
-      <div class="traffic-body">
-        <div id="traffic-filters" class="traffic-filters segments" role="group" aria-label="Filter traffic">
-          <button type="button" data-filter="all" aria-pressed="true">All</button><button type="button" data-filter="arrival" aria-pressed="false">Arrivals</button><button type="button" data-filter="departure" aria-pressed="false">Departures</button>
-        </div>
-        <div class="flight-list-headings" aria-hidden="true"><span>Flight</span><span>Status</span></div>
-        <div id="flight-list" class="flight-list" aria-label="Active aircraft"></div>
-        <div class="clearance" aria-labelledby="clearance-title">
-          <div class="clearance-heading"><h3 id="clearance-title">Clearance</h3><span id="clearance-callsign" class="clearance-callsign"></span></div>
-          <section id="flight-incident" class="flight-incident" aria-labelledby="flight-incident-title" data-tone="emergency" hidden>
-            <div class="flight-incident-heading"><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><strong id="flight-incident-title"></strong></div>
-            <p id="flight-incident-note"></p>
-          </section>
-          <p id="clearance-description" tabindex="-1" aria-live="polite">Select an aircraft to issue a clearance.</p>
-          <span id="taxi-target-announcement" class="clearance-announcement" role="status"></span>
-          <p id="clearance-runway-advisory" class="clearance-runway-advisory" role="status" hidden></p>
-          <p id="clearance-ground-timer" class="clearance-ground-timer" hidden></p>
-          <div id="arrival-readouts" class="arrival-readouts" hidden>
-            <span id="arrival-sequence" hidden></span>
-            <span id="arrival-fuel" hidden></span>
-          </div>
-          <div id="approach-options" class="approach-options" hidden>
-            <label id="approach-runway-row" class="clearance-runway-picker" hidden>
-              <span class="approach-heading">Arrival runway</span>
-              <span class="select-wrap"><select id="approach-runway"></select><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></span>
-            </label>
-            <div id="approach-choices" class="approach-choices segments" role="group" aria-label="Approach path">
-              <button type="button" data-approach="direct" aria-pressed="false" aria-keyshortcuts="1" aria-describedby="approach-shortcut-note">Direct<kbd class="keycap" aria-hidden="true">1</kbd></button>
-              <button type="button" data-approach="base" aria-pressed="false" aria-keyshortcuts="2">Base<kbd class="keycap" aria-hidden="true">2</kbd></button>
-              <button type="button" data-approach="downwind" aria-pressed="false" aria-keyshortcuts="3">Downwind<kbd class="keycap" aria-hidden="true">3</kbd></button>
-              <button type="button" data-approach="holding" aria-pressed="false" aria-keyshortcuts="4">Holding pattern<kbd class="keycap" aria-hidden="true">4</kbd></button>
-              <button type="button" data-approach="circuit" aria-pressed="false" hidden>Circuit</button>
-            </div>
-            <span id="approach-shortcut-note" class="approach-hint">Direct joins final. Press 1 to also clear to land.</span>
-            <div class="approach-slider-row">
-              <label for="approach-speed" class="approach-heading">Speed</label>
-              <input id="approach-speed" type="range" min="70" max="220" step="5" value="150" aria-label="Speed in knots">
-              <output id="approach-speed-value" for="approach-speed" aria-live="off">150 kt</output>
-            </div>
-            <div class="approach-slider-row">
-              <label for="approach-altitude" class="approach-heading">Altitude</label>
-              <input id="approach-altitude" type="range" min="1000" max="10000" step="100" value="2600"
-                aria-label="Assigned altitude in feet" aria-description="Aircraft maintain this altitude until the final descent.">
-              <output id="approach-altitude-value" for="approach-altitude" aria-live="off">2,600 ft</output>
-            </div>
-          </div>
-          <div id="clearance-actions" class="clearance-actions">
-            <div id="clearance-main" class="clearance-main"></div>
-            <div id="approach-tools" class="approach-tools" hidden>
-              <button id="approach-vector" type="button" class="text-button" aria-label="Assign heading" aria-pressed="false" aria-describedby="approach-vector-hint" aria-keyshortcuts="G" hidden>Heading<kbd class="keycap" aria-hidden="true">G</kbd></button>
-              <span id="approach-diversion"></span>
-              <span id="approach-vector-hint" class="approach-hint" role="status" hidden></span>
-            </div>
+        <div class="traffic-body">
+          <div class="flight-list-headings" aria-hidden="true"><span>Flight</span><span>Status</span></div>
+          <div id="flight-list" class="flight-list" aria-label="Active aircraft"></div>
+          <div class="traffic-footer">
+            <span><strong id="handled-count">0</strong> handled</span>
+            <span>Incursions <strong id="incursion-count">0</strong></span>
+            <span>Collisions <strong id="collision-count">0</strong></span>
+            <span id="session-time" title="Elapsed simulation time">00:00</span>
           </div>
         </div>
-        <div class="traffic-footer">
-          <span><strong id="handled-count">0</strong> handled</span>
-          <span>Incursions <strong id="incursion-count">0</strong></span>
-          <span>Collisions <strong id="collision-count">0</strong></span>
-          <span id="session-time" title="Elapsed simulation time">00:00</span>
-        </div>
-      </div>
       </details>
+      <section id="clearance-panel" class="clearance" aria-labelledby="clearance-title" hidden>
+        <div class="clearance-heading"><h3 id="clearance-title">Clearance</h3><span id="clearance-callsign" class="clearance-callsign"></span></div>
+        <section id="flight-incident" class="flight-incident" aria-labelledby="flight-incident-title" data-tone="emergency" hidden>
+          <div class="flight-incident-heading"><svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg><strong id="flight-incident-title"></strong></div>
+          <p id="flight-incident-note"></p>
+        </section>
+        <p id="clearance-description" tabindex="-1" aria-live="polite">Select an aircraft to issue a clearance.</p>
+        <span id="taxi-target-announcement" class="clearance-announcement" role="status"></span>
+        <p id="clearance-runway-advisory" class="clearance-runway-advisory" role="status" hidden></p>
+        <p id="clearance-ground-timer" class="clearance-ground-timer" hidden></p>
+        <div id="arrival-readouts" class="arrival-readouts" hidden>
+          <span id="arrival-sequence" hidden></span>
+          <span id="arrival-fuel" hidden></span>
+        </div>
+        <div id="approach-options" class="approach-options" hidden>
+          <label id="approach-runway-row" class="clearance-runway-picker" hidden>
+            <span class="approach-heading">Arrival runway</span>
+            <span class="select-wrap"><select id="approach-runway"></select><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></span>
+          </label>
+          <div id="approach-choices" class="approach-choices segments" role="group" aria-label="Approach path">
+            <button type="button" data-approach="direct" aria-pressed="false" aria-keyshortcuts="1" aria-describedby="approach-shortcut-note">Direct<kbd class="keycap" aria-hidden="true">1</kbd></button>
+            <button type="button" data-approach="base" aria-pressed="false" aria-keyshortcuts="2">Base<kbd class="keycap" aria-hidden="true">2</kbd></button>
+            <button type="button" data-approach="downwind" aria-pressed="false" aria-keyshortcuts="3">Downwind<kbd class="keycap" aria-hidden="true">3</kbd></button>
+            <button type="button" data-approach="holding" aria-pressed="false" aria-keyshortcuts="4">Holding pattern<kbd class="keycap" aria-hidden="true">4</kbd></button>
+            <button type="button" data-approach="circuit" aria-pressed="false" hidden>Circuit</button>
+          </div>
+          <span id="approach-shortcut-note" class="approach-hint">Direct joins final. Press 1 to also clear to land.</span>
+          <div class="approach-slider-row">
+            <label for="approach-speed" class="approach-heading">Speed</label>
+            <input id="approach-speed" type="range" min="70" max="220" step="5" value="150" aria-label="Speed in knots">
+            <output id="approach-speed-value" for="approach-speed" aria-live="off">150 kt</output>
+          </div>
+          <div class="approach-slider-row">
+            <label for="approach-altitude" class="approach-heading">Altitude</label>
+            <input id="approach-altitude" type="range" min="1000" max="10000" step="100" value="2600"
+              aria-label="Assigned altitude in feet" aria-description="Aircraft maintain this altitude until the final descent.">
+            <output id="approach-altitude-value" for="approach-altitude" aria-live="off">2,600 ft</output>
+          </div>
+        </div>
+        <div id="clearance-actions" class="clearance-actions">
+          <div id="clearance-main" class="clearance-main"></div>
+          <div id="approach-tools" class="approach-tools" hidden>
+            <button id="approach-vector" type="button" class="text-button" aria-label="Assign heading" aria-pressed="false" aria-describedby="approach-vector-hint" aria-keyshortcuts="G" hidden>Heading<kbd class="keycap" aria-hidden="true">G</kbd></button>
+            <span id="approach-diversion"></span>
+            <span id="approach-vector-hint" class="approach-hint" role="status" hidden></span>
+          </div>
+        </div>
+      </section>
     </aside>
 
     <section id="airport-builder" class="airport-builder" aria-label="Build airport" hidden>
@@ -1266,12 +1261,12 @@
         <li><strong>Tense.</strong> Music by <a href="https://pixabay.com/users/yevhenastafiev-52618283/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=415584">Yevhen Astafiev</a> from <a href="https://pixabay.com/music/build-up-scenes-tense-tense-thriller-415584/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=415584">Pixabay</a></li>
       </ul>
     </section>
-    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.14 (opens in a new tab)">What’s changed in 0.14 <span aria-hidden="true">↗</span></a></p>
+    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.15 (opens in a new tab)">What’s changed in 0.15 <span aria-hidden="true">↗</span></a></p>
     <form method="dialog" class="dialog-footer"><button class="primary-button" type="submit">Done</button></form>
   </dialog>
 
   <dialog id="help-dialog" class="dialog help-dialog" aria-labelledby="help-title">
-    <div class="dialog-heading"><div><h2 id="help-title">Run your airport</h2><p>Select an aircraft on the radar or in Traffic to issue its next clearance. Focus the radar or a flight in Traffic to cycle aircraft with <kbd>Tab</kbd> and <kbd>Shift+Tab</kbd>. Press <kbd>Esc</kbd> to move to the clearance controls.</p></div><button class="icon-button dialog-close" type="button" data-close="help-dialog" aria-label="Close instructions"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div class="dialog-heading"><div><h2 id="help-title">Run your airport</h2><p>Select an aircraft on the radar or in Traffic to open Clearance. Focus the radar or a flight in Traffic to cycle aircraft with <kbd>Tab</kbd> and <kbd>Shift+Tab</kbd>. Press <kbd>Esc</kbd> to clear the selection.</p></div><button class="icon-button dialog-close" type="button" data-close="help-dialog" aria-label="Close instructions"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <button id="tutorial-restart" class="secondary-button" type="button" aria-controls="tutorial-guide" hidden>Restart tutorial</button>
     <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-build"/></svg>Build an airport</h3><p>Use your $100,000 starting budget to place a terminal, control tower, and at least three gates. Draw a taxiway network from the gates to a runway threshold. On an empty site, <strong>Quick build simple airfield</strong> places a connected layout you can edit. Once the checklist is complete, select <strong>Finish building</strong>.</p><p>Select <strong>Build</strong> to pause traffic and edit on the same radar. Press <kbd>R</kbd> to rotate a selected piece, or right-click to cancel placement. Press <kbd>Delete</kbd> then <kbd>Enter</kbd> to remove a selected piece. Unlock, build, and upgrade facilities to add services. Your custom airport has its own save and finances.</p></div>
     <div class="help-section"><h3>Passenger facilities</h3><p>Use a jet bridge to link a terminal and gate. Ground and suspended walkways connect terminals. Terminals and parking lots raise passenger capacity, which improves airline relationships and rent on future leases. Check capacity under <strong>Airport → Manage airport</strong>.</p></div>

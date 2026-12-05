@@ -54,8 +54,12 @@ check_page /whats-changed whats-changed.html
 check_route /index.html 200 text/html
 check_route /whats-changed.html 200 text/html
 check_route /missing-page 404
+check_route /manifest.webmanifest 200 application/manifest+json
+check_asset /manifest.webmanifest manifest.webmanifest
+check_asset /service-worker.js service-worker.js
 for asset in \
     assets/airstry-logo.svg assets/favicon.svg assets/airstry-social.png assets/roboto.woff2 \
+    assets/airstry-icon-192.png assets/airstry-icon-512.png assets/airstry-icon-maskable.png assets/airstry-touch-icon.png \
     assets/music/hiphop1.mp3 assets/music/funk1.mp3 assets/music/house1.mp3 assets/music/lofi1.mp3 \
     assets/music/synth1.mp3 assets/music/future1.mp3 assets/music/tense.mp3 \
     assets/releases/0.2/live-tutorial.png assets/releases/0.2/finances.png \
@@ -68,6 +72,8 @@ for asset in \
     assets/releases/0.8/builder-controls.png \
     assets/releases/0.9/passenger-facilities.png assets/releases/0.9/suspended-walkway.png \
     assets/releases/0.10/collision-replay.png assets/releases/0.11/runway-repair-crew.png \
-    assets/releases/0.12/military-airspace.png assets/releases/0.13/taxiway-turn.png; do
+    assets/releases/0.12/military-airspace.png assets/releases/0.13/taxiway-turn.png \
+    assets/releases/0.14/heathrow-night.png assets/releases/0.14/bird-activity.png assets/releases/0.14/contracts-manager.png \
+    assets/releases/0.15/angled-san-francisco.png assets/releases/0.15/mobile-clearance.png; do
   check_asset "/$asset" "$asset"
 done

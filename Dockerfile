@@ -6,7 +6,7 @@ COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY src/ /usr/share/nginx/html/
 # Keep .html links in the source for opening the files directly.
 RUN cd /usr/share/nginx/html \
-    && checksums="$(sha256sum *.js *.css vendor/*.js)" \
+    && checksums="$(sha256sum *.js *.css vendor/*.js index.html manifest.webmanifest assets/airstry-icon-*.png assets/airstry-touch-icon.png assets/favicon.svg assets/airstry-logo.svg assets/roboto.woff2)" \
     && revision="$(printf '%s\n' "$checksums" | sha256sum)" \
     && sed -Ei \
       -e "s@((src|href)=\"([[:alnum:]_.-]+/)*[[:alnum:]_.-]+\.(js|css))\"@\1?v=${revision%% *}\"@g" \

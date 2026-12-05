@@ -39,6 +39,22 @@
   };
   const generatedPaths = new WeakMap();
 
+  function projectScreenPoint(x, y, view) {
+    if (!view.projection) return { x, y };
+    const { a, b, c, d } = view.projection;
+    const dx = x - view.width / 2;
+    const dy = y - view.height / 2;
+    return { x: view.width / 2 + a * dx + c * dy, y: view.height / 2 + b * dx + d * dy };
+  }
+
+  function applyViewProjection(context, view) {
+    if (!view.projection) return;
+    const { a, b, c, d } = view.projection;
+    context.translate(view.width / 2, view.height / 2);
+    context.transform(a, b, c, d, 0, 0);
+    context.translate(-view.width / 2, -view.height / 2);
+  }
+
   function visitFeatures(layer, type, visitor) {
     if (!layer) return;
     for (let index = 0; index < layer.length; index++) {
@@ -131,16 +147,14 @@
     context.restore();
   }
 
-  function tileLabels(tiles, zoom) {
+  function tileLabels(tiles, zoom, view) {
     const candidates = [];
     for (const { position, data } of tiles) {
       for (const label of data.labels) {
         if (zoom < label.style.zoom) continue;
-        candidates.push({
-          ...label,
-          x: position.left + position.width * label.x,
-          y: position.top + position.height * label.y
-        });
+        const point = projectScreenPoint(position.left + position.width * label.x,
+          position.top + position.height * label.y, view);
+        candidates.push({ ...label, ...point });
       }
     }
     return candidates;
@@ -182,8 +196,11 @@
     if (tiles.length) {
       const first = tiles[0].position;
       const zoom = first.zoom + Math.log2(first.width / 256);
+      context.save();
+      applyViewProjection(context, view);
       for (const tile of tiles) paintTile(context, tile, zoom, colors);
-      paintLabels(context, tileLabels(tiles, zoom), view, colors, labelScales);
+      context.restore();
+      paintLabels(context, tileLabels(tiles, zoom, view), view, colors, labelScales);
     }
     context.restore();
   }
@@ -206,6 +223,7 @@
     context.fillStyle = colors.land;
     context.fillRect(0, 0, width, height);
     context.save();
+    applyViewProjection(context, view);
     context.translate(left, top);
     context.scale(scale, scale);
     context.fillStyle = colors.settlement;
@@ -221,7 +239,7 @@
     context.restore();
 
     const labels = geography.settlements.map(({ name, x, y, kind }) => ({
-      name, x: left + x * scale, y: top + y * scale, style: placeStyles[kind], rank: 0
+      name, ...projectScreenPoint(left + x * scale, top + y * scale, view), style: placeStyles[kind], rank: 0
     }));
     paintLabels(context, labels, view, colors, labelScales);
     context.restore();
