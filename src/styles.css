@@ -743,6 +743,7 @@ button.pilot-alert:hover { border-color: var(--amber); }
 .passenger-review p { margin: 3px 0 0; overflow-wrap: anywhere; }
 .passenger-review-meta { color: var(--muted); font-size: .75rem; }
 .passenger-review-text { color: var(--text); font-size: .8125rem; line-height: 1.4; }
+.passenger-review-action.text-button { min-height: 32px; max-width: 100%; padding-inline: 0; text-align: start; white-space: normal; }
 .traffic-count { margin-left: auto; color: var(--muted); font-size: .8125rem; font-weight: 400; white-space: nowrap; }
 .tower-rating { display: inline-flex; align-items: center; gap: 4px; color: var(--amber); }
 .rating-stars { display: inline-flex; gap: 1px; }
@@ -795,6 +796,7 @@ button.pilot-alert:hover { border-color: var(--amber); }
 #arrival-fuel { margin-inline-start: auto; }
 #arrival-fuel[data-warning="true"] { color: var(--amber); }
 .runway-condition-note { margin: 0; padding: 8px 12px; border-top: 1px solid var(--amber-line); background: var(--amber-muted); color: var(--amber); font-size: .75rem; line-height: 1.4; }
+.runway-weather + .runway-condition-note { border-top: 0; border-bottom: 1px solid var(--amber-line); }
 .flight-incident { --incident-color: var(--red); --incident-line: var(--red-line); --incident-fill: var(--red-muted); margin-top: 4px; padding: 4px 6px; border-inline-start: 2px solid var(--incident-line); background: var(--incident-fill); }
 .flight-incident:is([data-tone="missed"], [data-tone="rejected"]) { --incident-color: var(--amber); --incident-line: var(--amber-line); --incident-fill: var(--amber-muted); }
 .flight-incident-heading { display: flex; align-items: center; gap: 5px; color: var(--incident-color); font-size: .8125rem; }
@@ -1127,6 +1129,19 @@ button.pilot-alert:hover { border-color: var(--amber); }
   background: var(--subtle);
 }
 .dialog-footer.profile-footer { justify-content: space-between; }
+.builder-contract-impacts { list-style: none; margin: 0; padding: 0; }
+.builder-contract-impacts li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  column-gap: 8px;
+  padding: 9px 0;
+  border-block-end: 1px solid var(--line);
+}
+.builder-contract-impacts li > span { color: var(--red); font-variant-numeric: tabular-nums; font-size: .8125rem; }
+.builder-contract-impacts li > p { grid-column: 1 / -1; }
+.builder-contract-dialog .builder-contract-cost { margin-top: 12px; }
+.builder-contract-dialog .dialog-footer { flex-wrap: wrap; }
 .game-over-dialog { width: min(420px, calc(var(--safe-width) - 28px)); }
 .game-over-dialog .dialog-footer { flex-wrap: wrap; }
 .game-over-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }

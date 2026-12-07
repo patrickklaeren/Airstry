@@ -565,7 +565,8 @@
     toAirport({ allowIncomplete = false } = {}) {
       const { issues, gates, taxiways, runways, entries, departureEnds } = this.layoutConnections();
       if (issues.length && !allowIncomplete) return null;
-      const pavedRunways = runways.map(({ start, end, endIds }) => ({
+      const pavedRunways = runways.map(({ id: pieceId, start, end, endIds }) => ({
+        pieceId,
         length: distance(start, end) / worldPerMeter / 0.3048,
         widthWorld: catalog.runway.width,
         ends: [{ id: endIds[0], ...start, heading: heading(start, end) }, { id: endIds[1], ...end, heading: heading(end, start) }]

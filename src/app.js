@@ -6,7 +6,8 @@
   const byId = id => document.getElementById(id);
   const controls = Object.fromEntries([
     "main-menu", "menu-map", "menu-panel", "new-game", "resume-game", "resume-game-label", "transfer-game", "menu-base-airport",
-    "custom-airport-button", "custom-airport-label", "edit-custom-airport", "builder-reset-dialog",
+    "career-save-feedback", "setup-save-feedback",
+    "custom-airport-button", "custom-airport-label", "edit-custom-airport", "builder-reset-dialog", "builder-contract-dialog",
     "menu-button", "session-nav", "session-controls", "tower",
     "theme-toggle", "menu-theme-toggle", "menu-animations", "tower-animations", "settings-toggle", "tower-settings",
     "cheat-form", "cheat-code", "cheat-achievement-warning", "cheat-feedback", "achievements-cheats-note",
@@ -62,7 +63,7 @@
     "radar-flight-rules-announcement", "radar-readouts", "radar-weather-icon", "radar-weather-condition", "radar-weather-readings",
     "weather-visibility", "arrival-runway", "departure-runway", "runway-wind", "use-wind", "radio-log", "radio-preview",
     "runway-quick", "runway-quick-title", "runway-quick-arrival", "runway-quick-departure", "runway-quick-note",
-    "runway-weather-condition", "runway-weather-wind", "runway-weather-visibility",
+    "runway-weather-condition", "runway-weather-wind", "runway-weather-visibility", "runway-visibility-note",
     "runway-wind-chart", "runway-wind-pavement", "runway-wind-arrow",
     "radio-speech", "radio-speech-note", "radio-voice-mode", "radio-voice-mode-note",
     "radio-effects", "radio-volume", "radio-volume-value",
@@ -199,12 +200,17 @@
   const signedMoney = amount => `${amount > 0 ? "+" : ""}${money.format(amount)}`;
   const towerDialogs = ["tower-settings", "profile-dialog", "delete-profile-dialog", "airport-management-dialog",
     "airline-relationship-dialog", "negotiation-dialog", "help-dialog", "weather-dialog", "advanced-gameplay-dialog", "collision-replay-dialog"];
+  const builderDialogs = ["builder-reset-dialog", "builder-contract-dialog"];
   const profileStorageKey = "airstry-profile-v1";
   const customAirportStorageKey = "airstry-custom-airport-v1";
+  const careerStorage = { real: { key: profileStorageKey }, custom: { key: customAirportStorageKey } };
+  const careerWriterId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}/${Math.random()}`;
+  const careerBusyMessage = "This career is open in another Airstry tab. Return that tab to the main menu or close it, then try again.";
   const tutorialStorageKey = "airstry-tutorial";
   let profileStorageUnavailable = false;
   let hasSavedProfile = false;
   let savedAirportCode;
+  let profileDeletionSnapshot;
   let progression = new window.AirstryProgression(loadProfile(), saveProfile);
   const customSave = loadCustomAirport();
   const customAirport = new window.AirstryAirportBuilder(customSave?.design);
@@ -213,6 +219,7 @@
   const towerSessions = { real: {}, custom: { progression: customProgression, mapDisplay: "map" } };
   let towerMode = "real";
   let mountedSimulation;
+  const pendingCareerSaves = new Map();
   let customStorageUnavailable = false;
   let constructionAirport;
   let simulation;
@@ -254,18 +261,22 @@
   let setupRunwayOverrides = {};
   let setupPreviewFrame;
   let weatherEdit;
+  let animationFrame;
   let lastFrame = 0;
   let lastHud = 0;
   let lastRadarFrame = 0;
   let nextRadarFrame = 0;
-  let radarFrameInterval = 0;
+  let radarDirty = true;
+  let wasTowerSuspended;
   let preferredRadioVoiceMode = "device";
   let kokoroRemoved = false;
   let negotiationView;
 
   const map = new window.AirstryMap(controls["airport-map"], {
     onSelect: selectFlight, getInsets: mapInsets,
+    getRunwayCondition: id => simulation?.runwayCondition(id),
     onBackgroundClick: clearFlightSelection, onRunwayLabel: openRunwayQuick, onViewChange: closeRunwayQuick,
+    onRedraw: invalidateRadar,
     onLandingClearance: issueLandingClearance,
     onTaxiDestination: issueProgressiveTaxi, onTaxiDestinationHover: previewProgressiveTaxi,
     onVector: issueVector, onVectorCancel: finishVectorDrawing
@@ -285,7 +296,7 @@
   });
   const menuDemo = new window.AirstryMenuDemo(airports.defaultAirport);
   const basemap = new window.AirstryBasemap(controls["openmap-background"],
-    (status, layer) => renderBasemapStatus(status, layer, "map-status", "map-attribution"));
+    (status, layer) => renderBasemapStatus(status, layer, "map-status", "map-attribution"), invalidateRadar);
   const setupMap = new window.AirstryMap(controls["setup-airport-preview"]);
   const setupBasemap = new window.AirstryBasemap(controls["setup-street-preview"],
     (status, layer) => renderBasemapStatus(status, layer, "setup-preview-status", "setup-preview-attribution"),
@@ -361,6 +372,8 @@
       select.options[0].textContent = systemLabel;
       select.value = preference;
     }
+    invalidateRadar();
+    scheduleAnimation();
   }
 
   function savedTheme() {
@@ -383,6 +396,7 @@
       button.title = action;
       button.setAttribute("aria-label", action);
     }
+    invalidateRadar();
   }
 
   function toggleTheme() {
@@ -404,6 +418,7 @@
     overlayOptions.labelScales[type] = percent / 100;
     slider.setAttribute("aria-valuetext", `${percent} percent`);
     setText(`${id}-value`, `${percent}%`);
+    invalidateRadar();
   }
 
   function restoreLabelSizes() {
@@ -474,13 +489,15 @@
     select.querySelector('[value="map"]').textContent = custom ? "Generated street map" : "Street map";
     select.value = layer;
     basemap.setLayer(custom && layer === "map" ? "generated" : layer);
+    invalidateRadar();
   }
 
-  function renderGameMap(state, delta = 0, suspended = false, construction = null) {
+  function renderGameMap(state, { delta = 0, frozen = false, revealingCollision = false, construction = null } = {}) {
     updateCinematicIncident(construction ? null : state);
     overlayOptions.reducedMotion = animationsReduced();
+    overlayOptions.freezeEffects = frozen && !revealingCollision;
     overlayOptions.snowCover = state.weather ? weatherEffects.render(state, delta, {
-      reducedMotion: overlayOptions.reducedMotion, theme: overlayOptions.theme, suspended
+      reducedMotion: overlayOptions.reducedMotion, theme: overlayOptions.theme, suspended: frozen
     }) : 0;
     const options = construction
       ? { ...overlayOptions, basemap: basemap.visible ? basemap.layer : "diagram", construction: { ...construction, airport: constructionAirport } }
@@ -538,8 +555,7 @@
     return `${twoDigits(Math.floor(whole / 60))}:${twoDigits(whole % 60)}`;
   }
 
-  function readProfile() {
-    const value = localStorage.getItem(profileStorageKey);
+  function parseCareerSave(value) {
     try {
       return JSON.parse(value);
     } catch {
@@ -547,44 +563,158 @@
     }
   }
 
+  function loadCareerSave(mode) {
+    const career = careerStorage[mode];
+    try {
+      career.snapshot = localStorage.getItem(career.key);
+      return parseCareerSave(career.snapshot);
+    } catch {
+      return undefined;
+    }
+  }
+
+  function showCareerFeedback(message = "") {
+    for (const id of ["career-save-feedback", "setup-save-feedback"]) {
+      setText(id, message);
+      controls[id].hidden = !message;
+    }
+  }
+
+  async function claimCareerWriter(career) {
+    if (navigator.locks) {
+      const available = await new Promise(resolve => {
+        career.lockRequest = navigator.locks.request(career.key, { ifAvailable: true }, lock => {
+          if (!lock) return resolve(false);
+          return new Promise(release => {
+            career.release = release;
+            resolve(true);
+          });
+        }).catch(() => resolve(undefined));
+      });
+      if (available !== undefined) return available;
+    }
+
+    // Older browsers use a short renewable lease. Each write also checks the
+    // saved snapshot so an expired lease cannot overwrite another tab's work.
+    const leaseKey = `${career.key}-writer`;
+    const readLease = () => parseCareerSave(localStorage.getItem(leaseKey));
+    const ownsLease = () => readLease()?.id === careerWriterId;
+    const renew = () => localStorage.setItem(leaseKey, JSON.stringify({ id: careerWriterId, expires: Date.now() + 45000 }));
+    try {
+      const held = readLease();
+      if (held && held.id !== careerWriterId && held.expires > Date.now()) return false;
+      renew();
+      await new Promise(resolve => setTimeout(resolve, 40));
+      if (!ownsLease()) return false;
+      const heartbeat = setInterval(() => {
+        try {
+          if (ownsLease()) renew();
+        } catch {
+          // The next save reports unavailable storage.
+        }
+      }, 10000);
+      career.ownsLease = ownsLease;
+      career.release = () => {
+        clearInterval(heartbeat);
+        try {
+          if (ownsLease()) localStorage.removeItem(leaseKey);
+        } catch {
+          // A stored lease expires after the final heartbeat.
+        }
+      };
+    } catch {
+      // A tab with disabled storage can still play for the current session.
+      career.release = () => {};
+    }
+    return true;
+  }
+
+  function releaseCareerWriter(mode) {
+    const career = careerStorage[mode];
+    const release = career.release;
+    career.release = undefined;
+    career.ownsLease = undefined;
+    release?.();
+  }
+
+  async function withCareerWriter(mode, action, blocked = showCareerFeedback) {
+    const career = careerStorage[mode];
+    if (career.release) return action();
+    if (career.pending) return;
+    career.pending = true;
+    try {
+      // A return to the menu can release the previous lock just before reopening.
+      await career.lockRequest;
+      if (!await claimCareerWriter(career)) {
+        blocked(careerBusyMessage);
+        return;
+      }
+      if (mode === "real") refreshInactiveProfile();
+      else refreshInactiveCustomAirport();
+      showCareerFeedback();
+      return action();
+    } finally {
+      career.pending = false;
+      if (controls.tower.hidden || towerMode !== mode) releaseCareerWriter(mode);
+    }
+  }
+
+  function careerWriteBlocked(mode, snapshot) {
+    const career = careerStorage[mode];
+    if (!career.release) return true;
+    if ((!career.ownsLease || career.ownsLease()) && career.snapshot === snapshot) return false;
+    if (!career.stale) {
+      career.stale = true;
+      queueMicrotask(() => {
+        if (mode === towerMode && !controls.tower.hidden) {
+          for (const id of [...towerDialogs, ...builderDialogs, "game-over-dialog"]) controls[id].close();
+          showMenu({ save: false });
+        } else {
+          releaseCareerWriter(mode);
+        }
+        career.snapshot = undefined;
+        if (mode === "real") refreshInactiveProfile();
+        else refreshInactiveCustomAirport();
+        showCareerFeedback("This career was updated in another Airstry tab. Reopen it to continue from the saved progress.");
+        career.stale = false;
+      });
+    }
+    return true;
+  }
+
   function rememberProfileAssignment(saved) {
     hasSavedProfile = Boolean(saved);
     savedAirportCode = saved?.airportCode;
   }
 
-  function matchesProfileAssignment(saved) {
-    return Boolean(saved) === hasSavedProfile && saved?.airportCode === savedAirportCode;
-  }
-
   function loadProfile() {
-    try {
-      const saved = readProfile();
-      rememberProfileAssignment(saved);
-      return saved;
-    } catch {
-      return undefined;
-    }
+    const saved = loadCareerSave("real");
+    if (saved !== undefined) rememberProfileAssignment(saved);
+    return saved;
   }
 
-  function saveProfile(profile) {
+  function saveProfile(profile, immediate = false) {
+    const career = careerStorage.real;
     try {
-      const saved = readProfile();
-      if (!matchesProfileAssignment(saved)) return;
+      const snapshot = localStorage.getItem(career.key);
+      if (careerWriteBlocked("real", snapshot)) return false;
+      if (!immediate && deferCareerSave(profile, "real", saveProfile)) return true;
+      const saved = parseCareerSave(snapshot);
       window.AirstryProgression.preserveSavedCheatLock(profile, saved);
-      localStorage.setItem(profileStorageKey, JSON.stringify(profile));
+      const next = JSON.stringify(profileForStorage(profile, "real"));
+      localStorage.setItem(career.key, next);
+      career.snapshot = next;
       rememberProfileAssignment(profile);
       profileStorageUnavailable = false;
+      return true;
     } catch {
       profileStorageUnavailable = true;
+      return false;
     }
   }
 
   function loadCustomAirport() {
-    try {
-      return JSON.parse(localStorage.getItem(customAirportStorageKey));
-    } catch {
-      return undefined;
-    }
+    return loadCareerSave("custom");
   }
 
   function createCustomProgression(profile) {
@@ -593,17 +723,25 @@
     }, saveCustomAirport);
   }
 
-  function saveCustomAirport(profile = customProgression.profile) {
+  function saveCustomAirport(profile = customProgression.profile, immediate = false) {
+    const career = careerStorage.custom;
     try {
-      const saved = loadCustomAirport();
+      const snapshot = localStorage.getItem(career.key);
+      if (careerWriteBlocked("custom", snapshot)) return false;
+      if (!immediate && deferCareerSave(profile, "custom", saveCustomAirport)) return true;
+      const saved = parseCareerSave(snapshot);
       if (saved?.design?.mapSeed === customAirport.design.mapSeed) {
         window.AirstryProgression.preserveSavedCheatLock(profile, saved.profile);
       }
-      localStorage.setItem(customAirportStorageKey, JSON.stringify({ design: customAirport.design, profile }));
+      const next = JSON.stringify({ design: customAirport.design, profile: profileForStorage(profile, "custom") });
+      localStorage.setItem(career.key, next);
+      career.snapshot = next;
       savedCustomMapSeed = customAirport.design.mapSeed;
       customStorageUnavailable = false;
+      return true;
     } catch {
       customStorageUnavailable = true;
+      return false;
     }
   }
 
@@ -617,15 +755,37 @@
   }
 
   function refreshInactiveProfile() {
-    const wasSaved = hasSavedProfile;
+    const previous = careerStorage.real.snapshot;
     const saved = loadProfile();
-    if (saved === undefined || (!saved && !wasSaved)) return;
+    if (saved === undefined || careerStorage.real.snapshot === previous) return;
     const refreshed = new window.AirstryProgression(saved, saveProfile);
-    const airport = simulation?.getState().airport.icao;
-    if (airport && (refreshed.profile.airportCode !== airport || !refreshed.airportState(airport))) simulation = undefined;
-    progression = refreshed;
-    if (simulation) simulation.progression = progression;
-    renderProfileMenu();
+    if (towerMode === "real") {
+      progression = refreshed;
+      simulation = undefined;
+      tutorial = undefined;
+      startingTime = undefined;
+      renderProfileMenu();
+    } else {
+      towerSessions.real = { progression: refreshed, mapDisplay: towerSessions.real.mapDisplay };
+    }
+  }
+
+  function refreshInactiveCustomAirport() {
+    const previous = careerStorage.custom.snapshot;
+    const saved = loadCustomAirport();
+    if (saved === undefined || careerStorage.custom.snapshot === previous) return;
+    customAirport.design = new window.AirstryAirportBuilder(saved?.design).design;
+    customProgression = createCustomProgression(saved?.profile);
+    savedCustomMapSeed = saved?.design?.mapSeed;
+    if (towerMode === "custom") {
+      progression = customProgression;
+      simulation = undefined;
+      tutorial = undefined;
+      startingTime = undefined;
+    } else {
+      towerSessions.custom = { progression: customProgression, mapDisplay: towerSessions.custom.mapDisplay };
+      renderProfileMenu();
+    }
   }
 
   function renderProfileMenu() {
@@ -644,63 +804,60 @@
 
   function deleteProfile() {
     if (towerMode === "custom") return;
-    try {
-      if (!matchesProfileAssignment(readProfile())) {
-        controls["delete-profile-feedback"].hidden = false;
-        setText("delete-profile-feedback", "The saved profile changed in another tab. Reopen Profile to review it.");
-        return;
-      }
-      localStorage.removeItem(profileStorageKey);
-    } catch {
+    const expected = profileDeletionSnapshot;
+    const error = message => {
       controls["delete-profile-feedback"].hidden = false;
-      setText("delete-profile-feedback", "This browser could not delete your saved profile.");
-      return;
-    }
-    rememberProfileAssignment(null);
-    profileStorageUnavailable = false;
-    progression = new window.AirstryProgression(null, saveProfile);
-    simulation = undefined;
-    controls["delete-profile-dialog"].close();
-    controls["profile-dialog"].close();
-    showMenu();
-  }
-
-  function handleProfileAssignmentChange(event) {
-    if (towerMode === "custom") {
-      if (event.key !== customAirportStorageKey) return;
-      const saved = loadCustomAirport();
-      if (saved?.design?.mapSeed === customAirport.design.mapSeed) reflectSavedCheatLock(saved.profile);
-      return;
-    }
-    if (event.key !== profileStorageKey && event.key !== null) return;
-    try {
-      const saved = readProfile();
-      if (matchesProfileAssignment(saved)) {
-        reflectSavedCheatLock(saved);
+      setText("delete-profile-feedback", message);
+    };
+    return withCareerWriter("real", () => {
+      try {
+        const saved = localStorage.getItem(profileStorageKey);
+        if (saved !== expected || careerWriteBlocked("real", saved)) {
+          error("The saved profile changed in another tab. Reopen Profile to review it.");
+          return;
+        }
+        localStorage.removeItem(profileStorageKey);
+      } catch {
+        error("This browser could not delete your saved profile.");
         return;
       }
-    } catch {
-      return;
-    }
-    refreshInactiveProfile();
-    if (!controls.tower.hidden && !simulation) {
-      for (const id of [...towerDialogs, "game-over-dialog"]) controls[id].close();
-      showMenu();
-    } else if (!controls["menu-setup"].hidden && progression.profile.airportCode !== setupOriginCode) {
-      cancelNewGameSetup();
-    } else if (controls["profile-dialog"].open) {
+      careerStorage.real.snapshot = null;
+      rememberProfileAssignment(null);
+      profileStorageUnavailable = false;
+      progression = new window.AirstryProgression(null, saveProfile);
+      simulation = undefined;
       controls["delete-profile-dialog"].close();
-      controls["profile-name"].value = progression.profile.name;
-      controls["profile-feedback"].hidden = true;
-      renderProfile();
-      renderProfileAchievements();
-    }
+      controls["profile-dialog"].close();
+      showMenu({ save: false });
+    }, error);
   }
 
-  function reflectSavedCheatLock(saved) {
-    if (saved?.cheatsUsed !== true) return;
-    window.AirstryProgression.preserveSavedCheatLock(progression.profile, saved);
-    if (controls["profile-dialog"].open) renderProfileAchievements();
+  function handleCareerStorageChange(event) {
+    for (const [mode, career] of Object.entries(careerStorage)) {
+      const leaseChanged = career.ownsLease && event.key === `${career.key}-writer`;
+      if (event.key !== career.key && event.key !== null && !leaseChanged) continue;
+      if (career.release) {
+        try {
+          careerWriteBlocked(mode, localStorage.getItem(career.key));
+        } catch {
+          // A storage failure is surfaced by the next save.
+        }
+        continue;
+      }
+      if (mode === "custom") {
+        refreshInactiveCustomAirport();
+      } else {
+        refreshInactiveProfile();
+        if (towerMode === "real" && !controls["menu-setup"].hidden && progression.profile.airportCode !== setupOriginCode) {
+          cancelNewGameSetup();
+        }
+      }
+      if (mode === towerMode && controls["profile-dialog"].open) {
+        if (document.activeElement !== controls["profile-name"]) controls["profile-name"].value = progression.profile.name;
+        renderProfile();
+        renderProfileAchievements();
+      }
+    }
   }
 
   function localClock(timezone, showSeconds = false) {
@@ -763,6 +920,45 @@
     }
   }
 
+  function deferCareerSave(profile, mode, save) {
+    if (mode !== towerMode || controls.tower.hidden || simulation?.progression?.profile !== profile) return false;
+    if (!pendingCareerSaves.has(mode)) queueMicrotask(() => flushDeferredCareerSave(mode));
+    pendingCareerSaves.set(mode, { profile, save });
+    return true;
+  }
+
+  function flushDeferredCareerSave(mode) {
+    const write = pendingCareerSaves.get(mode);
+    pendingCareerSaves.delete(mode);
+    if (write) write.save(write.profile, true);
+  }
+
+  function profileForStorage(profile, mode) {
+    if (mode !== towerMode || simulation?.progression?.profile !== profile
+      || simulation.getState().airport.icao !== profile.airportCode || !Number.isFinite(startingTime)) return profile;
+    return { ...profile, shift: {
+      checkpoint: simulation.createCheckpoint(), startingTime, mapDisplay: controls["geography-layer"].value
+    } };
+  }
+
+  function flushCareer() {
+    // A paused clearance may have changed even when the progression clock did not move.
+    if (simulation) progression.save();
+    else progression.flush();
+    flushDeferredCareerSave(towerMode);
+  }
+
+  function resumeSavedShift() {
+    const { airportCode, shift } = progression.profile;
+    if (!Number.isFinite(shift?.startingTime) || shift.checkpoint?.state?.gameOver) return false;
+    const airport = window.AirstrySimulation.checkpointAirport(shift.checkpoint, airportCode);
+    if (!airport || Boolean(airport.custom) !== (towerMode === "custom")) return false;
+    simulation = new window.AirstrySimulation(airport, { progression, checkpoint: shift.checkpoint });
+    startingTime = shift.startingTime;
+    setMapDisplay(shift.mapDisplay === "diagram" ? "diagram" : "map");
+    return true;
+  }
+
   function startAirport(airport, options, mapDisplay) {
     const saveTransfer = options.transferProfile && hasSavedProfile;
     const nextProgression = saveTransfer ? new window.AirstryProgression(progression.profile, saveProfile) : progression;
@@ -785,6 +981,7 @@
     setMapDisplay(mapDisplay);
     startingTime = Date.now();
     showTower();
+    flushCareer();
   }
 
   function mountTower() {
@@ -854,13 +1051,13 @@
     document.title = `Airstry · ${state.airport.icao} Tower`;
     if (!tutorial && !hasSeenTutorial()) tutorial = new window.AirstryTutorial();
     renderHud(state);
-    renderGameMap(state);
     controls["airport-title"].focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
 
-  function showMenu() {
-    progression.flush();
+  function showMenu({ save = true } = {}) {
+    const mode = towerMode;
+    if (save) flushCareer();
     cameraKeys.clear();
     map.cancelVector();
     closeRunwayQuick();
@@ -883,10 +1080,12 @@
       switchTowerMode("real");
       refreshInactiveProfile();
     }
+    releaseCareerWriter(mode);
     controls["main-menu"].hidden = false;
     renderProfileMenu();
     document.title = "Airstry";
     renderMenuMap();
+    scheduleAnimation();
     controls[controls["resume-game"].hidden ? "new-game" : "resume-game"].focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
@@ -918,6 +1117,7 @@
       map.setConstruction(null);
       constructionAirport = undefined;
     }
+    invalidateRadar();
   }
 
   function renderCustomTowerHeading() {
@@ -938,8 +1138,13 @@
   }
 
   function openCustomBuilder() {
+    return withCareerWriter("custom", enterCustomBuilder);
+  }
+
+  function enterCustomBuilder() {
     switchTowerMode("custom");
-    progression.flush();
+    if (!simulation) resumeSavedShift();
+    flushCareer();
     if (savedCustomMapSeed !== customAirport.design.mapSeed) saveCustomAirport();
     cameraKeys.clear();
     map.cancelVector();
@@ -968,9 +1173,17 @@
     }
   }
 
-  function startCustomTower() {
+  function startCustomTower(confirmContractImpact = false) {
     const airport = customAirport.toAirport();
     if (!airport) return;
+    if (!confirmContractImpact) {
+      const airlines = window.AirstrySimulation.eligibleAirlinesFor(airport);
+      const impacts = progression.previewConstructionContracts(airport, airlines);
+      if (impacts.length) {
+        customBuilderUI.showContractImpact(impacts);
+        return;
+      }
+    }
     const previous = simulation?.getState();
     if (previous && !previous.gameOver) {
       const { changed, issue } = simulation.applyAirportLayout(airport);
@@ -981,6 +1194,7 @@
       setTowerBuilding(false);
       if (changed) mountAirportControls(airport);
       showTower();
+      flushCareer();
       return;
     }
     setTowerBuilding(false);
@@ -1269,7 +1483,7 @@
     const reputation = progression.airportState(airport).reputation;
     const contracts = progression.activeContractCount(airport);
     const { balance, transactions } = progression.profile;
-    const { income, incomePaused, staffWage, managerWage = 0, paymentInterval } = progression.operatingForecast(airport, state.activeRunways, state.runwayMaintenance);
+    const { income, incomePaused, staffWage, managerWage = 0, paymentInterval } = simulation.operatingForecast();
     const expenses = staffWage + managerWage;
     setText("airport-stats-balance", money.format(balance));
     setText("airport-stats-contracts", `${contracts} ${contracts === 1 ? "contract" : "contracts"}`);
@@ -1306,6 +1520,33 @@
     controls["airport-stats-empty"].hidden = rows.length > 0;
   }
 
+  const passengerReviewActions = {
+    shops: { label: "View terminal shops", dialog: true, open: () => focusAirportInvestment("airport-terminal-shops") },
+    crews: { label: "View maintenance crews", dialog: true, open: () => focusAirportInvestment("airport-maintenance-crews") },
+    parking: { label: "Open parking tools", open: () => {
+      openCustomBuilder();
+      customBuilderUI.setCatalogOpen(true);
+      byId("builder-catalog").querySelector('button[data-type="parking-small"]').focus();
+    } },
+    maintenance: { label: "Review runway maintenance", open: () => focusRunwayOperation("airport-runways-title") },
+    runways: { label: "Check active runways", open: () => {
+      const runways = byId("runway-title").closest("details");
+      runways.open = true;
+      runways.querySelector("summary").focus({ preventScroll: true });
+    } },
+    traffic: { label: "Check traffic deadlines", open: () => {
+      const traffic = controls["traffic-panel"];
+      traffic.open = true;
+      renderFlights(simulation.getState());
+      traffic.querySelector("summary").focus({ preventScroll: true });
+    } }
+  };
+
+  function focusAirportInvestment(id) {
+    showProgressionDialog("airport-management-dialog", "airport-management-tab");
+    byId(id).focus();
+  }
+
   function renderPassengerReviews(state) {
     const reviews = progression.airportState(state.airport.icao)?.passengerReviews;
     if (reviews === lastPassengerReviews) return;
@@ -1328,6 +1569,14 @@
       const destination = makeElement("p", "passenger-review-meta", `Flying to ${review.destination}`);
       const comment = makeElement("p", "passenger-review-text", review.text);
       row.append(heading, identity, destination, comment);
+      const action = passengerReviewActions[review.topic];
+      if (action && (review.topic !== "parking" || towerMode === "custom")) {
+        const button = makeElement("button", "text-button passenger-review-action", action.label);
+        button.type = "button";
+        button.dataset.reviewAction = review.topic;
+        if (action.dialog) button.setAttribute("aria-haspopup", "dialog");
+        row.append(button);
+      }
       return row;
     });
     controls["passenger-reviews-feed"].replaceChildren(...entries);
@@ -1450,7 +1699,7 @@
   function weatherIcon(weather) {
     if (weather.snow) return "snow";
     if (weather.rain) return "rain";
-    if (weather.mist) return "fog";
+    if (weather.mist || weather.visibility < 3) return "fog";
     return weather.condition === "Clear" ? "sun" : "cloud";
   }
 
@@ -1513,6 +1762,15 @@
     setText("runway-weather-condition", weather.condition);
     setText("runway-weather-wind", wind);
     setText("runway-weather-visibility", weatherVisibility(weather.visibility));
+    const lowVisibility = weather.visibility < 3;
+    controls["runway-visibility-note"].hidden = !lowVisibility;
+    if (lowVisibility) {
+      const { commercial, ga } = window.AirstrySimulation.visibilityMinimums;
+      const minimums = ({ land, takeoff }) => `${weatherVisibility(land)} to land, ${weatherVisibility(takeoff)} to take off`;
+      const restriction = weather.visibility < commercial.takeoff ? "Landings and takeoffs suspended. "
+        : weather.visibility < commercial.land ? "Landings suspended. " : "";
+      setText("runway-visibility-note", `${restriction}Minimum visibility · Commercial ${minimums(commercial)}. Instrument GA ${minimums(ga)}.`);
+    }
   }
 
   function renderWeather(state) {
@@ -1567,7 +1825,7 @@
   function flightTone(flight) {
     if (flight.status === "diverting") return "diversion";
     if (flight.emergency || flight.response || runwayExcursion(flight)) return "emergency";
-    if (minimumFuel(flight)) return "hold";
+    if (minimumFuel(flight) || flight.sectorExitWarning) return "hold";
     if (flight.missedApproachReason) return "missed";
     if (hasRejectedTakeoff(flight) || flight.groundIncident) return "rejected";
     if (flight.wakeEncounter || flight.weatherDeferred) return "hold";
@@ -1597,6 +1855,7 @@
     if (flight.status === "diverting") return "Emergency diversion";
     if (flight.emergency) return "Emergency";
     if (minimumFuel(flight)) return "Minimum fuel";
+    if (flight.sectorExitWarning) return "Leaving sector soon";
     if (flight.missedApproachReason) return "Missed approach";
     if (flight.wakeEncounter) return "Wake turbulence";
     if (flight.taxiFollowing) return flight.speed === 0 ? "Waiting for traffic" : "Taxi queue";
@@ -1631,6 +1890,7 @@
     const button = makeElement("button", "flight-strip");
     button.type = "button";
     button.dataset.flightId = flight.id;
+    button.setAttribute("aria-keyshortcuts", "ArrowUp ArrowDown");
     const spokenCallsign = radioCallsign(flight);
     if (spokenCallsign !== flight.callsign) button.title = spokenCallsign;
 
@@ -1725,6 +1985,8 @@
   }
 
   function renderFlights(state) {
+    const list = controls["flight-list"];
+    const focused = list.contains(document.activeElement) ? document.activeElement.closest(".flight-strip") : null;
     const flights = prioritizedTraffic(state.flights);
     const active = flights.filter(flight => !completeStatuses.has(flight.status));
     // Keep the traffic selection usable without moving the radar camera.
@@ -1741,9 +2003,9 @@
       }
     }
 
-    const list = controls["flight-list"];
     if (!flights.length) {
       if (list.firstElementChild !== flightEmpty) list.replaceChildren(flightEmpty);
+      if (focused) controls["traffic-panel"].querySelector("summary").focus({ preventScroll: true });
       return;
     }
 
@@ -1771,6 +2033,10 @@
       if (current !== button) list.insertBefore(button, current);
       current = button.nextElementSibling;
     }
+    if (focused && document.activeElement !== focused) {
+      const replacement = focused.isConnected ? focused : flightStrips.get(selectedFlightId ?? active[0]?.id)?.button;
+      (replacement ?? controls["traffic-panel"].querySelector("summary")).focus();
+    }
   }
 
   function clearanceDescription(flight, state) {
@@ -1781,6 +2047,11 @@
     }
     if (flight.response) return runwayExcursion(flight) ? "Emergency services are recovering this aircraft."
       : "Emergency services are managing this aircraft.";
+    if (flight.sectorExitWarning) {
+      return simulation.vfrWeatherBlocked(flight)
+        ? "Aircraft is nearing the sector boundary. VFR operations are suspended. Clear a diversion."
+        : `Aircraft is nearing the sector boundary. Assign an approach or turn it back. An unhandled exit costs ${money.format(window.AirstryProgression.diversionPenalty.fee)}.`;
+    }
     if (flight.taxiFollowing) {
       const leader = state.flights.find(other => other.id === flight.taxiFollowing);
       const traffic = leader?.callsign ?? "traffic";
@@ -2110,6 +2381,7 @@
     vectorFlightId = flight.id;
     renderVectorStatus(flight);
     renderNextClearance(flight);
+    invalidateRadar();
     controls["airport-map"].focus({ preventScroll: true });
     return true;
   }
@@ -2117,6 +2389,7 @@
   function previewProgressiveTaxi(destination) {
     hoveredTaxiDestination = destination;
     updateTaxiPreview();
+    invalidateRadar();
   }
 
   function updateTaxiPreview() {
@@ -2145,6 +2418,7 @@
 
   function renderClearance(state, occupied = occupiedResponseRunways(state)) {
     const flight = state.flights.find(item => item.id === selectedFlightId);
+    const focusedControl = controls["clearance-panel"].contains(document.activeElement) ? document.activeElement : null;
     controls["clearance-panel"].hidden = !flight;
     renderFlightIncident(flight, state.elapsed);
     renderFlightDeadline(controls["clearance-ground-timer"], flight, state.elapsed);
@@ -2185,8 +2459,7 @@
     lastClearance = signature;
     setText("clearance-callsign", flight?.callsign || "");
     setText("clearance-description", description);
-    const focused = document.activeElement?.closest(".clearance-actions")
-      ? document.activeElement.dataset.command : null;
+    const focused = focusedControl?.dataset.command;
     const buttons = actions.filter(action => !nonButtonClearances.has(action.id)).map(action => {
       const primary = !["go-around", "hold-taxi", "cancel-takeoff", "cancel-land", "cancel-departure", "divert"].includes(action.id)
         && (action.id !== "takeoff" || flight.status !== "taxi-held")
@@ -2240,7 +2513,10 @@
     const nextFocus = buttons.find(button => button.dataset.command === focused && !button.disabled)
       || buttons.find(button => button.dataset.command === clearanceToggle[focused] && !button.disabled);
     renderNextClearance(flight);
-    nextFocus?.focus();
+    if (focusedControl && (document.activeElement !== focusedControl || focusedControl.disabled || focusedControl.closest("[hidden]"))) {
+      const target = flight ? nextFocus || buttons.find(button => !button.disabled) || controls["clearance-description"] : controls["airport-map"];
+      target.focus();
+    }
   }
 
   function radioCallsign({ callsign, telephony = window.AirstrySimulation.telephonyForCallsign(callsign) }) {
@@ -2521,6 +2797,7 @@
     if (flight) map.focusCinematicFlight(flight);
     else map.clearCinematicFocus();
     syncCinematicMusic(Boolean(flight));
+    invalidateRadar();
   }
 
   function renderRunwayAlerts(state) {
@@ -2610,6 +2887,7 @@
       }
     }
     map.focusIncident(incident);
+    invalidateRadar();
   }
 
   function mountSnowRunwayRows(airport) {
@@ -2921,9 +3199,7 @@
 
   function renderFinances() {
     const profile = progression.profile;
-    const state = simulation.getState();
-    const { icao } = state.airport;
-    const forecast = progression.operatingForecast(icao, state.activeRunways, state.runwayMaintenance);
+    const forecast = simulation.operatingForecast();
     setText("finance-balance", money.format(profile.balance));
     setText("finance-income", money.format(profile.income));
     setText("finance-expenses", money.format(profile.expenses));
@@ -2978,7 +3254,7 @@
     manager.parentElement.hidden = !managerWage;
     if (managerWage) setText(`${prefix}-manager-wage`, money.format(-managerWage));
     controls[`${prefix}-note`].hidden = !incomePaused;
-    setText(`${prefix}-note`, "Gate rent and shop income pause if arrivals or departures have no open runway. Wages continue.");
+    setText(`${prefix}-note`, "Gate rent and shop income pause when closures or movement holds stop arrivals or departures. Wages continue.");
   }
 
   function economyMetrics(entries) {
@@ -3110,12 +3386,17 @@
       const points = capacity.relationshipBonus === 1 ? "point" : "points";
       setText("airport-capacity-impact", `Capacity adds ${capacity.relationshipBonus} ${points} to airline relationships. The rent premium applies to new and renewed leases.`);
     }
-    renderOperatingForecast("airport-operating", progression.operatingForecast(snapshot.icao, state.activeRunways, state.runwayMaintenance));
+    const forecast = simulation.operatingForecast();
+    renderOperatingForecast("airport-operating", forecast);
     const shop = economyItem("Terminal shops", `${snapshot.shops} of ${snapshot.maxShops} open`);
-    shop.actions.before(economyMetrics([[`Income / ${interval} min`, money.format(snapshot.shopIncome)]]));
+    shop.item.id = "airport-terminal-shops";
+    shop.item.tabIndex = -1;
+    shop.actions.before(economyMetrics([[`Income / ${interval} min`, money.format(forecast.shopIncome)]]));
     shop.actions.append(economyButton(`Open shop · ${money.format(snapshot.shopPrice)}`, "shop", "",
       snapshot.shops >= snapshot.maxShops || balance < snapshot.shopPrice));
-    const staff = economyItem("Maintenance crews", `${snapshot.staff} of ${snapshot.maxStaff} hired. Crews slow runway wear.`);
+    const staff = economyItem("Maintenance crews", `${snapshot.staff} of ${snapshot.maxStaff} hired. Crews keep the terminal clean and slow runway wear.`);
+    staff.item.id = "airport-maintenance-crews";
+    staff.item.tabIndex = -1;
     staff.actions.before(economyMetrics([[`Wages / ${interval} min`, money.format(snapshot.staffWage)]]));
     staff.actions.append(economyButton(`Hire crew · ${money.format(snapshot.staffPrice)}`, "staff", "",
       snapshot.staff >= snapshot.maxStaff || balance < snapshot.staffPrice));
@@ -3317,6 +3598,14 @@
       if (meter.value !== runway.condition) meter.value = runway.condition;
       repair.update(runway.condition, runStatus, job);
     }
+  }
+
+  function focusRunwayOperation(title) {
+    controls["operations-tool"].open = true;
+    renderRunwayMaintenance(simulation.getState());
+    const heading = byId(title);
+    heading.scrollIntoView({ block: "nearest" });
+    heading.focus({ preventScroll: true });
   }
 
   function runwayRepairControls(runway, reopeningCondition) {
@@ -3675,6 +3964,7 @@
   }
 
   function renderHud(state) {
+    invalidateRadar();
     const occupied = occupiedResponseRunways(state);
     renderTransport(state);
     renderAirportStats(state);
@@ -3957,6 +4247,13 @@
 
   function beginNewGame() {
     if (controls["setup-config"].hidden || controls["start-game"].disabled || !setupForecast) return;
+    const forecast = setupForecast;
+    return withCareerWriter("real", () => {
+      if (forecast === setupForecast && !controls["setup-config"].hidden) startConfiguredAirport();
+    });
+  }
+
+  function startConfiguredAirport() {
     const { airport, weather, weatherMode } = setupForecast.getState();
     const transferProfile = setupMode === "transfer";
     refreshInactiveProfile();
@@ -3981,10 +4278,12 @@
   }
 
   function continueAirport() {
-    refreshInactiveProfile();
-    if (!progression.profile.airportCode) return;
-    if (simulation && !simulation.getState().gameOver) showTower();
-    else openNewGameSetup("continue");
+    return withCareerWriter("real", () => {
+      if (!progression.profile.airportCode) return;
+      if (!simulation || simulation.getState().gameOver) resumeSavedShift();
+      if (simulation && !simulation.getState().gameOver) showTower();
+      else openNewGameSetup("continue");
+    });
   }
 
   function renderTransferNote(error) {
@@ -4156,6 +4455,8 @@
       return;
     }
     if (target?.closest?.("button:not(.flight-strip), summary, a")) return;
+    const strip = target?.closest?.(".flight-strip");
+    if (strip && strip.dataset.flightId !== String(selectedFlightId)) return;
     const flight = simulation.getState().flights.find(item => item.id === selectedFlightId);
     const next = nextClearanceButton(flight);
     if (next) {
@@ -4177,7 +4478,7 @@
     if (!cameraDirections.has(key) || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey
       || controls.tower.hidden
       || event.target?.closest?.("input, select, textarea, [contenteditable], #music-player, [data-open-dialog=music-player]")) return;
-    if (isBuilding() ? controls["builder-reset-dialog"].open
+    if (isBuilding() ? builderDialogs.some(id => controls[id].open)
       : isTowerSuspended() || vectorFlightId || simulation.getState().gameOver) return;
     event.preventDefault();
     if (event.repeat || cameraKeys.has(key)) return;
@@ -4186,29 +4487,28 @@
   }
 
   function handleAircraftShortcut(event) {
-    if ((event.key !== "Tab" && event.key !== "Escape") || event.defaultPrevented || event.isComposing
+    const { key } = event;
+    if ((key !== "ArrowUp" && key !== "ArrowDown" && key !== "Escape") || event.defaultPrevented || event.isComposing
       || event.altKey || event.ctrlKey || event.metaKey || controls.tower.hidden || isTowerSuspended()) return;
-    if (event.key === "Escape" && controls["music-player"].open) return;
+    if (key === "Escape" && controls["music-player"].open) return;
 
-    if (event.key === "Escape" && quickRunwayLabel) {
+    if (key === "Escape" && quickRunwayLabel) {
       event.preventDefault();
       closeRunwayQuick();
       controls["airport-map"].focus({ preventScroll: true });
       return;
     }
-    if (event.key === "Escape" && map.cancelVector()) {
+    if (key === "Escape" && map.cancelVector()) {
       event.preventDefault();
       controls["approach-vector"].focus();
       return;
     }
-    const target = event.target;
-    const flightFocus = controls["flight-list"].contains(target) || target === controls["airport-map"];
-    if (!flightFocus && target !== document.body && target !== controls["airport-title"]) return;
+    const inTraffic = controls["flight-list"].contains(event.target);
+    if (!inTraffic && event.target !== controls["airport-map"]) return;
 
     const state = simulation.getState();
     if (state.gameOver) return;
-    if (event.key === "Escape") {
-      if (!flightFocus) return;
+    if (key === "Escape") {
       event.preventDefault();
       if (selectedFlightId) {
         clearFlightSelection();
@@ -4222,14 +4522,15 @@
     const active = prioritizedTraffic(state.flights.filter(flight => !completeStatuses.has(flight.status)));
     if (!active.length) return;
     event.preventDefault();
-    const current = active.findIndex(flight => flight.id === selectedFlightId);
+    const focusedId = event.target.closest(".flight-strip")?.dataset.flightId;
+    const current = active.findIndex(flight => String(flight.id) === String(focusedId ?? selectedFlightId));
+    const previous = key === "ArrowUp";
     const next = current < 0
-      ? (event.shiftKey ? active.length - 1 : 0)
-      : (current + (event.shiftKey ? -1 : 1) + active.length) % active.length;
+      ? (previous ? active.length - 1 : 0)
+      : (current + (previous ? -1 : 1) + active.length) % active.length;
     const id = active[next].id;
     selectFlight(id);
-    const focus = controls["traffic-panel"].open ? flightStrips.get(id)?.button : controls["airport-map"];
-    focus?.focus({ preventScroll: true });
+    if (inTraffic) flightStrips.get(id)?.button.focus({ preventScroll: true });
   }
 
   function handleFlightCommandShortcut(event) {
@@ -4258,6 +4559,13 @@
 
   function bindProgressionControls() {
     const reviews = controls["passenger-reviews-panel"];
+    controls["passenger-reviews-feed"].addEventListener("click", event => {
+      const topic = event.target.closest("button[data-review-action]")?.dataset.reviewAction;
+      if (!Object.hasOwn(passengerReviewActions, topic)) return;
+      reviews.querySelector("summary").focus({ preventScroll: true });
+      reviews.open = false;
+      passengerReviewActions[topic].open();
+    });
     reviews.addEventListener("keydown", event => {
       if (event.key !== "Escape" || !reviews.open) return;
       event.preventDefault();
@@ -4298,16 +4606,26 @@
     controls["profile-form"].addEventListener("submit", event => {
       event.preventDefault();
       const name = controls["profile-name"].value.trim();
-      if (controls.tower.hidden) refreshInactiveProfile();
-      if (name) progression.setName(name);
-      controls["profile-name"].value = progression.profile.name;
-      renderProfile();
-      controls["profile-feedback"].hidden = false;
-      const unavailable = towerMode === "custom" ? customStorageUnavailable : profileStorageUnavailable;
-      setText("profile-feedback", name ? (unavailable ? "Progress cannot be saved in this browser." : "Profile saved.")
-        : "Enter a display name.");
+      const feedback = message => {
+        controls["profile-feedback"].hidden = false;
+        setText("profile-feedback", message);
+      };
+      if (!name) {
+        feedback("Enter a display name.");
+        return;
+      }
+      withCareerWriter(towerMode, () => {
+        if (!controls["profile-dialog"].open) return;
+        progression.setName(name);
+        flushCareer();
+        controls["profile-name"].value = progression.profile.name;
+        renderProfile();
+        const unavailable = towerMode === "custom" ? customStorageUnavailable : profileStorageUnavailable;
+        feedback(unavailable ? "Progress cannot be saved in this browser." : "Profile saved.");
+      }, feedback);
     });
     controls["delete-profile"].addEventListener("click", () => {
+      profileDeletionSnapshot = careerStorage.real.snapshot;
       controls["delete-profile-feedback"].hidden = true;
       controls["delete-profile-dialog"].showModal();
     });
@@ -4357,10 +4675,16 @@
       renderNegotiationQuote(snapshot, airline, airline.negotiation);
     });
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) progression.flush();
+      if (document.hidden) flushCareer();
     });
-    window.addEventListener("pagehide", () => progression.flush());
-    window.addEventListener("storage", handleProfileAssignmentChange);
+    window.addEventListener("pagehide", () => {
+      flushCareer();
+      for (const mode of Object.keys(careerStorage)) releaseCareerWriter(mode);
+    });
+    window.addEventListener("pageshow", event => {
+      if (event.persisted && !controls.tower.hidden) showMenu({ save: false });
+    });
+    window.addEventListener("storage", handleCareerStorageChange);
   }
 
   function bindMusicControls() {
@@ -4631,7 +4955,10 @@
     controls["military-exercise-alert"].title = `Show the restricted area on radar. Entry costs ${money.format(militaryPenalty.fee)} and ${militaryPenalty.reputation} airport reputation points.`;
     controls["military-exercise-alert"].addEventListener("click", () => {
       const exercise = simulation?.getState().militaryExercise;
-      if (exercise) map.focusMilitaryExercise(exercise);
+      if (exercise) {
+        map.focusMilitaryExercise(exercise);
+        invalidateRadar();
+      }
     });
     bindProgressionControls();
     bindTutorialControls();
@@ -4644,13 +4971,7 @@
     });
     for (const [id, title] of [["runway-maintenance-alert", "airport-runways-title"],
       ["snow-runway-alert", "snow-operations-title"], ["debris-runway-alert", "debris-operations-title"]]) {
-      controls[id].addEventListener("click", () => {
-        operations.open = true;
-        renderRunwayMaintenance(simulation.getState());
-        const heading = byId(title);
-        heading.scrollIntoView({ block: "nearest" });
-        heading.focus({ preventScroll: true });
-      });
+      controls[id].addEventListener("click", () => focusRunwayOperation(title));
     }
     controls["airport-runways"].addEventListener("click", event => {
       const button = event.target.closest('button[data-economy-action="repair"]');
@@ -4931,7 +5252,14 @@
     document.addEventListener("keyup", event => cameraKeys.delete(event.key.toLowerCase()));
     window.addEventListener("blur", () => cameraKeys.clear());
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) cameraKeys.clear();
+      if (document.hidden) {
+        cameraKeys.clear();
+        lastFrame = 0;
+      }
+      else {
+        invalidateRadar();
+        scheduleAnimation();
+      }
     });
 
     controls["approach-choices"].addEventListener("click", event => {
@@ -4965,6 +5293,7 @@
     controls["geography-layer"].addEventListener("change", event => setMapDisplay(event.target.value));
     window.addEventListener("online", () => {
       basemap.retry();
+      invalidateRadar();
       setupBasemap.retry();
       scheduleSetupPreview();
     });
@@ -4997,46 +5326,77 @@
     });
   }
 
+  function scheduleAnimation() {
+    if (animationFrame === undefined && !document.hidden) animationFrame = requestAnimationFrame(animate);
+  }
+
+  function invalidateRadar() {
+    radarDirty = true;
+    if (!controls.tower.hidden) scheduleAnimation();
+  }
+
+  function animateTower(now, delta) {
+    const suspended = isTowerSuspended();
+    const state = simulation.getState();
+    if (!suspended && !state.paused && !state.gameOver) simulation.step(delta);
+    const running = !suspended && !state.paused && !state.gameOver;
+    const newCollision = state.gameOver && gameOverRevealAt === undefined;
+    if (newCollision) {
+      gameOverRevealAt = now + (animationsReduced() ? 0 : 1250);
+      weatherEffects.silenceThunder();
+    }
+    if (newCollision || suspended !== wasTowerSuspended || (running && now - lastHud >= 150)) {
+      renderHud(state);
+      lastHud = now;
+    }
+    wasTowerSuspended = suspended;
+
+    const cameraEnabled = !suspended && !state.gameOver;
+    if (!cameraEnabled || vectorFlightId) cameraKeys.clear();
+    else if (cameraKeys.size && delta > 0) panCamera(delta);
+    const revealingCollision = state.gameOver && now < gameOverRevealAt;
+    const gameOverDue = state.gameOver && !revealingCollision && !controls["game-over-dialog"].open;
+    const continuous = running || revealingCollision || (cameraEnabled && (cameraKeys.size || map.cameraInTransit));
+    if (radarDirty || gameOverDue || (continuous && now + 0.5 >= nextRadarFrame)) {
+      radarDirty = false;
+      const radarDelta = delta && lastRadarFrame ? Math.min((now - lastRadarFrame) / 1000, 0.15) : delta;
+      renderGameMap(state, { delta: running ? radarDelta : 0, frozen: !running, revealingCollision });
+      const followingFrame = nextRadarFrame + 1000 / 60;
+      nextRadarFrame = followingFrame <= now || !continuous ? now + 1000 / 60 : followingFrame;
+      lastRadarFrame = now;
+    }
+    if (gameOverDue) showGameOver(state);
+    return running || revealingCollision || (cameraEnabled && (cameraKeys.size || map.cameraInTransit));
+  }
+
+  function renderAnimationFrame(now, delta) {
+    if (controls.tower.hidden) {
+      if (controls["main-menu"].hidden || animationsReduced()) return false;
+      renderMenuMap(delta);
+      return true;
+    }
+    if (!isBuilding()) return animateTower(now, delta);
+    if (builderDialogs.some(id => controls[id].open)) cameraKeys.clear();
+    else if (cameraKeys.size && delta > 0) panCamera(delta);
+    if (radarDirty) {
+      radarDirty = false;
+      renderGameMap(simulation?.getState() ?? { airport: constructionAirport, flights: [] },
+        { frozen: true, construction: customBuilderUI.radarOverlay });
+    }
+    return cameraKeys.size > 0;
+  }
+
   function animate(now) {
     const delta = lastFrame ? Math.min((now - lastFrame) / 1000, 0.15) : 0;
     lastFrame = now;
-    if (controls.tower.hidden) {
-      if (!controls["main-menu"].hidden && !animationsReduced()) renderMenuMap(delta);
-    } else if (isBuilding()) {
-      if (controls["builder-reset-dialog"].open) cameraKeys.clear();
-      else if (cameraKeys.size && delta > 0) panCamera(delta);
-      renderGameMap(simulation?.getState() ?? { airport: constructionAirport, flights: [] }, 0, true, customBuilderUI.radarOverlay);
-    } else {
-      const suspended = isTowerSuspended();
-      const state = suspended ? simulation.getState() : simulation.step(delta);
-      if (state.gameOver && gameOverRevealAt === undefined) {
-        gameOverRevealAt = now + (animationsReduced() ? 0 : 1250);
-        weatherEffects.silenceThunder();
-        renderHud(state);
-      }
-      if (now - lastHud >= 150) {
-        renderHud(state);
-        lastHud = now;
-      }
-      const frozen = suspended || state.gameOver;
-      if (frozen || vectorFlightId) cameraKeys.clear();
-      else if (cameraKeys.size && delta > 0) panCamera(delta);
-      const interactive = !frozen && (!state.paused || cameraKeys.size || vectorFlightId || map.cameraInTransit);
-      const revealingCollision = state.gameOver && now < gameOverRevealAt;
-      const interval = interactive || revealingCollision ? 1000 / 60 : 1000 / 20;
-      const rateChanged = interval !== radarFrameInterval;
-      if (rateChanged || now + 0.5 >= nextRadarFrame) {
-        const radarDelta = rateChanged || !lastRadarFrame ? delta : Math.min((now - lastRadarFrame) / 1000, 0.15);
-        renderGameMap(state, frozen ? 0 : radarDelta, frozen);
-        // Keep the planned cadence through small swings in browser frame timing.
-        const followingFrame = nextRadarFrame + interval;
-        nextRadarFrame = rateChanged || followingFrame <= now ? now + interval : followingFrame;
-        lastRadarFrame = now;
-        radarFrameInterval = interval;
-      }
-      if (state.gameOver && now >= gameOverRevealAt && !controls["game-over-dialog"].open) showGameOver(state);
+    let continuous;
+    try {
+      continuous = renderAnimationFrame(now, delta);
+    } finally {
+      animationFrame = undefined;
     }
-    requestAnimationFrame(animate);
+    if (continuous || (!controls.tower.hidden && radarDirty)) scheduleAnimation();
+    else lastFrame = 0;
   }
 
   const customBuilderUI = new window.AirstryAirportBuilderUI({
@@ -5053,7 +5413,9 @@
       refreshConstructionAirport();
       saveCustomAirport();
       renderCustomTowerHeading();
+      invalidateRadar();
     },
+    onRedraw: invalidateRadar,
     onStart: startCustomTower,
     onReset: resetCustomAirport
   });
@@ -5066,6 +5428,15 @@
   restoreLabelSizes();
   restoreRadioSpeech();
   setMapDisplay(controls["geography-layer"].value);
+  const radarResize = new ResizeObserver(invalidateRadar);
+  for (const element of [masthead, constructionViewport, ...["airport-map", "radar-readouts", "tutorial-overlay", "tower-sidebar",
+    "airport-stats-panel", "traffic-panel", "clearance-panel", "tower-operations"].map(id => controls[id])]) {
+    radarResize.observe(element);
+  }
+  const dialogState = new MutationObserver(invalidateRadar);
+  for (const id of [...towerDialogs, ...builderDialogs, "game-over-dialog"]) {
+    dialogState.observe(controls[id], { attributes: true, attributeFilter: ["open"] });
+  }
   new ResizeObserver(scheduleSetupPreview).observe(controls["setup-airport-preview"]);
   new ResizeObserver(([{ contentRect }]) => {
     if (!collisionReplay || !contentRect.width || !contentRect.height) return;
@@ -5074,20 +5445,23 @@
   }).observe(controls["collision-replay-map"]);
   new ResizeObserver(([{ contentRect }]) => {
     if (!controls["airport-management-dialog"].open || controls["airport-finances-panel"].hidden || !contentRect.width) return;
-    const { airport, activeRunways } = simulation.getState();
-    const { paymentInterval } = progression.operatingForecast(airport.icao, activeRunways);
+    const { paymentInterval } = simulation.operatingForecast();
     renderIncomeChart(progression.profile, paymentInterval);
   }).observe(controls["finance-chart"]);
   renderMenuMap();
   document.fonts.ready.then(() => {
     menuMap.invalidateView();
     setupMap.invalidateView();
+    map.invalidateView();
     renderMenuMap();
   });
   systemReducedMotion.addEventListener("change", () => {
     applyAnimationPreference(animationPreference);
     renderMenuMap();
   });
-  window.addEventListener("resize", () => renderMenuMap());
-  requestAnimationFrame(animate);
+  window.addEventListener("resize", () => {
+    renderMenuMap();
+    invalidateRadar();
+  });
+  scheduleAnimation();
 })();

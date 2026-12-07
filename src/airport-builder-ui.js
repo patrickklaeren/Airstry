@@ -30,7 +30,7 @@
   }
 
   class AirstryAirportBuilderUI {
-    constructor({ model, map, getBalance, layoutIssue, onSpend, onChange, onStart, onReset }) {
+    constructor({ model, map, getBalance, layoutIssue, onSpend, onChange, onStart, onReset, onRedraw }) {
       this.model = model;
       this.map = map;
       this.canvas = map.canvas;
@@ -42,6 +42,7 @@
       this.onChange = onChange;
       this.onStart = onStart;
       this.onReset = onReset;
+      this.onRedraw = onRedraw;
       this.catalog = model.constructor.catalog;
       this.dimensions = model.constructor.dimensions;
       this.quickBuildCost = model.constructor.quickBuildCost;
@@ -58,7 +59,8 @@
       this.ui = {};
       for (const id of ["balance", "start", "name", "catalog", "catalog-panel", "catalog-jump", "select", "cancel", "rotate",
         "instruction", "status", "inspector", "selection", "selection-detail", "unlock", "upgrade", "remove",
-        "readiness", "issues", "quick-build", "quick-build-cost", "reset", "reset-dialog"]) {
+        "readiness", "issues", "quick-build", "quick-build-cost", "reset", "reset-dialog",
+        "contract-dialog", "contract-impacts", "contract-cost"]) {
         this.ui[id] = document.getElementById(`builder-${id}`);
       }
       this.mobile = window.matchMedia("(max-width: 760px)");
@@ -72,6 +74,9 @@
         if (this.model.design.name !== previous) this.onChange();
       });
       this.ui.start.addEventListener("click", () => this.onStart());
+      this.ui["contract-dialog"].addEventListener("close", () => {
+        if (this.ui["contract-dialog"].returnValue === "finish") this.onStart(true);
+      });
       this.ui["catalog-jump"].addEventListener("click", () => {
         const open = !this.ui["catalog-panel"].hasAttribute("data-expanded");
         this.setCatalogOpen(open);
@@ -97,7 +102,7 @@
         if (event.key === "Escape") this.handleEscape(event);
       });
       document.addEventListener("keydown", event => {
-        if (this.screen.hidden || this.ui["reset-dialog"].open || event.defaultPrevented || event.repeat
+        if (this.screen.hidden || this.ui["reset-dialog"].open || this.ui["contract-dialog"].open || event.defaultPrevented || event.repeat
           || event.altKey || event.ctrlKey || event.metaKey
           || event.target.closest?.("dialog, input, textarea, select, [contenteditable]")) return;
         if (event.key === "Delete" && this.selectedId !== null) {
@@ -110,7 +115,8 @@
         }
       });
       const cancelFromMenu = event => {
-        if (this.screen.hidden || this.ui["reset-dialog"].open || event.target.closest("input, textarea, [contenteditable]")) return;
+        if (this.screen.hidden || this.ui["reset-dialog"].open || this.ui["contract-dialog"].open
+          || event.target.closest("input, textarea, [contenteditable]")) return;
         event.preventDefault();
         this.cancelPlacement();
       };
@@ -143,6 +149,7 @@
     setCatalogOpen(open) {
       this.ui["catalog-panel"].toggleAttribute("data-expanded", open);
       this.ui["catalog-jump"].setAttribute("aria-expanded", String(open));
+      this.onRedraw?.();
     }
 
     reset() {
@@ -156,6 +163,23 @@
     setStatus(message = "", isError = false) {
       this.ui.status.textContent = message;
       this.ui.status.dataset.error = String(isError);
+    }
+
+    showContractImpact(impacts) {
+      const lostRent = impacts.reduce((total, impact) => total + impact.rentLost, 0);
+      const fees = impacts.reduce((total, impact) => total + impact.fee, 0);
+      this.ui["contract-impacts"].replaceChildren(...impacts.map(({ name, before, after, reasons, ended }) => {
+        const row = element("li");
+        row.append(element("strong", "", name), element("span", "", `Reputation ${before} → ${after}`),
+          element("p", "", [...reasons, ended ? "Lease ends" : "Lease continues"].join(" · ")));
+        return row;
+      }));
+      const cost = this.ui["contract-cost"];
+      cost.hidden = !fees;
+      if (fees) cost.textContent = `${money.format(fees)} in early termination fees. ${money.format(lostRent)} less gate rent per cycle.`;
+      const dialog = this.ui["contract-dialog"];
+      dialog.returnValue = "";
+      dialog.showModal();
     }
 
     renderCatalog() {
@@ -321,6 +345,7 @@
       const result = change();
       if (!result.ok) {
         this.setStatus(result.message, true);
+        this.renderPreview();
         return false;
       }
       const issue = this.layoutIssue?.();
@@ -394,7 +419,7 @@
     }
 
     handleEscape(event) {
-      if (this.ui["reset-dialog"].open) return;
+      if (this.ui["reset-dialog"].open || this.ui["contract-dialog"].open) return;
       if (this.mobile.matches && this.ui["catalog-panel"].hasAttribute("data-expanded")) {
         this.setCatalogOpen(false);
         this.ui["catalog-jump"].focus();
@@ -509,6 +534,7 @@
         }
       }
       this.preview = preview;
+      this.onRedraw?.();
     }
   }
 

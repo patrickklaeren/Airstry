@@ -19,7 +19,7 @@
 
 ## Play
 
-Open [`src/index.html`](src/index.html) in a recent browser. Start a custom airport from a blank site or take over a real-world airport. The main menu’s **What’s changed** link opens the [Airstry 0.16 release notes](src/whats-changed.html#version-0-16).
+Open [`src/index.html`](src/index.html) in a recent browser. Start a custom airport from a blank site or take over a real-world airport. The main menu’s **What’s changed** link opens the [Airstry 0.17 release notes](src/whats-changed.html#version-0-17).
 
 ### Install on your home screen
 
@@ -97,7 +97,8 @@ The `dev` scenarios replace the current tower traffic at your airport. Settings 
 | Key | Action |
 | --- | --- |
 | `W`, `A`, `S`, `D` | Pan the radar |
-| `Tab` / `Shift+Tab` | Cycle through aircraft while focused on the radar or a flight in Traffic |
+| `↑` / `↓` | Cycle through aircraft while focused on the radar or a flight in Traffic |
+| `Tab` / `Shift+Tab` | Move between controls |
 | `←` / `→`, then `Enter` | Cycle through visible taxi targets and issue taxi clearance while focused on the radar |
 | `Space` | Issue the selected aircraft’s next clearance when it is marked with that shortcut |
 | `Shift+Space` | Pause or resume the tower |
@@ -113,9 +114,9 @@ The `dev` scenarios replace the current tower traffic at your airport. Settings 
 
 Takeoffs and landings earn fees. Incursions and flight delays cost money and can hurt airport reputation. Gate leases provide recurring rent, and airlines consider their relationship with your airport when negotiating or renewing a contract. A real-world assignment begins with **$25,000**. At a custom airport, construction and operations draw from one balance.
 
-Cancelling a departure at its stand costs **$1,500** and **6 airport reputation points**. A diversion penalty costs **$3,500** and **12 airport reputation points**. VFR-only aircraft cancelled or diverted during IFR conditions are exempt. A military airspace violation costs **$5,000** and **18 airport reputation points**. These penalties appear in Finances.
+Cancelling a departure at its stand costs **$1,500** and **6 airport reputation points**. A diversion penalty costs **$3,500** and **12 airport reputation points**. An unhandled arrival that leaves the sector incurs the same penalty and lowers its airline's relationship score if it is a commercial flight. VFR-only aircraft cancelled, diverted or lost from the sector during IFR conditions are exempt. A military airspace violation costs **$5,000** and **18 airport reputation points**. These penalties appear in Finances.
 
-The **Airport** sidebar shows your balance, active airline contracts, and recurring income and expenses. Open **Airport** in the footer for **Finances**, **Manage airport**, and **Airline contracts**, where you can review leases and browse bids. Open **Profile → Achievements** to see your milestones.
+The **Airport** sidebar shows your balance, active airline contracts, and recurring income and expenses. Gate rent and shop income pause when arrivals or departures have no usable runway. Wages continue. Open **Airport** in the footer for **Finances**, **Manage airport**, and **Airline contracts**, where you can review leases and browse bids. Open **Profile → Achievements** to see your milestones.
 
 Select the footer star to read fictional passenger reviews. They appear every few simulated minutes and can point to improvements like adding shops or keeping delays down.
 
@@ -127,7 +128,7 @@ Start a **Marketing campaign** from **Airport → Manage airport** and set a bud
 
 Worn runway surfaces can cause missed approaches. The tower alerts you at **35%** runway condition and links directly to maintenance. At **25%** or below, the runway closes and can interrupt traffic and recurring income. Open **Operations → Runway maintenance** to choose a target and preview the cost and estimated closure. A larger repair takes longer in simulated time. **Dispatch repair** sends a vehicle that waits for the runway to clear and closes both directions until the work is done and the vehicle exits. A partial repair can restore the surface to service when your budget is tight.
 
-Your custom layout, finances, and career progress save separately from your real-world career. Choose **Continue building** to reopen your saved layout. Your real-world profile continues at its assigned airport. Transferring to another real-world airport resets the balance and reputation, and the new airport starts with fresh facilities and contracts. Your name, career record, and achievements carry over.
+Your custom layout, finances, and career progress save separately from your real-world career. Choose **Continue building** to reopen your saved layout. Your real-world profile continues at its assigned airport. Each career can be played in one browser tab at a time. Return to the main menu to open it in another tab. Transferring to another real-world airport resets the balance and reputation, and the new airport starts with fresh facilities and contracts. Your name, career record, and achievements carry over.
 
 | Airport finances | Airline negotiations |
 | --- | --- |
@@ -195,7 +196,7 @@ AI generated or assisted with approximately 99% of Airstry’s development.
 | [`src/openmap.js`](src/openmap.js) and [`src/street-map.js`](src/street-map.js) | Optional street-map vector tiles and basemap rendering |
 | [`src/radio-speech.js`](src/radio-speech.js) and [`src/radio-kokoro.js`](src/radio-kokoro.js) | Browser speech, radio effects, and optional Kokoro speech synthesis in a worker |
 
-The custom layout, airport profiles, preferences, and tutorial completion use browser `localStorage`. The current flights and their clearances live in memory. Continuing after a reload starts a fresh tower session at the saved airport with its economic progress. The optional Kokoro voice pack downloads about 118 MB to IndexedDB and generates speech locally once installed.
+The custom layout, airport profiles, live shifts, preferences, and tutorial completion use browser `localStorage`. Continue restores the airport's flights, clearances, weather and runway work at the saved simulation time. The optional Kokoro voice pack downloads about 118 MB to IndexedDB and generates speech locally once installed.
 
 ### Verify a change
 

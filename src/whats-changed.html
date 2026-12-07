@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#00a8ff">
-  <meta name="description" content="Airstry 0.16 keeps the mobile radar steady when you select aircraft and gives tower controls room above the iPhone home indicator.">
-  <title>What’s changed in Airstry 0.16</title>
+  <meta name="description" content="Airstry 0.17 adds 3D aircraft, clearer taxi routes and smarter junctions, low-visibility operations, and live shift saves.">
+  <title>What’s changed in Airstry 0.17</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="stylesheet" href="styles.css">
   <script>
@@ -25,18 +25,28 @@
   </header>
 
   <main class="release-shell">
-    <header class="release-hero" id="version-0-16">
+    <header class="release-hero" id="version-0-17">
       <div>
-        <p class="release-version">Version 0.16</p>
+        <p class="release-version">Version 0.17</p>
         <h1>What’s changed</h1>
-        <p class="release-intro">Switch between aircraft on a steadier mobile radar and reach the tower tools above the iPhone home indicator.</p>
+        <p class="release-intro">See more detail on the radar, work clearer taxi routes, and pick up the same tower shift after reloading.</p>
       </div>
     </header>
 
     <div class="release-layout">
       <nav class="release-nav" aria-label="On this page">
-        <a href="#mobile-clearance-0-16">Steadier mobile radar</a>
-        <a href="#iphone-footer-0-16">iPhone footer spacing</a>
+        <a href="#radar-detail-0-17">3D aircraft and radar detail</a>
+        <a href="#airlines-0-17">European airlines and liveries</a>
+        <a href="#taxi-routes-0-17">Taxi routes and junctions</a>
+        <a href="#low-visibility-0-17">Low visibility</a>
+        <a href="#shift-saves-0-17">Live shift saves</a>
+        <a href="#runway-income-0-17">Runway closures and income</a>
+        <a href="#sector-exit-0-17">Arrival sector warnings</a>
+        <a href="#construction-contracts-0-17">Construction and contracts</a>
+        <a href="#review-actions-0-17">Passenger review actions</a>
+        <a href="#traffic-keyboard-0-17">Keyboard navigation</a>
+        <a href="#paused-radar-0-17">Paused radar performance</a>
+        <a href="#version-0-16">Version 0.16</a>
         <a href="#version-0-15">Version 0.15</a>
         <a href="#version-0-14">Version 0.14</a>
         <a href="#version-0-13">Version 0.13</a>
@@ -55,9 +65,77 @@
       </nav>
 
       <article class="release-notes" aria-label="Airstry release notes">
-        <section id="mobile-clearance-0-16" aria-labelledby="mobile-clearance-0-16-title">
-          <h2 id="mobile-clearance-0-16-title">Switch aircraft without shifting the radar</h2>
-          <p>On narrow screens, Clearance opens above the anchored Airport and Traffic rows. Switching between visible aircraft or tapping empty radar space preserves the map’s position and zoom. Airport and Traffic start collapsed to give you more room to work.</p>
+        <section id="radar-detail-0-17" aria-labelledby="radar-detail-0-17-title">
+          <h2 id="radar-detail-0-17-title">See aircraft and pavement in more detail</h2>
+          <ul>
+            <li>Commercial and general aviation aircraft have 3D fuselages, wings, and engines that show their shape as they bank or turn. Navigation lights and beacons follow the model.</li>
+            <li>Pinch or scroll to scale aircraft, vehicles, and pavement with the map. Labels and controls keep their usual size.</li>
+            <li>Runway surfaces show rubber buildup and cracking as they wear. Stop bars and their lights follow the angle of the taxiway they cross.</li>
+          </ul>
+        </section>
+
+        <section id="airlines-0-17" aria-labelledby="airlines-0-17-title">
+          <h2 id="airlines-0-17-title">Welcome more European airlines</h2>
+          <p>easyJet, Ryanair, Air France, KLM, Iberia, SWISS, Wizz Air, and Aer Lingus join the airline market and traffic roster, with their own liveries and radio callsigns. General aviation paint schemes vary by registration.</p>
+        </section>
+
+        <section id="taxi-routes-0-17" aria-labelledby="taxi-routes-0-17-title">
+          <h2 id="taxi-routes-0-17-title">Read the taxi route and give traffic room to turn</h2>
+          <p>Select an aircraft to see its remaining taxi clearance as a solid outlined route with a destination marker. Departures use green, arrivals use blue, and route previews are dashed. At junctions, aircraft slow down early, let traffic ahead complete its turn, and resume once the path clears.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.17/taxi-junction.png" aria-label="View the Heathrow taxi junction screenshot at full size">
+              <img src="assets/releases/0.17/taxi-junction.png" width="1440" height="900" loading="lazy" alt="Heathrow radar with a green taxi route and a clearance message that the selected aircraft is yielding near B1">
+            </a>
+            <figcaption>At Heathrow, a departure slows for a turning aircraft while its assigned route stays highlighted.</figcaption>
+          </figure>
+        </section>
+
+        <section id="low-visibility-0-17" aria-labelledby="low-visibility-0-17-title">
+          <h2 id="low-visibility-0-17-title">Plan around fog and visibility limits</h2>
+          <p>Drifting fog obscures aircraft and pavement detail on the radar. The Runways panel shows the visibility limits for commercial and instrument-rated general aviation flights. If visibility drops below the limit, arrivals may go around and departures still lining up may return to hold.</p>
+        </section>
+
+        <section id="shift-saves-0-17" aria-labelledby="shift-saves-0-17-title">
+          <h2 id="shift-saves-0-17-title">Resume your live shift after reloading</h2>
+          <p>Continue restores aircraft, clearances, weather, runway incidents, and service vehicles at the saved simulation time. Paid runway work resumes without a second charge. Each career can be played in one tab at a time. Return to the main menu to continue the career in another tab.</p>
+        </section>
+
+        <section id="runway-income-0-17" aria-labelledby="runway-income-0-17-title">
+          <h2 id="runway-income-0-17-title">Runway closures affect the books</h2>
+          <p>Gate rent and shop income pause whenever arrivals or departures have no usable runway. The Airport sidebar, Finances, and payments use the same availability. Staff and manager wages continue during closures.</p>
+        </section>
+
+        <section id="sector-exit-0-17" aria-labelledby="sector-exit-0-17-title">
+          <h2 id="sector-exit-0-17-title">Respond before an arrival leaves the sector</h2>
+          <p>Pilots call before leaving the sector, and their flight strip shows the warning. An unhandled exit costs <strong>$3,500</strong> and <strong>12 airport reputation points</strong>. A commercial flight also damages the airline relationship. Flights limited to VFR get a waiver during IFR conditions.</p>
+        </section>
+
+        <section id="construction-contracts-0-17" aria-labelledby="construction-contracts-0-17-title">
+          <h2 id="construction-contracts-0-17-title">Check how construction affects airline contracts</h2>
+          <p>Before finishing a custom layout that reduces service, review which airlines are affected, their projected reputation, and any lost rent and termination fees. Confirming applies a 30-point penalty to each affected airline relationship. Replacement runways start at full condition.</p>
+        </section>
+
+        <section id="review-actions-0-17" aria-labelledby="review-actions-0-17-title">
+          <h2 id="review-actions-0-17-title">Act on passenger feedback</h2>
+          <p>Passenger reviews can open the matching panel for shops, crews, custom airport parking, runway maintenance, active runways, or traffic deadlines.</p>
+        </section>
+
+        <section id="traffic-keyboard-0-17" aria-labelledby="traffic-keyboard-0-17-title">
+          <h2 id="traffic-keyboard-0-17-title">Move between Traffic and Clearance with the keyboard</h2>
+          <p>Use <kbd>Tab</kbd> and <kbd>Shift+Tab</kbd> to move through the controls. With the radar or a flight strip focused, use <kbd>↑</kbd> and <kbd>↓</kbd> to cycle aircraft.</p>
+        </section>
+
+        <section id="paused-radar-0-17" aria-labelledby="paused-radar-0-17-title">
+          <h2 id="paused-radar-0-17-title">Keep the paused radar responsive at lower cost</h2>
+          <p>The radar stops redrawing when idle in Pause, Settings, or construction. Panning, zooming, and editing a layout still refresh the view.</p>
+        </section>
+
+        <section id="version-0-16" aria-labelledby="mobile-clearance-0-16-title">
+          <p class="release-version">Version 0.16</p>
+          <div id="mobile-clearance-0-16">
+            <h2 id="mobile-clearance-0-16-title">Switch aircraft without shifting the radar</h2>
+            <p>On narrow screens, Clearance opens above the anchored Airport and Traffic rows. Switching between visible aircraft or tapping empty radar space preserves the map’s position and zoom. Airport and Traffic start collapsed to give you more room to work.</p>
+          </div>
         </section>
 
         <section id="iphone-footer-0-16" aria-labelledby="iphone-footer-0-16-title">

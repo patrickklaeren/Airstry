@@ -24,6 +24,23 @@
     }));
   }
 
+  function makeFogTexture(document, dark) {
+    const texture = document.createElement('canvas');
+    texture.width = 256;
+    texture.height = 128;
+    const context = texture.getContext('2d');
+    context.scale(2, 1);
+    const color = dark ? '156, 174, 193' : '226, 234, 239';
+    const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gradient.addColorStop(0, `rgba(${color}, 1)`);
+    gradient.addColorStop(0.45, `rgba(${color}, 0.68)`);
+    gradient.addColorStop(0.75, `rgba(${color}, 0.23)`);
+    gradient.addColorStop(1, `rgba(${color}, 0)`);
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, 128, 128);
+    return texture;
+  }
+
   function makeThunderBuffer(context) {
     const duration = 3.4;
     const { sampleRate } = context;
@@ -59,6 +76,7 @@
       this.motionPreference = global.matchMedia?.('(prefers-reduced-motion: reduce)');
       this.rain = scatterParticles(156, 42);
       this.snow = scatterParticles(190, 73);
+      this.fog = scatterParticles(10, 1959);
       this.thunderRandom = randomSampler(Date.now());
       this.reset();
     }
@@ -187,12 +205,14 @@
       const { weather } = state;
       const rain = strength(weather.rain);
       const snow = strength(weather.snow);
+      const visibility = Number.isFinite(weather.visibility) ? weather.visibility : 10;
+      const fog = Math.max(weather.mist ? 0.17 : 0, clamp((3.5 - visibility) / 3.5, 0, 1));
       const temperature = Number.isFinite(weather.temperature) ? weather.temperature : 0;
       const elapsed = state.paused || suspended ? 0 : Math.max(0, state.elapsed - this.previousElapsed);
       this.previousElapsed = state.elapsed;
       this.updateSnowCover(snow, rain, temperature, elapsed);
       this.updateThunder(state, elapsed, suspended);
-      if (!this.context || (!rain && !snow && !weather.mist)) {
+      if (!this.context || (!rain && !snow && !fog)) {
         this.clear();
         this.weatherKey = null;
         return this.snowCover;
@@ -202,24 +222,40 @@
       if (!this.width || !this.height) return this.snowCover;
       const advance = elapsed > 0 && !reducedMotion ? clamp(deltaSeconds || 0, 0, 0.15) : 0;
       this.clock += advance;
-      const weatherKey = [rain, snow, weather.mist, weather.visibility, weather.direction, weather.speed, reducedMotion, theme].join('/');
+      const weatherKey = [rain, snow, fog, weather.direction, weather.speed, reducedMotion, theme].join('/');
       if (!advance && !resized && weatherKey === this.weatherKey) return this.snowCover;
 
       this.weatherKey = weatherKey;
       this.clear();
-      const context = this.context;
       const dark = theme === 'dark';
-      if (weather.mist) {
-        const visibility = clamp(Number(weather.visibility) || 0, 0, 10);
-        context.fillStyle = dark ? `rgba(150, 172, 194, ${0.04 + (1 - visibility / 10) * 0.09})`
-          : `rgba(230, 239, 246, ${0.05 + (1 - visibility / 10) * 0.15})`;
-        context.fillRect(0, 0, this.width, this.height);
-      }
-      const wind = -Math.sin((Number(weather.direction) || 0) * radians) * clamp(Number(weather.speed) || 0, 0, 90);
+      const direction = (Number(weather.direction) || 0) * radians;
+      const speed = clamp(Number(weather.speed) || 0, 0, 90);
+      const wind = -Math.sin(direction) * speed;
+      if (fog) this.paintFog(fog, wind, Math.cos(direction) * speed, dark);
       if (rain) this.paintRain(rain, wind, reducedMotion, dark);
       if (snow) this.paintSnow(snow, wind, reducedMotion, dark);
       this.painted = true;
       return this.snowCover;
+    }
+
+    paintFog(density, windX, windY, dark) {
+      const { context, width, height, clock } = this;
+      if (!this.fogTexture || this.fogTextureDark !== dark) {
+        this.fogTexture = makeFogTexture(this.canvas.ownerDocument, dark);
+        this.fogTextureDark = dark;
+      }
+      context.fillStyle = dark ? `rgba(131, 151, 174, ${density * 0.18})` : `rgba(223, 233, 241, ${density * 0.23})`;
+      context.fillRect(0, 0, width, height);
+      for (const patch of this.fog) {
+        const patchWidth = width * (0.62 + patch.size * 0.57);
+        const patchHeight = height * (0.46 + patch.size * 0.38);
+        const drift = 0.36 + patch.speed * 0.44;
+        const x = wrap(patch.x * width + clock * (3 + windX * drift) + patchWidth / 2, width + patchWidth) - patchWidth;
+        const y = wrap(patch.y * height + clock * windY * drift + patchHeight / 2, height + patchHeight) - patchHeight;
+        context.globalAlpha = density * (0.26 + patch.speed * 0.12);
+        context.drawImage(this.fogTexture, x, y, patchWidth, patchHeight);
+      }
+      context.globalAlpha = 1;
     }
 
     paintRain(intensity, wind, reducedMotion, dark) {

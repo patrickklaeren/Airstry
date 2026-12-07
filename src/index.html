@@ -291,6 +291,7 @@
       <div class="menu-actions">
         <div class="menu-session-actions">
           <p id="menu-base-airport" class="menu-base-airport" hidden></p>
+          <p id="career-save-feedback" class="menu-base-airport" role="status" hidden></p>
           <button id="new-game" class="primary-button menu-action" type="button" aria-controls="menu-setup"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>New game<svg class="icon menu-action-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
           <button id="resume-game" class="primary-button menu-action" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span id="resume-game-label">Continue</span><svg class="icon menu-action-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
           <button id="transfer-game" class="secondary-button menu-action" type="button" aria-controls="menu-setup" hidden><svg class="icon" aria-hidden="true"><use href="#i-takeoff"/></svg>Transfer airport<svg class="icon menu-action-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
@@ -312,7 +313,7 @@
         </div>
       </div>
       <nav class="menu-project-links" aria-label="Airstry project">
-        <a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.16 (opens in a new tab)">What’s changed <span class="airport-code">v0.16</span> <span aria-hidden="true">↗</span></a>
+        <a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.17 (opens in a new tab)">What’s changed <span class="airport-code">v0.17</span> <span aria-hidden="true">↗</span></a>
         <a id="source-link" href="https://github.com/patrickklaeren/Airstry" target="_blank" rel="noopener" aria-label="Open source on GitHub (opens in a new tab)">Open source on GitHub <span aria-hidden="true">↗</span></a>
       </nav>
     </section>
@@ -452,6 +453,7 @@
         </div>
         <footer class="setup-actions">
           <p id="setup-transfer-note" class="setup-transfer-note" role="status" hidden></p>
+          <p id="setup-save-feedback" class="setup-transfer-note" role="status" hidden></p>
           <button id="setup-back" class="secondary-button" type="button">Change airport</button>
           <button id="setup-next" class="primary-button" type="button" disabled>Next</button>
           <button id="start-game" class="primary-button" type="button" disabled>Start game</button>
@@ -478,7 +480,7 @@
   <main id="tower" class="dashboard" aria-labelledby="airport-title" hidden>
     <section class="radar-surface" id="radar-surface" aria-label="Airport radar">
       <canvas id="openmap-background" hidden aria-hidden="true"></canvas>
-      <canvas id="airport-map" tabindex="0" aria-keyshortcuts="W A S D Tab Shift+Tab G ArrowLeft ArrowRight Enter Escape" aria-label="Angled airport radar. Use W, A, S and D to pan. On touch screens, drag to pan and pinch to zoom. Select an aircraft to open Clearance. Press G to assign a heading to a selected arrival. Click a highlighted taxiway label, waypoint, or runway label to issue clearance. Use Left or Right Arrow to cycle taxi targets and Enter to clear taxi. Press Escape or click an empty area to clear flight selection. With no aircraft selected, click a runway label to set its active roles."></canvas>
+      <canvas id="airport-map" tabindex="0" aria-keyshortcuts="W A S D ArrowUp ArrowDown G ArrowLeft ArrowRight Enter Escape" aria-label="Angled airport radar. Use W, A, S and D to pan. On touch screens, drag to pan and pinch to zoom. Use Up or Down Arrow to select an aircraft and open Clearance. Press G to assign a heading to a selected arrival. Click a highlighted taxiway label, waypoint, or runway label to issue clearance. Use Left or Right Arrow to cycle taxi targets and Enter to clear taxi. Press Escape or click an empty area to clear flight selection. With no aircraft selected, click a runway label to set its active roles."></canvas>
       <canvas id="weather-effects" aria-hidden="true"></canvas>
     </section>
 
@@ -566,6 +568,7 @@
                 <path id="runway-wind-arrow" class="runway-wind-arrow" d="M149 38v20m-4-5 4 5 4-5" aria-hidden="true"/>
               </svg>
             </div>
+            <p id="runway-visibility-note" class="runway-condition-note" hidden></p>
             <p id="runway-selection-note" class="panel-note runway-selection-note">Keep one or more runways active for each role. Click empty radar space to deselect the aircraft, then click a runway label for quick controls.</p>
             <div class="runway-selects">
               <fieldset class="setup-choice-group" aria-describedby="runway-selection-note"><legend><svg class="icon arrival-text" aria-hidden="true"><use href="#i-land"/></svg>Arrivals</legend><div id="arrival-runway" class="setup-tile-grid"></div></fieldset>
@@ -783,6 +786,17 @@
         <form class="dialog-footer" method="dialog">
           <button class="secondary-button" value="cancel" type="submit" autofocus>Cancel</button>
           <button class="secondary-button danger-button" value="reset" type="submit">Reset airport</button>
+        </form>
+      </dialog>
+      <dialog id="builder-contract-dialog" class="dialog builder-contract-dialog" aria-labelledby="builder-contract-title" aria-describedby="builder-contract-note">
+        <header class="dialog-heading">
+          <div><h2 id="builder-contract-title">Construction affects airline leases</h2><p id="builder-contract-note">Finishing this layout will lower your reputation with the airlines below.</p></div>
+        </header>
+        <ul id="builder-contract-impacts" class="builder-contract-impacts"></ul>
+        <p id="builder-contract-cost" class="builder-contract-cost"></p>
+        <form class="dialog-footer" method="dialog">
+          <button class="secondary-button" value="back" type="submit" autofocus>Keep building</button>
+          <button class="secondary-button danger-button" value="finish" type="submit">Finish anyway</button>
         </form>
       </dialog>
     </section>
@@ -1261,12 +1275,12 @@
         <li><strong>Tense.</strong> Music by <a href="https://pixabay.com/users/yevhenastafiev-52618283/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=415584">Yevhen Astafiev</a> from <a href="https://pixabay.com/music/build-up-scenes-tense-tense-thriller-415584/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=415584">Pixabay</a></li>
       </ul>
     </section>
-    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.16 (opens in a new tab)">What’s changed in 0.16 <span aria-hidden="true">↗</span></a></p>
+    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.17 (opens in a new tab)">What’s changed in 0.17 <span aria-hidden="true">↗</span></a></p>
     <form method="dialog" class="dialog-footer"><button class="primary-button" type="submit">Done</button></form>
   </dialog>
 
   <dialog id="help-dialog" class="dialog help-dialog" aria-labelledby="help-title">
-    <div class="dialog-heading"><div><h2 id="help-title">Run your airport</h2><p>Select an aircraft on the radar or in Traffic to open Clearance. Focus the radar or a flight in Traffic to cycle aircraft with <kbd>Tab</kbd> and <kbd>Shift+Tab</kbd>. Press <kbd>Esc</kbd> to clear the selection.</p></div><button class="icon-button dialog-close" type="button" data-close="help-dialog" aria-label="Close instructions"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div class="dialog-heading"><div><h2 id="help-title">Run your airport</h2><p>Select an aircraft on the radar or in Traffic to open Clearance. With the radar or a flight strip focused, press <kbd>↑</kbd> or <kbd>↓</kbd> to cycle aircraft. Use <kbd>Tab</kbd> and <kbd>Shift+Tab</kbd> to move between controls. Press <kbd>Esc</kbd> to clear the selection.</p></div><button class="icon-button dialog-close" type="button" data-close="help-dialog" aria-label="Close instructions"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <button id="tutorial-restart" class="secondary-button" type="button" aria-controls="tutorial-guide" hidden>Restart tutorial</button>
     <div class="help-section"><h3><svg class="icon" aria-hidden="true"><use href="#i-build"/></svg>Build an airport</h3><p>Use your $100,000 starting budget to place a terminal, control tower, and at least three gates. Draw a taxiway network from the gates to a runway threshold. On an empty site, <strong>Quick build simple airfield</strong> places a connected layout you can edit. Once the checklist is complete, select <strong>Finish building</strong>.</p><p>Select <strong>Build</strong> to pause traffic and edit on the same radar. Press <kbd>R</kbd> to rotate a selected piece, or right-click to cancel placement. Press <kbd>Delete</kbd> then <kbd>Enter</kbd> to remove a selected piece. Unlock, build, and upgrade facilities to add services. Your custom airport has its own save and finances.</p></div>
     <div class="help-section"><h3>Passenger facilities</h3><p>Use a jet bridge to link a terminal and gate. Ground and suspended walkways connect terminals. Terminals and parking lots raise passenger capacity, which improves airline relationships and rent on future leases. Check capacity under <strong>Airport → Manage airport</strong>.</p></div>
