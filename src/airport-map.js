@@ -356,7 +356,6 @@
   const vectorMinimumLength = 12;
   const buildingLean = 0.12;
   const modelScale = 1.5;
-  const aircraftModelScale = 1.36;
   const aircraftRingRadius = 19;
   const vehicleModelScale = 1.8;
   const airfieldLights = {
@@ -3801,7 +3800,7 @@
       const shades = livery?.shades.hull ?? aircraftShades(color);
 
       context.save();
-      const size = model.size * aircraftModelScale * this.zoom;
+      const size = model.size * this.zoom;
       context.scale(size, size);
       context.save();
       context.translate(0.65, 1.6);
