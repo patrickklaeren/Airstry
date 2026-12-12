@@ -38,7 +38,7 @@
     "flight-list", "clearance-panel", "clearance-close", "clearance-callsign", "clearance-description", "clearance-actions", "taxi-target-announcement",
     "clearance-main", "approach-more", "approach-tools", "approach-sliders", "approach-diversion",
     "arrival-readouts", "arrival-sequence", "arrival-fuel",
-    "approach-options", "approach-choices", "approach-speed", "approach-speed-value",
+    "approach-options", "approach-choices", "approach-speed", "approach-speed-value", "resume-spacing",
     "approach-altitude", "approach-altitude-value", "approach-vector", "approach-vector-hint",
     "approach-runway", "approach-runway-row", "handled-count", "collision-count", "collision-mode", "collision-mode-note",
     "airport-stats-panel", "airport-stats-balance", "airport-stats-contracts", "airport-stats-stars", "airport-stats-reputation", "airport-stats-transactions", "airport-stats-empty",
@@ -152,7 +152,7 @@
     "1": ["direct-land"], "2": ["approach", "base"], "3": ["approach", "downwind"],
     "4": ["approach", "holding"]
   };
-  const nonButtonClearances = new Set(["approach", "approach-speed", "approach-altitude", "arrival-runway", "vector", "taxi"]);
+  const nonButtonClearances = new Set(["approach", "approach-speed", "resume-spacing", "approach-altitude", "arrival-runway", "vector", "taxi"]);
   const nextClearances = {
     "at-gate": "pushback", "taxi-held": "resume-taxi", "taxiing-out": "takeoff", "holding-short": "takeoff",
     "lined-up": "takeoff",
@@ -1914,8 +1914,9 @@
   }
 
   function flightStatusText(flight) {
+    if (flight.runwayHold?.waiting) return `Hold short ${flight.runwayHold.runway}`;
     if (flight.status === "at-gate" && flight.weatherDeferred) return "Weather deferred";
-    if (flight.status === "diverting" && !flight.emergency) return flightStatuses.diverting;
+    if (flight.status === "diverting" && !flight.emergency) return flight.sectorExitWarning ? "Handoff due" : flightStatuses.diverting;
     if (flight.response) return (runwayExcursion(flight) ? recoveryLabels : responseLabels)[flight.response.phase];
     if (flight.status === "runway-excursion") return runwayExcursion(flight)?.title ?? flightStatuses[flight.status];
     if (flight.emergency?.status === "landed") return "Emergency rollout";
@@ -2005,6 +2006,7 @@
   }
 
   function flightDeadline(flight) {
+    if (flight?.status === "diverting") return flight.diversion?.exitAt;
     return flight?.handoffDeadline ?? flight?.groundDeadline;
   }
 
@@ -2036,6 +2038,12 @@
     if (target.hidden) return;
     const remaining = deadline - elapsed;
     const time = formatElapsed(Math.ceil(Math.abs(remaining)));
+    if (flight.status === "diverting") {
+      target.dataset.overdue = Boolean(flight.sectorExitWarning);
+      const text = `Sector exit in ${time}`;
+      if (target.textContent !== text) target.textContent = text;
+      return;
+    }
     if (Number.isFinite(flight.handoffDeadline)) {
       target.dataset.overdue = Boolean(flight.handoffLate);
       const text = flight.handoffLate ? `Handoff ${time} overdue · penalty applied` : `Handoff in ${time}`;
@@ -2120,10 +2128,19 @@
   }
 
   function clearanceDescription(flight, state) {
+    if (flight.runwayHold?.waiting) {
+      const { runway } = flight.runwayHold;
+      const onward = flight.taxiHeldFrom === "emergency-escort" ? (flight.gate ? `stand ${flight.gate}` : "the apron")
+        : flight.taxiHeldFrom === "landing" ? "the runway exit"
+        : flight.taxiHeldFrom === "taxiing-in" ? `stand ${flight.gate}`
+        : flight.taxiHeldFrom === "taxiing-to-point" ? `taxiway ${flight.taxiway}` : `runway ${flight.runway}`;
+      return `Holding short of ${runway} en route to ${onward}. Check traffic before crossing.`
+        + (flight.takeoffCleared || flight.taxiHeldFrom === "taking-off" ? " Takeoff clearance remains in effect." : "");
+    }
     if (flight.status === "diverting") {
       const { name, icao, reason = "Third go-around.", penalized } = flight.diversion ?? {};
       const destination = name && icao && name !== icao ? `${name} (${icao})` : name || icao || "an alternate airfield";
-      return `${reason} Diverting to ${destination}.${penalized ? " Diversion penalty applied." : ""} Hand off to the next controller.`;
+      return `${reason} Diverting to ${destination}.${penalized ? " Diversion penalty applied." : ""} Hand off to Center before sector exit or lose 0.5 tower safety points.`;
     }
     if (flight.response) return runwayExcursion(flight) ? "Emergency services are recovering this aircraft."
       : "Emergency services are managing this aircraft.";
@@ -2291,15 +2308,17 @@
     const readouts = controls["arrival-readouts"];
     const visible = flight?.direction === "arrival" && flight.altitude > 0;
     const sequenced = visible && flight.arrivalSequence > 0;
+    const manualSpeed = visible && approachStatuses.has(flight.status) && Number.isFinite(flight.targetApproachSpeed);
     const showFuel = visible && Number.isFinite(flight.fuelSeconds);
-    readouts.hidden = !sequenced && !showFuel;
+    readouts.hidden = !sequenced && !manualSpeed && !showFuel;
     if (readouts.hidden) return;
 
     const sequence = controls["arrival-sequence"];
-    sequence.hidden = !sequenced;
-    if (sequenced) {
-      const automaticSpeed = Number.isFinite(flight.sequencingSpeed) && !Number.isFinite(flight.targetApproachSpeed);
-      setText("arrival-sequence", `No. ${flight.arrivalSequence} for ${flight.runway}${automaticSpeed ? " · Auto speed" : ""}`);
+    sequence.hidden = !sequenced && !manualSpeed;
+    if (!sequence.hidden) {
+      const order = sequenced ? `No. ${flight.arrivalSequence} for ${flight.runway}` : "";
+      const speedMode = manualSpeed ? "Manual speed" : Number.isFinite(flight.sequencingSpeed) ? "Auto speed" : "";
+      setText("arrival-sequence", [order, speedMode].filter(Boolean).join(" · "));
     }
 
     const fuel = controls["arrival-fuel"];
@@ -2357,6 +2376,7 @@
     }
     const speed = controls["approach-speed"];
     speed.disabled = !actions.some(action => action.id === "approach-speed" && action.enabled);
+    controls["resume-spacing"].hidden = !actions.some(action => action.id === "resume-spacing" && action.enabled);
     const { min, max, step } = simulation.approachSpeedRange(flight);
     const target = flight.targetApproachSpeed ?? flight.sequencingSpeed ?? flight.speed;
     const speedState = `${flight.id}/${min}/${max}/${step}/${target}`;
@@ -2439,7 +2459,7 @@
   function issueSelectedCommand(command, details) {
     if (!selectedFlightId || controls.tower.hidden || isTowerSuspended()) return false;
     if (!issueCommand(selectedFlightId, command, details)) return false;
-    if (command !== "approach-speed" && command !== "approach-altitude") map.cancelVector();
+    if (command !== "approach-speed" && command !== "resume-spacing" && command !== "approach-altitude") map.cancelVector();
     renderHud(simulation.getState());
     return true;
   }
@@ -2489,7 +2509,7 @@
 
   function nextClearanceButton(flight) {
     if (!flight || vectorFlightId) return null;
-    const command = nextClearances[flight.status];
+    const command = flight.runwayHold?.waiting ? "cross-runway" : nextClearances[flight.status];
     return command ? controls["clearance-actions"].querySelector(`[data-command="${command}"]:enabled`) : null;
   }
 
@@ -2535,10 +2555,11 @@
       ? state.activeRunways.arrival.filter(runway => simulation.canClearLanding(flight.id, runway)) : undefined;
     updateTaxiPreview();
     const blocked = flight?.taxiFollowing ? undefined : actions.find(action => action.reason && !(canTaxi && action.id === "taxi-in"));
-    const noTaxiRoute = canTaxi && !hasTaxiTarget && flight.status !== "holding-short";
+    const noTaxiRoute = canTaxi && !hasTaxiTarget && flight.status !== "holding-short" && !flight.runwayHold;
     const taxiOverride = flight?.status === "taxi-held" && hasTaxiTarget ? " Click a highlighted taxi target to replace the route." : "";
+    const crossing = flight?.runwayHold && !flight.runwayHold.waiting ? ` Hold short of ${flight.runwayHold.runway}.` : "";
     const description = divertOnly?.weatherWaiver?.reason || blocked?.reason || (noTaxiRoute ? "No connected taxi route is available from this position." : flight
-      ? clearanceDescription(flight, state) + taxiOverride
+      ? clearanceDescription(flight, state) + crossing + taxiOverride
       : "Select an aircraft to issue a clearance.");
     const signature = JSON.stringify([flight?.id, description, actions]);
     if (signature === lastClearance) {
@@ -2555,7 +2576,8 @@
     const buttons = buttonActions.map(action => {
       const primary = !["go-around", "hold-taxi", "cancel-takeoff", "cancel-land", "cancel-departure", "divert"].includes(action.id)
         && (action.id !== "takeoff" || flight.status !== "taxi-held")
-        && (action.id !== "taxi-in" || flight.direction === "arrival" || flight.status === "stand-return-requested");
+        && (action.id !== "taxi-in" || (flight.direction === "arrival" && !flight.runwayHold?.waiting)
+          || flight.status === "stand-return-requested");
       const button = makeElement("button", primary ? "primary-button" : "secondary-button", action.label);
       button.type = "button";
       button.dataset.command = action.id;
@@ -2788,10 +2810,10 @@
   function renderCollisionAlert(state) {
     const names = state.flights.filter(flight => state.collisionWarnings.includes(flight.id)).map(flight => flight.callsign);
     const latest = state.collisions.at(-1);
-    const recentCrash = latest?.kind === "crash" && (state.gameOver || (!names.length && state.elapsed - latest.elapsed < 5));
-    const message = recentCrash ? `Aircraft crash · ${latest.callsigns[0]}`
-      : state.gameOver ? `Collision involving ${callsignList.format(latest.callsigns)}`
-        : names.length ? `Collision risk · ${callsignList.format(names)}` : "";
+    const showImpact = latest && (state.gameOver || (!names.length && state.elapsed - latest.elapsed < 5));
+    const message = showImpact
+      ? `${latest.kind === "crash" ? "Aircraft crash" : "Collision"} · ${callsignList.format(latest.callsigns)} · Tower safety ${state.stats.rating}/5`
+      : names.length ? `Collision risk · ${callsignList.format(names)}` : "";
     setText("collision-alert-text", message);
     controls["collision-alert"].hidden = !message;
     controls["collision-replay-tool"].hidden = !latest || state.gameOver;
@@ -2924,12 +2946,14 @@
     controls["go-around-alert"].hidden = !latest;
     if (latest) setText("go-around-alert-text", `${latest.callsign} going around. ${latest.missedApproachReason}`);
 
-    const diverting = state.flights.find(flight => flight.status === "diverting");
+    const diverting = state.flights.find(flight => flight.status === "diverting" && flight.sectorExitWarning)
+      ?? state.flights.find(flight => flight.status === "diverting");
     const diversionAlert = controls["diversion-alert"];
     diversionAlert.hidden = !diverting;
     if (diverting) {
       diversionAlert.dataset.flightId = diverting.id;
-      setText("diversion-alert-text", `Diversion handoff · ${diverting.callsign} · ${diverting.diversion?.icao || "Alternate airfield"}`);
+      const destination = diverting.sectorExitWarning ? "Leaving sector" : diverting.diversion?.icao || "Alternate airfield";
+      setText("diversion-alert-text", `Diversion handoff · ${diverting.callsign} · ${destination}`);
     }
 
     const responding = state.flights.find(flight => flight.response?.runwayOccupied || flight.status === "runway-excursion")
@@ -3343,7 +3367,7 @@
     return button;
   }
 
-  function renderOperatingForecast(prefix, { income, incomePaused, paymentInterval, gateRent, shopIncome, staffWage, managerWage = 0 }) {
+  function renderOperatingForecast(prefix, { income, incomePaused, reducedRents = {}, paymentInterval, gateRent, shopIncome, staffWage, managerWage = 0 }) {
     const net = income - staffWage - managerWage;
     setText(`${prefix}-net`, money.format(net));
     controls[`${prefix}-net`].dataset.tone = net < 0 ? "bad" : "good";
@@ -3354,8 +3378,14 @@
     const manager = controls[`${prefix}-manager-wage`];
     manager.parentElement.hidden = !managerWage;
     if (managerWage) setText(`${prefix}-manager-wage`, money.format(-managerWage));
-    controls[`${prefix}-note`].hidden = !incomePaused;
-    setText(`${prefix}-note`, "Gate rent and shop income pause when closures or movement holds stop arrivals or departures. Wages continue.");
+    const affected = Object.keys(reducedRents);
+    const note = incomePaused
+      ? "Gate rent and shop income pause when closures or movement holds stop arrivals or departures. Wages continue."
+      : affected.length
+        ? `Gate rent for ${affected.join(", ")} will fall to 50% unless their aircraft can land and depart before the next payment. Check active runways and weather.`
+        : "";
+    controls[`${prefix}-note`].hidden = !note;
+    setText(`${prefix}-note`, note);
   }
 
   function economyMetrics(entries) {
@@ -3614,6 +3644,7 @@
 
   function renderAirlineContracts() {
     const snapshot = progression.snapshot(simulation.getState().airport.icao);
+    const { reducedRents = {}, incomePaused } = simulation.operatingForecast();
     const { balance } = progression.profile;
     const interval = snapshot.paymentInterval / 60;
     renderContractManager(snapshot, balance);
@@ -3633,8 +3664,15 @@
       details.classList.add("airline-lease-details");
       details.append(airlineRelationshipButton(airline, true), makeElement("span", "",
         `Next payment ${formatElapsed(Math.ceil(nextPaymentIn))} · Expires ${formatElapsed(Math.ceil(remaining))}`));
-      actions.before(economyMetrics([[`Rent / ${interval} min`, money.format(rent)], ["Remaining gate rent", money.format(remainingRevenue)],
+      const reduced = reducedRents[airline.prefix];
+      const due = incomePaused ? 0 : reduced ?? rent;
+      actions.before(economyMetrics([["Next rent", money.format(due)], ["Remaining at full rent", money.format(remainingRevenue)],
         ["Carrier standing", `${airline.standing} / 100`]]));
+      if (incomePaused || reduced !== undefined) {
+        const reason = incomePaused ? "Rent paused while the airport is closed."
+          : "Half rent if no aircraft in this fleet can land and depart for the entire cycle.";
+        actions.before(makeElement("p", "economy-item-details", `${reason} Full rent is ${money.format(rent)} every ${interval} min.`));
+      }
       if (renewal) {
         actions.before(makeElement("p", "economy-item-details",
           `Next term pays ${money.format(renewal.rent)} every ${interval} min, starting when this term ends.`));
@@ -5452,6 +5490,9 @@
       if (issueSelectedCommand("approach-speed", Number(event.target.value))) return;
       lastApproachSpeed = undefined;
       if (simulation) renderClearance(simulation.getState());
+    });
+    controls["resume-spacing"].addEventListener("click", () => {
+      if (issueSelectedCommand("resume-spacing")) controls["approach-speed"].focus();
     });
     controls["approach-altitude"].addEventListener("input", showApproachAltitude);
     controls["approach-altitude"].addEventListener("change", event => {

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#00a8ff">
-  <meta name="description" content="Airstry 0.21 adds airport previews, a transfer review and simpler arrival controls. Switch flights from Clearance and follow taxi routes behind the tower.">
-  <title>What’s changed in Airstry 0.21</title>
+  <meta name="description" content="Airstry 0.22 puts you in charge of runway crossings. Manage arrival spacing, hand off diversions before sector exit and see how runway choices affect gate rent.">
+  <title>What’s changed in Airstry 0.22</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="stylesheet" href="styles.css">
   <script>
@@ -25,21 +25,24 @@
   </header>
 
   <main class="release-shell">
-    <header class="release-hero" id="version-0-21">
+    <header class="release-hero" id="version-0-22">
       <div>
-        <p class="release-version">Version 0.21</p>
+        <p class="release-version">Version 0.22</p>
         <h1>What’s changed</h1>
-        <p class="release-intro">Preview your next airport, see what carries over when you transfer and switch between aircraft without reopening Traffic.</p>
+        <p class="release-intro">A departure is waiting to cross the runway. An arrival is turning onto final. Do you have time to send the departure across?</p>
       </div>
     </header>
 
     <div class="release-layout">
       <nav class="release-nav" aria-label="On this page">
-        <a href="#preview-0-21">Main menu</a>
-        <a href="#transfer-0-21">Airport transfers</a>
-        <a href="#radar-0-21">Radar controls</a>
-        <a href="#arrivals-0-21">Arrival clearances</a>
-        <a href="#tower-0-21">Towers and taxi routes</a>
+        <a href="#crossings-0-22">Runway crossings</a>
+        <a href="#closures-0-22">Closed runways</a>
+        <a href="#spacing-0-22">Arrival spacing</a>
+        <a href="#final-0-22">Speed on final</a>
+        <a href="#diversions-0-22">Diversion handoffs</a>
+        <a href="#safety-0-22">Tower safety</a>
+        <a href="#rent-0-22">Gate rent</a>
+        <a href="#version-0-21">Version 0.21</a>
         <a href="#version-0-20">Version 0.20</a>
         <a href="#version-0-19">Version 0.19</a>
         <a href="#version-0-18">Version 0.18</a>
@@ -63,7 +66,66 @@
       </nav>
 
       <article class="release-notes" aria-label="Airstry release notes">
-        <section id="preview-0-21" aria-labelledby="preview-0-21-title">
+        <section id="crossings-0-22" aria-labelledby="crossings-0-22-title">
+          <h2 id="crossings-0-22-title">Clear each aircraft to cross</h2>
+          <p>At Heathrow, a departure taxiing to 09R may need to cross 09L first. The pilot stops at the red bar and calls for permission. The solid line ends at the hold and the dashed amber line shows the rest of the route.</p>
+          <p>Check for landing and departing traffic. When there’s a gap, choose <strong>Cross 09L</strong> or press <kbd>Space</kbd>. The lights turn green and the pilot continues along the route. Each aircraft needs its own clearance for every crossing, even if you’ve already cleared it for takeoff. The same rule applies on the way to a stand.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.22/runway-crossing.png" aria-label="View the Heathrow crossing at full size">
+              <img src="assets/releases/0.22/runway-crossing.png" width="1400" height="880" loading="lazy" alt="DLH2530 stopped at the red bar before 09L, with Cross 09L available and a dashed route along B1 to 09R">
+            </a>
+            <figcaption>Lufthansa 2530 is ready to cross 09L. Its next stop is the holding point for 09R.</figcaption>
+          </figure>
+        </section>
+
+        <section id="closures-0-22" aria-labelledby="closures-0-22-title">
+          <h2 id="closures-0-22-title">Hold short when a runway closes</h2>
+          <p>Snow, debris, poor pavement and maintenance now keep the stop bars red in both directions. If the strip closes after you give permission, aircraft already on it can exit. Anyone still short of the runway waits.</p>
+          <p>Choose a different taxi route or wait for the runway to reopen and issue a fresh crossing clearance. The pilot remembers the original destination.</p>
+        </section>
+
+        <section id="spacing-0-22" aria-labelledby="spacing-0-22-title">
+          <h2 id="spacing-0-22-title">Give speed control back to the pilot</h2>
+          <p>Moving the speed slider puts an arrival under <strong>Manual speed</strong>. Returning the slider to its original value keeps that instruction in force. Choose <strong>More → Auto spacing</strong> to let the pilot adjust speed again while keeping the approach and landing clearance.</p>
+          <p>If your second arrival reaches final first, the flight strips update the order and the pilot reports the change over the radio.</p>
+        </section>
+
+        <section id="final-0-22" aria-labelledby="final-0-22-title">
+          <h2 id="final-0-22-title">Judge the gap on final</h2>
+          <p>Aircraft used to jump forward on the radar as they slowed for landing. A jet slowing from 155 to 135 kt now covers less ground each second. Arrival estimates and automatic spacing use the same speeds, and stand deadlines allow time for the slower landing roll.</p>
+        </section>
+
+        <section id="diversions-0-22" aria-labelledby="diversions-0-22-title">
+          <h2 id="diversions-0-22-title">Hand off a diversion before it leaves your sector</h2>
+          <p>Once a diverted aircraft completes its turn, the flight strip counts down to sector exit. A warning appears with 25 seconds left. Select <strong>Hand off diversion</strong> to transfer the flight to Center.</p>
+          <p>If you miss the handoff, Center takes over at the boundary and you lose half a tower safety point. Fuel still matters inside your sector. After the transfer, that aircraft can no longer end your shift by running out of fuel.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.22/diversion-handoff.png" aria-label="View the diversion countdown at full size">
+              <img src="assets/releases/0.22/diversion-handoff.png" width="1350" height="850" loading="lazy" alt="A sector exit warning for G-MNPQ with 16 seconds remaining and Hand off diversion selected as the next clearance">
+            </a>
+            <figcaption>G-MNPQ is diverting to RAF Northolt. The pilot has called for a handoff to Center.</figcaption>
+          </figure>
+        </section>
+
+        <section id="safety-0-22" aria-labelledby="safety-0-22-title">
+          <h2 id="safety-0-22-title">Every collision affects tower safety</h2>
+          <p>A collision costs two tower safety points, including when it happens in the air. In <strong>Passive</strong> mode you can continue and recover to a maximum of 4/5 for that shift. In <strong>Realistic</strong> mode the final score includes the collision that ended the game. Airport reputation and passenger reviews have separate ratings.</p>
+        </section>
+
+        <section id="rent-0-22" aria-labelledby="rent-0-22-title">
+          <h2 id="rent-0-22-title">Check which airlines can use your runways</h2>
+          <p>Open <strong>Airport → Airline contracts</strong> to see each carrier’s next payment. If none of its aircraft types can both land and depart for a whole two-minute payment cycle, the airline pays half rent.</p>
+          <p>Restore access before payment and you keep the full amount. A brief weather change or closure won’t cost you half a cycle’s rent. A complete airport closure still pauses gate rent and shop income.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.22/airline-rent.png" aria-label="View the gate rent forecast at full size">
+              <img src="assets/releases/0.22/airline-rent.png" width="1450" height="940" loading="lazy" alt="John Wayne Airport forecasts $1,575 from United and $1,900 from Delta, half their usual gate rents">
+            </a>
+            <figcaption>With only the short runway open at John Wayne, the next payment falls from $6,950 to $3,475.</figcaption>
+          </figure>
+        </section>
+
+        <section id="version-0-21" aria-labelledby="preview-0-21-title">
+          <p class="release-version" id="preview-0-21">Version 0.21</p>
           <h2 id="preview-0-21-title">Try a different view from the tower</h2>
           <p>Use the arrows beside <strong>Tower preview</strong> on the main menu to watch traffic at 12 featured airports. You can compare runway layouts without leaving your current assignment. Choose <strong>New game</strong> to pick a real airport or <strong>Build an airport</strong> to design your own.</p>
           <figure class="release-figure">

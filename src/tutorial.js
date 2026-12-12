@@ -252,6 +252,13 @@
       const lesson = lessons[this.#index];
       if (!lesson) return null;
       const step = { id: lesson.id, title: lesson.title, ...lesson.describe(context) };
+      const hold = context.selectedFlight?.runwayHold;
+      if (hold?.waiting && !context.dialog) {
+        step.title = `Cross runway ${hold.runway}`;
+        step.detail = `Check for arriving and departing traffic. When it’s clear, choose Cross ${hold.runway} to continue the taxi route. A takeoff clearance does not authorise a crossing.`;
+        step.target = commandTarget("cross-runway");
+        step.fallbackTarget = traffic;
+      }
       if (lesson.id === "land" || lesson.id === "taxi-in") {
         if (context.divertOnly) {
           step.title = "Divert the arrival";

@@ -4762,7 +4762,7 @@
     }
 
     paintRoute(context, flight, highlightTaxi = true) {
-      if (highlightTaxi && flight.route?.length && taxiRouteStatuses.has(flight.taxiHeldFrom ?? flight.status)) {
+      if (highlightTaxi && flight.route?.length && (flight.runwayHold || taxiRouteStatuses.has(flight.taxiHeldFrom ?? flight.status))) {
         this.paintAssignedTaxiRoute(context, flight);
         return;
       }
@@ -4799,13 +4799,26 @@
     }
 
     paintAssignedTaxiRoute(context, flight) {
-      const { aircraftOutline, arrival, departure } = this.colors;
+      const { aircraftOutline, arrival, departure, waiting } = this.colors;
       const destination = this.project(flight.route.at(-1));
+      const hold = flight.runwayHold;
+      const split = hold && hold.leg - flight.leg;
       context.save();
       context.lineCap = 'round';
       context.lineJoin = 'round';
+      // The original destination stays visible beyond the limit of clearance.
+      if (hold) {
+        context.setLineDash([5, 5]);
+        this.path(context, [hold.point, ...flight.route.slice(split)]);
+        context.strokeStyle = aircraftOutline;
+        context.lineWidth = 4.5;
+        context.stroke();
+        context.strokeStyle = waiting;
+        context.lineWidth = 2;
+        context.stroke();
+      }
       context.setLineDash([]);
-      this.path(context, [flight, ...flight.route]);
+      this.path(context, hold ? [flight, ...flight.route.slice(0, split), hold.point] : [flight, ...flight.route]);
       context.strokeStyle = aircraftOutline;
       context.lineWidth = 6.5;
       context.stroke();
@@ -4817,6 +4830,7 @@
       context.arc(destination.x, destination.y, 5.5, 0, 2 * Math.PI);
       context.fillStyle = aircraftOutline;
       context.fill();
+      if (hold) context.strokeStyle = waiting;
       context.lineWidth = 2;
       context.stroke();
       context.restore();

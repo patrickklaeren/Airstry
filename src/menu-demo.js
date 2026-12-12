@@ -96,7 +96,7 @@
       if (!state.flights.length) this.simulation.spawn("arrival", "commercial");
       const preview = Boolean(this.configuration.weather || this.configuration.activeRunways);
       const waiting = state.flights.filter(flight => (preview && flight.status === "going-around")
-        || flight.wait >= (clearanceDelays[flight.status] ?? Infinity));
+        || flight.wait >= (flight.runwayHold?.waiting ? 2 : clearanceDelays[flight.status] ?? Infinity));
       waiting.sort((first, second) => second.wait - first.wait);
       for (const flight of waiting) {
         if (preview && (flight.status === "approaching" || flight.status === "going-around")) {

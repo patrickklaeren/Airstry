@@ -26,7 +26,7 @@ The tutorial uses the active session. Verify flight lessons using successful cle
 
 ## Verify a change
 
-1. Run `node --check` for each JavaScript file you changed. Node is only needed for this check.
+1. Run `node --check` for each JavaScript file you changed and `node --test tests/*.test.js` for the simulation regressions. These checks use Node’s built-in test runner and require no package install.
 2. Open `src/index.html` or use the Docker commands in the [README](../README.md). Start a new game at Heathrow and select **Diagram** for a check that uses bundled data. Confirm that the preview, setup selections, and game load without browser console errors.
 3. Exercise the behavior you changed with the actual game controls. For UI changes, check light and dark themes and a narrow viewport. For movement or clearance changes, check a general aviation aircraft and a commercial aircraft when both are supported.
 4. For Docker changes, use the container URL and check the homepage and representative JavaScript, stylesheet, and asset requests. GitHub Actions builds and smoke-tests the image on pull requests, manual runs, and default-branch pushes. Default-branch runs also publish the tested image to the GitHub Container Registry.

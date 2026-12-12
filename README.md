@@ -35,11 +35,11 @@ The tutorial walks you through your first clearances, finances and maintenance i
 
 ### Latest release
 
-**Airstry 0.21** lets you [preview 12 airports](src/assets/releases/0.21/tower-preview.png) from the main menu and review what changes before a transfer. Switch aircraft from Clearance and open **More** for heading, speed, altitude and diversion controls. On the ground, [taxi routes pass behind the tower](src/assets/releases/0.21/kennedy-tower.png) and under elevated walkways.
+**Airstry 0.22** puts you in charge of runway crossings. Lufthansa 2530 needs to cross 09L to reach 09R. Check final, then choose **Cross 09L** or press **Space** when there’s room. The pilot follows the rest of the route without another taxi instruction.
 
-[![United 2947 cleared to land on San Francisco runway 28R with More open in the Clearance panel](src/assets/releases/0.21/arrival-controls.png)](src/assets/releases/0.21/arrival-controls.png)
+[![Lufthansa 2530 holding short of Heathrow runway 09L with its onward route to 09R marked in amber](src/assets/releases/0.22/runway-crossing.png)](src/assets/releases/0.22/runway-crossing.png)
 
-Open **What’s changed** on the main menu for the [full release history](src/whats-changed.html#version-0-21).
+Aircraft slow down consistently on final, and **More → Auto spacing** gives speed control back to the pilot. Watch the [sector exit countdown](src/assets/releases/0.22/diversion-handoff.png) after a diversion and [check gate rent](src/assets/releases/0.22/airline-rent.png) when you change runways. See [What’s changed](src/whats-changed.html#version-0-22) for the full release history.
 
 ### Install on your home screen
 
@@ -73,6 +73,8 @@ Setup suggests runways based on wind. You can activate multiple arrival and depa
 
 Choose **Replay collision** on the radar in Passive mode or on the Game over screen in Realistic mode. Step back from impact to review up to two earlier radar snapshots, aircraft routes, and radio calls. Closing the replay returns you to the same session state.
 
+Each collision costs two tower safety points and caps that shift’s score at 4/5. Airport reputation and passenger reviews have their own ratings.
+
 ## Work the tower
 
 Select an aircraft on the radar to open **Clearance**. Use the arrows beside the callsign to switch flights or expand **Traffic** to see arrivals and departures together. On phones, tapping a flight closes the list and opens its controls. Tap **×** beside the callsign or tap empty radar space to deselect the aircraft. Drag with one finger to pan, pinch with two to zoom and tap the compass to recenter the airport.
@@ -92,15 +94,18 @@ New shifts open with a few departures on the ground. One may already be ready to
 3. **Clear takeoff.** You can issue clearance while the aircraft is still taxiing. Check the runway and the wake advisory first. Following too closely can reduce the next aircraft’s climb rate.
 4. **Hand off to departure** within 30 simulated seconds of liftoff to avoid a $425 delay fee. The aircraft continues on its heading and stays visible briefly as background traffic.
 
-At runway entries, flashing amber lights flank a steady red stop bar. When you clear the aircraft, the red bar switches off and green lights show the path ahead.
+**Runway crossings need separate clearance in both directions.** The solid taxi route ends at the next hold. The dashed amber section shows the onward route. At Heathrow, for example, a departure bound for 09R can request a crossing of 09L. Check traffic, then choose **Cross 09L** or press **Space**. Green lights replace the red stop bar and the pilot follows the remaining route. Takeoff clearance still applies to the assigned departure runway only.
+
+If the runway closes before the aircraft enters, the pilot holds short. Reroute the aircraft or give fresh crossing clearance once the runway reopens. Each aircraft in the queue needs its own clearance.
 
 ### From approach to stand
 
 Arrivals come from all directions and get a stand deadline on first contact. Select a flight to choose an approach. Open **More** to change speed, altitude or heading, or divert the flight. Press **G** and draw a heading on the radar to steer it around traffic. If weather rules out landing and the aircraft has no landing clearance, **Divert** appears on its own with a weather waiver.
 
-Click an eligible runway label to assign it and clear the aircraft to land. The first clearance starts a sequence for that runway. Later arrivals join in instruction order and adjust speed or hold for spacing. Your instructions take priority. Once the aircraft vacates the runway, clear it to taxi to its stand.
+Click an eligible runway label to assign it and clear the aircraft to land. The first clearance starts a sequence for that runway. Later arrivals join in instruction order and adjust speed or hold for spacing. A manual speed can change the order on final. Choose **More → Auto spacing** to return speed control to the pilot without cancelling the approach. Once the aircraft vacates the runway, clear it to taxi to its stand.
 
 - **Missed approaches** can happen if an aircraft is still too high to land. Give it time to climb away before planning another approach. After three go-arounds, the pilot diverts and needs a handoff.
+- **Diverted aircraft** show a sector exit countdown after turning. Hand them off before they leave. If you miss the handoff, Center takes over at the boundary and you lose half a tower safety point. The flight can no longer run out of fuel under your control.
 - **Arrival fuel** starts at 70–85 minutes of endurance, including a conservative 45-minute reserve benchmark based on [U.S. IFR fuel requirements](https://www.ecfr.gov/current/title-14/chapter-I/subchapter-F/part-91/subpart-B/section-91.167) and [domestic airline fuel requirements](https://www.ecfr.gov/current/title-14/chapter-I/subchapter-G/part-121/subpart-U/section-121.639). Aircraft use four minutes of fuel per simulated minute in the air. A minimum-fuel advisory comes before a fuel emergency, and fuel exhaustion causes a crash.
 - **GA training** flights request one to three touch-and-goes. Clear each pass separately. The pilot stays in your circuit and requests a full-stop landing after the last pass.
 
@@ -188,6 +193,8 @@ The **Airport** sidebar shows your balance, contracts, recent transactions and r
 At 0.4 miles of visibility, a commercial arrival can divert for free while a commercial departure can still take off. Leaving the arrival to fly out of your airspace costs the full penalty and hurts your relationship with its airline.
 
 ### Airline contracts and marketing
+
+Each airline needs at least one aircraft type that can both land and depart using the active runways. If the whole two-minute payment cycle passes without that access, the airline pays 50% of its gate rent. Restoring access before payment preserves full rent. A complete airport closure still pauses rent and shop income.
 
 Open **Relationship history** on a contract or select an airline’s relationship score in **Airline bids** to see which flights and other events changed its score. The contracts tab shows each airline’s relationship score and mood and suggests ways to improve it. During negotiations, you can fill the offer field with the airline’s latest counteroffer plus 10 percentage points, up to the offer limit.
 
@@ -278,9 +285,10 @@ The custom layout, airport profiles, live shifts, preferences, and tutorial comp
 
 ### Verify a change
 
-Use Node.js to check the syntax of the JavaScript files you changed.
+Run the simulation regressions with Node.js and check the syntax of the JavaScript files you changed.
 
 ```sh
+node --test tests/*.test.js
 node --check src/simulation.js
 node --check src/airport-map.js
 node --check src/airport-builder.js

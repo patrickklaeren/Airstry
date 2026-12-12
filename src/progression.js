@@ -114,6 +114,8 @@
   const cancellationFee = contract => Math.round((contract?.rent || 0) * 1.5);
   const validOffer = percent => Number.isInteger(percent) && percent >= BID_MINIMUM && percent <= BID_MAXIMUM;
   const rentFor = (baseRent, percent) => Math.round(baseRent * percent / 100);
+  const gateRentDue = (contract, hasAccessNow = false) => contract.hadRunwayAccess || hasAccessNow
+    ? contract.rent : rentFor(contract.rent, 50);
   const airlineAt = (airport, key) => airport && Object.hasOwn(airport.airlines, key) ? airport.airlines[key] : null;
   const baseRelationship = airline => airline.baseReputation ?? airline.reputation;
   const latestOffer = airline => airline.negotiation?.history.at(-1);
@@ -323,10 +325,14 @@
     if (!Number.isFinite(contract.expiresAt) || contract.expiresAt <= elapsed || !rent) return null;
     const renewal = record(contract.renewal);
     const renewalRent = count(renewal.rent);
+    const nextRentAt = Math.max(elapsed, nonnegative(contract.nextRentAt, elapsed + PAYMENT_INTERVAL));
     return {
       rent,
       expiresAt: contract.expiresAt,
-      nextRentAt: Math.max(elapsed, nonnegative(contract.nextRentAt, elapsed + PAYMENT_INTERVAL)),
+      nextRentAt,
+      // Older saves have no access history. Give any part-completed cycle the full rate.
+      hadRunwayAccess: contract.hadRunwayAccess === true
+        || (contract.hadRunwayAccess === undefined && nextRentAt < elapsed + PAYMENT_INTERVAL),
       renewal: renewalRent && Number.isFinite(renewal.expiresAt) && renewal.expiresAt > contract.expiresAt
         ? { rent: renewalRent, expiresAt: renewal.expiresAt }
         : null
@@ -334,7 +340,7 @@
   }
 
   function newContract(rent, elapsed, term = CONTRACT_TERM) {
-    return { rent, expiresAt: elapsed + term, nextRentAt: elapsed + PAYMENT_INTERVAL, renewal: null };
+    return { rent, expiresAt: elapsed + term, nextRentAt: elapsed + PAYMENT_INTERVAL, hadRunwayAccess: false, renewal: null };
   }
 
   function contractSnapshot(contract, elapsed) {
@@ -797,13 +803,21 @@
       return roles.length > 0 && roles.every(runways => runways.some(isOpen));
     }
 
-    operatingForecast(icao, activeRunways, maintenance, isRunwayOpen) {
+    operatingForecast(icao, activeRunways, maintenance, isRunwayOpen, canServeAirline) {
       const airport = this.airportState(icao);
       if (!airport) return null;
       const rates = operatingRates(airport);
       const incomePaused = !this.runwayOperationsAvailable(icao, activeRunways, maintenance, isRunwayOpen);
       if (incomePaused) return { ...rates, incomePaused, gateRent: 0, shopIncome: 0, income: 0 };
-      return { ...rates, incomePaused, income: rates.gateRent + rates.shopIncome };
+      const reducedRents = {};
+      for (const { prefix, contract } of Object.values(airport.airlines)) {
+        if (!contract || contract.hadRunwayAccess) continue;
+        const due = gateRentDue(contract, canServeAirline?.(prefix) ?? true);
+        if (due === contract.rent) continue;
+        reducedRents[prefix] = due;
+        rates.gateRent -= contract.rent - due;
+      }
+      return { ...rates, incomePaused, reducedRents, income: rates.gateRent + rates.shopIncome };
     }
 
     runwaysNearClosure(icao) {
@@ -889,7 +903,7 @@
       if (profile.transactions.length > TRANSACTION_LIMIT) profile.transactions.shift();
     }
 
-    advance(icao, dt, activeRunways, maintenance, isRunwayOpen) {
+    advance(icao, dt, activeRunways, maintenance, isRunwayOpen, canServeAirline) {
       const airport = this.airportState(icao);
       if (!airport || !Number.isFinite(dt) || dt <= 0) return;
       const runwayRoles = this.activeRunwayRecords(airport, activeRunways);
@@ -899,8 +913,11 @@
       let changed = false;
       while (airport.elapsed < until) {
         let nextPayment = airport.nextOperatingPayment;
-        for (const { contract } of airlines) {
-          if (contract) nextPayment = Math.min(nextPayment, contract.nextRentAt, contract.expiresAt);
+        for (const { contract, prefix } of airlines) {
+          if (!contract) continue;
+          // Only a full lease cycle without usable aircraft reduces rent. Brief closures get grace.
+          contract.hadRunwayAccess ||= canServeAirline?.(prefix) ?? true;
+          nextPayment = Math.min(nextPayment, contract.nextRentAt, contract.expiresAt);
         }
         const nextNegotiation = airport.contractManager?.nextAttemptAt ?? Infinity;
         const next = Math.min(until, nextPayment, airport.nextPassengerReviewAt, nextNegotiation);
@@ -962,10 +979,13 @@
         const { contract } = airline;
         if (!contract) continue;
         if (contract.nextRentAt <= airport.elapsed) {
+          const rent = gateRentDue(contract);
+          contract.hadRunwayAccess = false;
           contract.nextRentAt += PAYMENT_INTERVAL;
           changed = true;
           if (operational) {
-            this.post(airport.icao, contract.rent, "gate-rent", `${airline.name} gate rent`);
+            const note = rent === contract.rent ? "" : " · 50% payable without a suitable runway";
+            this.post(airport.icao, rent, "gate-rent", `${airline.name} gate rent${note}`);
           }
         }
         if (contract.expiresAt <= airport.elapsed) {
