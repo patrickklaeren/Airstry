@@ -1451,52 +1451,6 @@ noscript { display: block; margin: 20px 24px; color: var(--amber); }
   .setup-content { grid-area: content; padding-top: 12px; }
   .setup-actions { grid-area: actions; padding-block: 8px; }
   .setup-preview { border-block: 1px solid var(--line); }
-  .dashboard {
-    --edge: 8px;
-    --traffic-width: var(--safe-width);
-    --tower-sidebar-bottom: var(--tower-panel-bottom);
-    --airport-stats-heading-height: 34px;
-    --traffic-heading-height: 35px;
-    --tower-sidebar-room: calc(100dvh - var(--tower-sidebar-bottom) - var(--tower-sidebar-heading-space));
-    --clearance-room: clamp(68px, 14dvh, 100px);
-    --overview-room: 76px;
-    --tower-sidebar-top: min(
-      calc(var(--hud-top) + max(126px, var(--tutorial-space, 0px))),
-      calc(var(--tower-sidebar-room) - var(--clearance-room) - var(--overview-room))
-    );
-    --tower-sidebar-body-space: min(32dvh, calc(var(--tower-sidebar-room) - var(--tower-sidebar-top) - var(--clearance-room)));
-  }
-  .dashboard:has(#map-attribution:not([hidden], :empty)) { --map-credit-space: 16px; }
-  .tower-footer { right: var(--safe-right); }
-  .map-controls { max-width: calc(var(--safe-width) - var(--edge) * 2); gap: 5px; }
-  .dashboard:has(#tutorial-overlay > .tutorial-guide:not([hidden])) {
-    --tutorial-card-height: clamp(104px, 27dvh, 158px);
-    --tutorial-space: calc(var(--tutorial-card-height) + 50px);
-    --clearance-room: 60px;
-    --overview-room: 60px;
-  }
-  #tutorial-overlay > .tutorial-guide { grid-row: 2; display: flex; flex-direction: column; max-height: var(--tutorial-card-height); padding: 6px 8px; }
-  #tutorial-overlay > .tutorial-guide .tutorial-copy { overflow-y: auto; overscroll-behavior: contain; }
-  #tutorial-overlay > .tutorial-guide .tutorial-detail { line-height: 1.3; }
-  #tutorial-overlay > .tutorial-guide .tutorial-actions { margin-top: 3px; }
-  .map-controls:has(:is(.pilot-alert, #runway-response-alert, .collision-replay-tool):not([hidden])) { z-index: 4; }
-  .pilot-alert { padding: 5px 7px; font-size: .75rem; }
-  .tower-sidebar {
-    top: var(--tower-sidebar-top);
-    display: grid;
-    grid-template: "clearance" minmax(0, 1fr) "airport" auto "traffic" auto / minmax(0, 1fr);
-    border: 0;
-    background: transparent;
-    pointer-events: none;
-  }
-  .tower-sidebar > * { pointer-events: auto; }
-  .tower-sidebar > .airport-stats { grid-area: airport; border-top: 1px solid var(--line); }
-  .tower-sidebar:has(.traffic[open]) { --airport-stats-body-height: 0px; }
-  .tower-sidebar > .traffic { grid-area: traffic; border-bottom: 0; }
-  .traffic-body { height: auto; max-height: max(0px, calc(var(--tower-sidebar-body-space) - var(--airport-stats-space))); }
-  .flight-list { flex: 0 0 auto; max-height: min(166px, 25dvh); }
-  .flight-strip { padding-inline: 7px 10px; }
-  .clearance { grid-area: clearance; align-self: end; max-height: min(42dvh, 100%); margin: 0; padding: 6px 10px; }
   .weather-page-width { padding-inline: 14px; }
   .weather-page-content { gap: 12px; padding-block: 13px; }
   .weather-preset-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1511,26 +1465,241 @@ noscript { display: block; margin: 20px 24px; color: var(--amber); }
   #map-attribution { position: fixed; top: var(--tower-pane-top); right: calc(var(--safe-right) + var(--traffic-width)); }
 }
 
+/* Phones and unfolded touch screens share one dock. Keep its controls inside
+   the safe area while the surface continues to the edge of the display. */
+#clearance-close { display: none; }
+body:has(.dashboard[data-compact]:not([hidden])) { --tower-toolbar-height: 44px; }
+.dashboard[data-compact] {
+  --edge: 8px;
+  --traffic-width: var(--safe-width);
+  --tower-icon-width: 44px;
+  --tower-sidebar-bottom: var(--tower-panel-bottom);
+  --tower-sidebar-heading-space: 44px;
+  --tower-sidebar-room: calc(100dvh - var(--tower-sidebar-bottom) - var(--tower-sidebar-heading-space));
+  --clearance-room: clamp(76px, 16dvh, 136px);
+  --overview-room: 76px;
+  --tower-sidebar-top: min(
+    calc(var(--hud-top) + max(26dvh, var(--tutorial-space, 0px))),
+    calc(var(--tower-sidebar-room) - var(--clearance-room) - var(--overview-room))
+  );
+  --tower-sidebar-body-space: min(30dvh, calc(var(--tower-sidebar-room) - var(--tower-sidebar-top) - var(--clearance-room)));
+}
+.dashboard[data-compact]:has(#map-attribution:not([hidden], :empty)) { --map-credit-space: 16px; }
+[data-compact] #map-attribution { right: var(--safe-right); max-width: var(--safe-width); white-space: normal; }
+[data-compact] .tower-footer { right: var(--safe-right); }
+[data-compact]:not([data-building]) .tower-footer::before,
+[data-compact]:not([data-building]) .tower-footer::after {
+  content: "";
+  position: absolute;
+  inset-block: -1px 0;
+  background: var(--surface);
+  pointer-events: none;
+}
+[data-compact] .tower-footer::before { right: 100%; width: var(--safe-left); }
+[data-compact] .tower-footer::after { left: 100%; width: var(--safe-right); }
+[data-compact] .tower-sidebar::before, [data-compact] .tower-sidebar::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  height: var(--tower-sidebar-heading-space);
+  background: var(--subtle);
+  border-block: 1px solid var(--line);
+}
+[data-compact] .tower-sidebar::before { right: 100%; width: var(--safe-left); }
+[data-compact] .tower-sidebar::after { left: 100%; width: var(--safe-right); }
+[data-compact] .tower-operations { padding-inline: 0; }
+[data-compact] .tower-operations > :is(.tower-tool, button) { flex: 1 0 auto; }
+[data-compact] .tower-operations .reviews-trigger { width: 100%; min-width: var(--tower-icon-width); }
+[data-compact] .tower-operations .tower-tool-shortcut { min-width: var(--tower-icon-width); }
+[data-compact] .map-controls { max-width: calc(var(--safe-width) - var(--edge) * 2); gap: 5px; }
+.dashboard[data-compact]:has(#tutorial-overlay > .tutorial-guide:not([hidden])) {
+  --tutorial-card-height: clamp(104px, 25dvh, 158px);
+  --tutorial-space: calc(var(--tutorial-card-height) + 50px);
+  --clearance-room: 68px;
+  --overview-room: 60px;
+}
+[data-compact] #tutorial-overlay > .tutorial-guide {
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  max-height: var(--tutorial-card-height);
+  width: min(640px, 100%);
+  padding: 6px 8px;
+}
+[data-compact] #tutorial-overlay > .tutorial-guide .tutorial-copy { overflow-y: auto; overscroll-behavior: contain; }
+[data-compact] #tutorial-overlay .tutorial-progress {
+  display: inline-block;
+  margin-right: 6px;
+  padding-right: 8px;
+  border-right: 1px solid var(--line);
+}
+[data-compact] #tutorial-overlay .tutorial-copy h2 { display: inline; font-size: .875rem; }
+[data-compact] #tutorial-overlay .tutorial-detail { margin-top: 3px; line-height: 1.3; }
+[data-compact] #tutorial-overlay > .tutorial-guide .tutorial-actions { margin-top: 3px; }
+[data-compact] .map-controls:has(:is(.pilot-alert, #runway-response-alert, .collision-replay-tool):not([hidden])) { z-index: 4; }
+[data-compact] .pilot-alert { padding: 5px 7px; font-size: .75rem; }
+
+/* The two summaries stay anchored above the footer. Their open contents
+   and Clearance use the full width above that row, leaving the radar tappable. */
+[data-compact] .tower-sidebar {
+  --airport-share: 54%;
+  container: overview / inline-size;
+  top: var(--tower-sidebar-top);
+  display: grid;
+  grid-template: "clearance" minmax(0, 1fr) "airport" auto "traffic" auto / minmax(0, 1fr);
+  padding-bottom: var(--tower-sidebar-heading-space);
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+[data-compact] .tower-sidebar > * { pointer-events: auto; }
+[data-compact] .tower-sidebar > details { min-height: 0; overflow: visible; border: 0; }
+[data-compact] .tower-sidebar > .airport-stats { grid-area: airport; }
+[data-compact] .tower-sidebar > .traffic { grid-area: traffic; min-height: 0; }
+[data-compact] .tower-sidebar > details > summary {
+  position: absolute;
+  bottom: 0;
+  height: var(--tower-sidebar-heading-space);
+  min-height: 0;
+  border-block: 1px solid var(--line);
+}
+[data-compact] .airport-stats-heading { left: 0; width: var(--airport-share); border-right: 1px solid var(--line); }
+[data-compact] .traffic-heading { right: 0; width: calc(100% - var(--airport-share)); }
+[data-compact] .tower-sidebar > details[open] > summary { color: var(--blue); background: var(--selection); }
+[data-compact] .tower-sidebar > details[open] .collapse-icon { transform: none; }
+[data-compact] .tower-sidebar > details:not([open]) .collapse-icon { transform: rotate(180deg); }
+[data-compact] .traffic-body { height: auto; max-height: var(--tower-sidebar-body-space); }
+[data-compact] .flight-list { flex: 0 0 auto; max-height: min(166px, 25dvh); }
+[data-compact] .flight-strip { padding-inline: 7px 10px; }
+[data-compact] .clearance { grid-area: clearance; align-self: end; max-height: min(42dvh, 100%); margin: 0; padding: 0 10px 8px; scroll-padding-top: 36px; }
+[data-compact] .clearance-heading { position: sticky; top: 0; z-index: 1; align-items: center; justify-content: flex-start; background: var(--subtle); }
+[data-compact] #clearance-close { display: inline-flex; margin: 0 -8px 0 auto; width: 40px; height: 36px; }
+[data-compact] .clearance-main button, [data-compact] .approach-choices button { min-height: 36px; }
+[data-compact] .approach-slider-row input { height: 30px; }
+[data-compact] .approach-tools .text-button { min-height: 36px; }
+[data-compact] .radio-panel { width: 100%; height: var(--radio-panel-height); }
+
+@media (any-pointer: coarse) {
+  .dashboard[data-compact] { --tower-tool-height: 44px; }
+}
+
+@media (pointer: coarse) {
+  [data-compact] .clearance .keycap, [data-compact] #approach-shortcut-note { display: none; }
+  /* Keep iOS from zooming the page when a text field receives focus. */
+  input:is([type="search"], [type="text"], [type="number"]) { font-size: max(1rem, 16px); }
+}
+
 @media (max-width: 760px) {
-  #map-attribution { right: var(--safe-right); max-width: var(--safe-width); white-space: normal; }
-  .radio-panel { width: 100%; height: var(--radio-panel-height); }
+  .masthead .session-controls { gap: 3px; }
+  .masthead .session-controls .icon-button, .masthead #pause-button { min-width: 40px; height: 40px; }
+  .masthead .menu-button { min-height: 40px; }
 }
 
-@media (max-width: 1060px) and (pointer: coarse) {
-  .dashboard { --tower-tool-height: 44px; }
+@media (min-width: 390px) and (max-width: 760px) {
+  .masthead .tower-clock { display: flex; min-width: 0; margin-right: 6px; }
+  .masthead .tower-clock :is(.icon, #clock-zone) { display: none; }
 }
 
-@media (max-width: 760px) and (height > 460px) {
-  .dashboard {
+@media (max-width: 470px) {
+  .masthead:has(#edit-custom-airport:not([hidden])) .brand { width: 32px; overflow: hidden; }
+  .masthead:has(#edit-custom-airport:not([hidden])) .brand img { width: 91px; }
+}
+
+@media (max-width: 389px) {
+  [data-compact] .tower-operations { --tower-icon-width: 40px; }
+  [data-compact] .tower-operations :is(summary, .tower-tool-button) { padding-inline: 3px; }
+}
+
+@media (min-width: 600px) and (height > 500px) {
+  [data-compact] #tutorial-overlay > .tutorial-guide { flex-direction: row; align-items: center; gap: 12px; }
+  [data-compact] #tutorial-overlay > .tutorial-guide .tutorial-copy { align-self: stretch; }
+  [data-compact] #tutorial-overlay > .tutorial-guide .tutorial-actions { flex-wrap: nowrap; margin-top: 0; }
+}
+
+@container overview (min-width: 600px) {
+  .clearance { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18px; align-items: center; }
+  .clearance > * { grid-column: 1; }
+  .clearance .clearance-heading { grid-column: 1 / -1; }
+  .clearance .approach-options, .clearance:has(.approach-options[hidden]) .clearance-actions { grid-column: 2; grid-row: 2 / span 5; }
+}
+
+@container overview (width < 600px) {
+  [data-compact] .tower-sidebar > details > summary { gap: 0 6px; padding-inline: 10px; font-size: .875rem; }
+  [data-compact] .airport-stats-heading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-content: center; }
+  [data-compact] .airport-stats-contracts { grid-area: 2 / 1; font-size: .6875rem; }
+  [data-compact] .airport-stats-balance { grid-area: 1 / 2 / 3; max-width: 100%; }
+  [data-compact] .airport-stats-balance > span { display: none; }
+  [data-compact] .airport-stats-heading .collapse-icon { grid-area: 1 / 3 / 3; }
+}
+
+@container overview (width < 350px) {
+  [data-compact] .tower-sidebar > details > summary { gap: 0 4px; padding-inline: 6px; }
+  .airport-stats-balance strong { font-size: .75rem; }
+  .traffic-heading { display: grid; grid-template-columns: 1fr auto; align-content: center; }
+  .traffic-count { grid-area: 2 / 1; margin: 0; font-size: .6875rem; }
+  .traffic-heading .collapse-icon { grid-area: 1 / 2 / 3; }
+}
+
+@media (height > 460px) {
+  .dashboard[data-compact] {
     --radio-stack-space: calc(100dvh - var(--hud-top) - var(--tower-panel-bottom) - var(--tower-sidebar-heading-space) - var(--tutorial-space, 0px));
     --radio-panel-height: min(420px, max(48px, calc(var(--radio-stack-space) * .46)));
   }
-  .dashboard:has(#radio-tool[open]) { --tower-sidebar-bottom: calc(var(--tower-panel-bottom) + var(--radio-panel-height)); }
+  .dashboard[data-compact]:has(#radio-tool[open]) { --tower-sidebar-bottom: calc(var(--tower-panel-bottom) + var(--radio-panel-height)); }
 }
 
-@media (max-width: 760px) and (max-height: 460px) {
-  .dashboard { --radio-panel-height: max(48px, calc(100dvh - var(--hud-top) - var(--tower-panel-bottom) - var(--tutorial-space, 0px))); }
-  .dashboard:has(#radio-tool[open]) .tower-sidebar { visibility: hidden; }
+@media (max-height: 460px) {
+  .dashboard[data-compact] { --radio-panel-height: max(48px, calc(100dvh - var(--hud-top) - var(--tower-panel-bottom) - var(--tutorial-space, 0px))); }
+  .dashboard[data-compact]:has(#radio-tool[open]) .tower-sidebar { visibility: hidden; }
+}
+
+/* On a phone held sideways, reserve the height for the chart. The tutorial
+   and the open drawer share the space on its right. */
+@media (min-width: 560px) and (max-height: 500px) {
+  .dashboard[data-compact]:not([data-building]) {
+    --traffic-width: clamp(254px, var(--safe-width) * .42, 320px);
+    --tower-sidebar-bottom: var(--tower-panel-bottom);
+    --radio-panel-height: min(60dvh, calc(var(--safe-height) - var(--tower-toolbar-height) - var(--tower-tool-height) - 20px));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--traffic-width);
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: var(--tower-pane-top) var(--safe-right) var(--tower-panel-bottom) var(--safe-left);
+  }
+  [data-compact] .map-controls {
+    position: static;
+    grid-column: 2;
+    max-width: 100%;
+    max-height: calc((var(--safe-height) - 90px) * .42);
+    overflow: auto;
+    pointer-events: auto;
+  }
+  [data-compact] .radar-readouts {
+    position: fixed;
+    top: var(--hud-top);
+    left: calc(var(--safe-left) + var(--edge));
+    max-width: calc(var(--safe-width) - var(--traffic-width) - 2 * var(--edge));
+    pointer-events: none;
+  }
+  [data-compact] #tutorial-overlay > .tutorial-guide { grid-row: auto; max-height: inherit; }
+  [data-compact] #tutorial-overlay .tutorial-copy h2 { font-size: .8125rem; }
+  [data-compact] .tower-sidebar::before { display: none; }
+  [data-compact]:not([data-building]) #map-attribution { right: calc(var(--safe-right) + var(--traffic-width)); max-width: calc(var(--safe-width) - var(--traffic-width)); }
+  [data-compact] .tower-sidebar {
+    grid-area: 2 / 2;
+    position: relative;
+    inset: auto;
+    width: auto;
+    --airport-share: 59%;
+    grid-template: "panel" minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  [data-compact] .tower-sidebar > :is(.traffic, .airport-stats, .clearance) { grid-area: panel; align-self: end; max-height: 100%; }
+  [data-compact] .tower-sidebar:has(details[open]) .clearance { display: none; }
+  [data-compact] .tower-sidebar > details[open] { display: flex; flex-direction: column; }
+  [data-compact] .tower-sidebar > details[open]::details-content { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  [data-compact] .tower-sidebar :is(.airport-stats-body, .traffic-body, .flight-list) { max-height: none; }
+  [data-compact] .clearance { padding-bottom: 5px; }
+  [data-compact] .clearance p { margin: 0 0 3px; }
+  [data-compact] .clearance .clearance-ground-timer { padding-block: 1px; }
 }
 
 @media (max-width: 930px) {

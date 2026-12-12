@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#00a8ff">
-  <meta name="description" content="Airstry 0.19 adds more detailed airports and aircraft, spinning propellers, apron traffic and weather waivers for diversions and cancellations in low visibility.">
-  <title>What’s changed in Airstry 0.19</title>
+  <meta name="description" content="Airstry 0.20 gives the radar more room on phones and foldables. Open Airport or Traffic from a shared row and tap a flight to see its clearances.">
+  <title>What’s changed in Airstry 0.20</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="stylesheet" href="styles.css">
   <script>
@@ -25,21 +25,20 @@
   </header>
 
   <main class="release-shell">
-    <header class="release-hero" id="version-0-19">
+    <header class="release-hero" id="version-0-20">
       <div>
-        <p class="release-version">Version 0.19</p>
+        <p class="release-version">Version 0.20</p>
         <h1>What’s changed</h1>
-        <p class="release-intro">Watch the ground crew work between flights, follow taxi lights across the apron and divert arrivals without a penalty when visibility drops below landing minimums.</p>
+        <p class="release-intro">Keep the airport in view on your phone. Tap a flight to issue a clearance, then close the panel to get the full radar back.</p>
       </div>
     </header>
 
     <div class="release-layout">
       <nav class="release-nav" aria-label="On this page">
-        <a href="#terminals-0-19">Terminals and towers</a>
-        <a href="#aircraft-0-19">Aircraft and propellers</a>
-        <a href="#airfield-0-19">Markings and lights</a>
-        <a href="#vehicles-0-19">Ground vehicles</a>
-        <a href="#visibility-0-19">Low visibility waivers</a>
+        <a href="#dock-0-20">Airport and Traffic</a>
+        <a href="#clearance-0-20">Flight clearances</a>
+        <a href="#rotation-0-20">Rotation and foldables</a>
+        <a href="#version-0-19">Version 0.19</a>
         <a href="#version-0-18">Version 0.18</a>
         <a href="#version-0-17">Version 0.17</a>
         <a href="#version-0-16">Version 0.16</a>
@@ -61,7 +60,36 @@
       </nav>
 
       <article class="release-notes" aria-label="Airstry release notes">
-        <section id="terminals-0-19" aria-labelledby="terminals-0-19-title">
+        <section id="dock-0-20" aria-labelledby="dock-0-20-title">
+          <h2 id="dock-0-20-title">Check the airport and traffic in one row</h2>
+          <p>In portrait, <strong>Airport</strong> and <strong>Traffic</strong> sit side by side above the footer. Your balance, contract count and number of active flights stay visible with both panels closed. Tap either heading to open it. Switching panels closes the other one.</p>
+          <p>The tutorial takes up less space above the radar. The footer has larger touch targets and keeps its controls clear of the iPhone home indicator.</p>
+        </section>
+
+        <section id="clearance-0-20" aria-labelledby="clearance-0-20-title">
+          <h2 id="clearance-0-20-title">Go straight from a flight to its controls</h2>
+          <p>Tap an aircraft on the radar or a flight in <strong>Traffic</strong>. The list closes and <strong>Clearance</strong> opens above the shared row. Switch aircraft and the new flight’s controls start at the top. Tap <strong>×</strong> beside the callsign to deselect it, even when the radar is crowded.</p>
+          <figure class="release-figure release-figure-phone">
+            <a href="assets/releases/0.20/portrait-clearance.png" aria-label="View the portrait clearance panel at full size">
+              <img src="assets/releases/0.20/portrait-clearance.png" width="320" height="568" loading="lazy" alt="San Francisco radar in night mode with DAL760 selected, pushback controls above the Airport and Traffic row, and a close button beside the callsign">
+            </a>
+            <figcaption>DAL760 is ready for pushback at stand F2. The traffic list is tucked away.</figcaption>
+          </figure>
+        </section>
+
+        <section id="rotation-0-20" aria-labelledby="rotation-0-20-title">
+          <h2 id="rotation-0-20-title">Use the extra space when you unfold your phone</h2>
+          <p>Rotating or unfolding a phone with both panels closed could leave an empty column beside the radar. The map now uses that space. On phones with little vertical room in landscape, the tutorial and flight controls move to the right so you can still see the runway.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.20/unfolded-tower.png" aria-label="View the unfolded tower layout at full size">
+              <img src="assets/releases/0.20/unfolded-tower.png" width="950" height="668" loading="lazy" alt="All four San Francisco runways visible between the first tutorial step and the collapsed Airport and Traffic panels on a wide touch screen">
+            </a>
+            <figcaption>San Francisco on a simulated unfolded screen with space reserved for the system controls on the right.</figcaption>
+          </figure>
+        </section>
+
+        <section id="version-0-19" aria-labelledby="terminals-0-19-title">
+          <p class="release-version" id="terminals-0-19">Version 0.19</p>
           <h2 id="terminals-0-19-title">See more of the airport from the tower</h2>
           <p>A lower viewing angle reveals glass terminal walls, raised control rooms and the windows along elevated walkways. Zoom in at a real or custom airport to see skylights, roof equipment and shadows across the apron. At night, windows light up and floodlights pick out individual stands.</p>
           <p>Beyond the apron, trees line the airport perimeter. In light mode, greener land and bluer water make the coastline easier to follow on the street map.</p>

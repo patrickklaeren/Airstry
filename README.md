@@ -35,13 +35,11 @@ The tutorial walks you through your first clearances, finances and maintenance i
 
 ### Latest release
 
-**Airstry 0.19** gives you a lower view of the terminal façades and control towers. Follow a taxi light across the apron, watch propellers spin up for takeoff and spot baggage tugs working between gates. When visibility drops below a flight’s minimum, you can now [divert or cancel without a penalty](#penalties-and-weather-waivers).
+**Airstry 0.20** gives the radar more room on phones and foldables. Airport and Traffic share one row above the footer. Tap a flight to see its [clearance controls](src/assets/releases/0.20/portrait-clearance.png). Rotate or unfold your phone and the map fills the space that used to be left blank.
 
-| San Francisco by day | Heathrow after dark |
-| --- | --- |
-| [![Glass concourses and curved taxiways around San Francisco’s tower](src/assets/releases/0.19/san-francisco-terminal.png)](src/assets/releases/0.19/san-francisco-terminal.png) | [![Heathrow’s illuminated stands, wingtip lights and red stop bars at A1](src/assets/releases/0.19/heathrow-night.png)](src/assets/releases/0.19/heathrow-night.png) |
+[![San Francisco on an unfolded phone with the tutorial above the runways and Airport and Traffic below](src/assets/releases/0.20/unfolded-tower.png)](src/assets/releases/0.20/unfolded-tower.png)
 
-Open **What’s changed** on the main menu for the [full release history](src/whats-changed.html#version-0-19).
+Open **What’s changed** on the main menu for the [full release history](src/whats-changed.html#version-0-20).
 
 ### Install on your home screen
 
@@ -77,9 +75,13 @@ Choose **Replay collision** on the radar in Passive mode or on the Game over scr
 
 ## Work the tower
 
-Select an aircraft on the angled radar to open **Clearance**. Expand **Traffic** to see arrivals and departures together. On narrow screens, **Clearance** opens above the Airport and Traffic rows, and tapping empty radar space dismisses it at the current pan and zoom. Drag with one finger to pan and pinch with two to zoom.
+Select an aircraft on the radar to open **Clearance**. Expand **Traffic** to see arrivals and departures together. On phones, tapping a flight closes the list and opens its controls. Tap **×** beside the callsign or tap empty radar space to deselect the aircraft. Drag with one finger to pan and pinch with two to zoom.
 
 Click a runway label with **no aircraft selected** to change its arrival and departure roles. With an aircraft selected, the same label can issue a taxi or landing clearance.
+
+| San Francisco by day | Heathrow after dark |
+| --- | --- |
+| [![Glass concourses and curved taxiways around San Francisco’s tower](src/assets/releases/0.19/san-francisco-terminal.png)](src/assets/releases/0.19/san-francisco-terminal.png) | [![Heathrow’s illuminated stands, wingtip lights and red stop bars at A1](src/assets/releases/0.19/heathrow-night.png)](src/assets/releases/0.19/heathrow-night.png) |
 
 ### From stand to handoff
 

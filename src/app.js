@@ -31,7 +31,7 @@
     "clock-zone", "difficulty-slider", "difficulty-value", "airport-map", "radar-paused",
     "openmap-background", "geography-layer", "map-status", "map-attribution", "fullscreen-toggle", "tower-sidebar", "tower-operations", "traffic-panel",
     "zoom-in", "zoom-out", "reset-map", "active-count",
-    "flight-list", "clearance-panel", "clearance-callsign", "clearance-description", "clearance-actions", "taxi-target-announcement",
+    "flight-list", "clearance-panel", "clearance-close", "clearance-callsign", "clearance-description", "clearance-actions", "taxi-target-announcement",
     "clearance-main", "approach-tools", "approach-diversion",
     "arrival-readouts", "arrival-sequence", "arrival-fuel",
     "approach-options", "approach-choices", "approach-speed", "approach-speed-value",
@@ -191,6 +191,9 @@
   const radioVolumeStorageKey = "airstry-radio-volume";
   const runwayRoles = ["arrival", "departure"];
   const systemReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const compactTower = window.matchMedia(
+    "(max-width: 760px), (max-width: 1060px) and (any-pointer: coarse), (max-width: 1060px) and (orientation: portrait)"
+  );
   let animationPreference = "system";
   const localNumbers = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
   const callsignList = new Intl.ListFormat("en");
@@ -273,7 +276,7 @@
   let negotiationView;
 
   const map = new window.AirstryMap(controls["airport-map"], {
-    onSelect: selectFlight, getInsets: mapInsets,
+    onSelect: pickFlight, getInsets: mapInsets,
     getRunwayCondition: id => simulation?.runwayCondition(id),
     onBackgroundClick: clearFlightSelection, onRunwayLabel: openRunwayQuick, onViewChange: closeRunwayQuick,
     onRedraw: invalidateRadar,
@@ -308,6 +311,22 @@
   const masthead = document.querySelector(".masthead");
   const constructionViewport = document.querySelector(".builder-map-viewport");
 
+  // Keep the controls and the radar on the same layout when a phone rotates or unfolds.
+  function syncTowerLayout() {
+    const compact = compactTower.matches;
+    controls.tower.toggleAttribute("data-compact", compact);
+    const airport = controls["airport-stats-panel"];
+    const traffic = controls["traffic-panel"];
+    if (compact) {
+      if (airport.open && traffic.open) airport.open = traffic.open = false;
+      for (const panel of [airport, traffic]) panel.setAttribute("name", "tower-overview");
+    } else {
+      for (const panel of [airport, traffic]) panel.removeAttribute("name");
+      if (!airport.open && !traffic.open) airport.open = traffic.open = true;
+    }
+    invalidateRadar();
+  }
+
   function mapInsets(width, height) {
     if (isBuilding()) {
       const area = constructionViewport.getBoundingClientRect();
@@ -317,7 +336,12 @@
     const tools = controls["tower-operations"].getBoundingClientRect();
     const top = Math.ceil(Math.max(masthead.getBoundingClientRect().bottom + 18,
       controls["radar-readouts"].getBoundingClientRect().bottom + 6));
-    if (width <= 760) {
+    if (compactTower.matches) {
+      const dock = sidebar.getBoundingClientRect();
+      if (dock.width < tools.width - 1) {
+        // Short landscape phones put the tutorial and controls beside the chart.
+        return { top, right: width - dock.left + 8, bottom: height - tools.top + 8, left: tools.left + 8 };
+      }
       const guide = controls["tutorial-guide"];
       const guideBottom = !guide.hidden && guide.parentElement === controls["tutorial-overlay"]
         ? Math.ceil(guide.getBoundingClientRect().bottom + 6) : 0;
@@ -327,7 +351,7 @@
       const lowerOverlay = overviewVisible ? controls["airport-stats-panel"] : controls["radio-log"];
       const bottom = height - lowerOverlay.getBoundingClientRect().top + 8;
       const clearance = controls["clearance-panel"];
-      const clearanceTop = overviewVisible && !clearance.hidden ? clearance.getBoundingClientRect().top - 8 : undefined;
+      const clearanceTop = overviewVisible && clearance.offsetHeight ? clearance.getBoundingClientRect().top - 8 : undefined;
       return {
         top: Math.max(guideBottom, incidentBottom, Math.min(top, height * 0.38)),
         right: width - tools.right + 12, bottom, left: tools.left + 12, clearanceTop
@@ -990,7 +1014,7 @@
     mountedSimulation = simulation;
     clockFormat = localClock(airport.timezone);
     slotClockFormat = localClock(airport.timezone, true);
-    const narrow = window.innerWidth <= 760;
+    const narrow = compactTower.matches;
     selectedFlightId = narrow ? null : state.flights[0]?.id;
     lastClearance = "";
     lastWeather = undefined;
@@ -1912,7 +1936,7 @@
     timing.append(deadline, turnaround);
     bottom.append(timing, detail);
     button.append(top, bottom);
-    button.addEventListener("click", () => selectFlight(flight.id));
+    button.addEventListener("click", () => pickFlight(flight.id));
     return { button, direction, status, detail, deadline, turnaround };
   }
 
@@ -2878,7 +2902,7 @@
   }
 
   function focusAirportIncident(incident) {
-    if (window.innerWidth <= 760) {
+    if (compactTower.matches) {
       const overlayBottom = controls["tutorial-overlay"].getBoundingClientRect().bottom;
       const clearance = controls["clearance-panel"];
       const sidebarTop = (clearance.hidden ? controls["airport-stats-panel"] : clearance).getBoundingClientRect().top;
@@ -3989,11 +4013,24 @@
     renderTutorial(state);
   }
 
+  function pickFlight(id) {
+    // A direct pick finishes browsing. Arrow-key navigation keeps its list and focus.
+    if (compactTower.matches) {
+      controls["traffic-panel"].open = false;
+      controls["airport-stats-panel"].open = false;
+      controls["airport-map"].focus({ preventScroll: true });
+    }
+    selectFlight(id);
+  }
+
   function selectFlight(id) {
     const state = simulation.getState();
     const flight = state.flights.find(item => String(item.id) === String(id));
     if (!flight) return;
-    if (flight.id !== selectedFlightId) map.cancelVector();
+    if (flight.id !== selectedFlightId) {
+      controls["clearance-panel"].scrollTop = 0;
+      map.cancelVector();
+    }
     selectedFlightId = flight.id;
     tutorial?.select(flight);
     if (vectorFlightId !== flight.id) map.focusFlight(flight);
@@ -4942,6 +4979,9 @@
   }
 
   function bindControls() {
+    syncTowerLayout();
+    compactTower.addEventListener("change", syncTowerLayout);
+    controls["clearance-close"].addEventListener("click", clearFlightSelection);
     bindDialogToggles();
     controls["cheat-form"].addEventListener("submit", applyCheat);
     controls["cheat-code"].addEventListener("input", event => {
@@ -5237,8 +5277,8 @@
     });
     for (const id of ["emergency-alert", "runway-response-alert", "departure-alert", "diversion-alert"]) {
       controls[id].addEventListener("click", () => {
-        selectFlight(controls[id].dataset.flightId);
-        controls["airport-map"].focus({ preventScroll: true });
+        pickFlight(controls[id].dataset.flightId);
+        if (!compactTower.matches) controls["airport-map"].focus({ preventScroll: true });
       });
     }
     document.addEventListener("keydown", handleSpaceShortcut);
