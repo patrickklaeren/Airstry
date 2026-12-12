@@ -35,11 +35,11 @@ The tutorial walks you through your first clearances, finances and maintenance i
 
 ### Latest release
 
-**Airstry 0.20** gives the radar more room on phones and foldables. Airport and Traffic share one row above the footer. Tap a flight to see its [clearance controls](src/assets/releases/0.20/portrait-clearance.png). Rotate or unfold your phone and the map fills the space that used to be left blank.
+**Airstry 0.21** lets you [preview 12 airports](src/assets/releases/0.21/tower-preview.png) from the main menu and review what changes before a transfer. Switch aircraft from Clearance and open **More** for heading, speed, altitude and diversion controls. On the ground, [taxi routes pass behind the tower](src/assets/releases/0.21/kennedy-tower.png) and under elevated walkways.
 
-[![San Francisco on an unfolded phone with the tutorial above the runways and Airport and Traffic below](src/assets/releases/0.20/unfolded-tower.png)](src/assets/releases/0.20/unfolded-tower.png)
+[![United 2947 cleared to land on San Francisco runway 28R with More open in the Clearance panel](src/assets/releases/0.21/arrival-controls.png)](src/assets/releases/0.21/arrival-controls.png)
 
-Open **What’s changed** on the main menu for the [full release history](src/whats-changed.html#version-0-20).
+Open **What’s changed** on the main menu for the [full release history](src/whats-changed.html#version-0-21).
 
 ### Install on your home screen
 
@@ -75,7 +75,7 @@ Choose **Replay collision** on the radar in Passive mode or on the Game over scr
 
 ## Work the tower
 
-Select an aircraft on the radar to open **Clearance**. Expand **Traffic** to see arrivals and departures together. On phones, tapping a flight closes the list and opens its controls. Tap **×** beside the callsign or tap empty radar space to deselect the aircraft. Drag with one finger to pan and pinch with two to zoom.
+Select an aircraft on the radar to open **Clearance**. Use the arrows beside the callsign to switch flights or expand **Traffic** to see arrivals and departures together. On phones, tapping a flight closes the list and opens its controls. Tap **×** beside the callsign or tap empty radar space to deselect the aircraft. Drag with one finger to pan, pinch with two to zoom and tap the compass to recenter the airport.
 
 Click a runway label with **no aircraft selected** to change its arrival and departure roles. With an aircraft selected, the same label can issue a taxi or landing clearance.
 
@@ -96,7 +96,7 @@ At runway entries, flashing amber lights flank a steady red stop bar. When you c
 
 ### From approach to stand
 
-Arrivals come from all directions and get a stand deadline on first contact. Select a flight to set its speed, altitude and approach. Press **G** and draw a heading on the radar to steer it around traffic.
+Arrivals come from all directions and get a stand deadline on first contact. Select a flight to choose an approach. Open **More** to change speed, altitude or heading, or divert the flight. Press **G** and draw a heading on the radar to steer it around traffic. If weather rules out landing and the aircraft has no landing clearance, **Divert** appears on its own with a weather waiver.
 
 Click an eligible runway label to assign it and clear the aircraft to land. The first clearance starts a sequence for that runway. Later arrivals join in instruction order and adjust speed or hold for spacing. Your instructions take priority. Once the aircraft vacates the runway, clear it to taxi to its stand.
 
@@ -217,7 +217,7 @@ Pay to unlock a facility type, then select a site and pay to build it. Hangars, 
 
 Custom and real-world careers have separate saves. Choose **Continue building** to reopen your custom layout or **Continue at EGLL** to return to Heathrow. The code on the button follows your assigned airport. Each career can run in one browser tab at a time. Return to the main menu before opening it in another tab.
 
-**Transfer airport** resets your balance and airport reputation and starts the new assignment with fresh facilities and contracts. Your name, career record and achievements carry over. See **Profile → Achievements** for your milestones.
+Choose **Transfer airport**, configure another airport and select **Review transfer** to compare your current balance and reputation with the new starting values. You can still go back. Confirming ends the current shift and resets your balance, airport reputation, ledger, facilities, contracts and staff. Your name, career record and achievements carry over. See **Profile → Achievements** for your milestones.
 
 ## Build and host
 

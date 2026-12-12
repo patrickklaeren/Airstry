@@ -3587,6 +3587,10 @@
             ...defer("Vacate runway and defer", flight.vacateRoute?.length ? "" : "No mapped runway exit available.")];
         case "approaching":
         case "going-around": {
+          const diversion = divert();
+          // Visibility and VFR restrictions apply to every runway. Keep an
+          // existing landing clearance cancellable, even as weather changes.
+          if (diversion.weatherWaiver && !flight.landingCleared) return [diversion];
           const actions = [action("approach", "Assign approach"), action("approach-speed", "Set approach speed"),
             action("approach-altitude", "Set approach altitude"), action("vector", "Assign heading")];
           if (active.arrival.length > 1) actions.unshift(action("arrival-runway", "Assign arrival runway"));
@@ -3596,7 +3600,7 @@
             const reason = this.landingClearanceReason(flight, flight.runway);
             actions.unshift(action("land", flight.touchAndGoesRemaining > 0 ? "Clear touch-and-go" : "Clear to land", reason));
           }
-          return [...actions, divert()];
+          return [...actions, diversion];
         }
         case "landing":
           return flight.altitude > 0 && flight.leg < 2 ? [action("go-around", "Go around"), cancelLanding(), divert()] : [];

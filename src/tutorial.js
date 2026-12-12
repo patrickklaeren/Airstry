@@ -252,6 +252,17 @@
       const lesson = lessons[this.#index];
       if (!lesson) return null;
       const step = { id: lesson.id, title: lesson.title, ...lesson.describe(context) };
+      if (lesson.id === "land" || lesson.id === "taxi-in") {
+        if (context.divertOnly) {
+          step.title = "Divert the arrival";
+          step.detail = "Weather prevents this aircraft from landing. Choose Divert, then hand it off. The weather waiver protects your balance and reputation.";
+          step.target = commandTarget("divert");
+        } else if (context.selectedFlight?.status === "diverting") {
+          step.title = "Hand off the diversion";
+          step.detail = "Choose Hand off diversion, then select another arrival to continue the lesson.";
+          step.target = commandTarget("handoff");
+        }
+      }
       if (context.paused && !context.dialog && step.fallbackTarget === traffic) {
         step.detail += " Use Pause to resume the simulation when you’re ready.";
       }

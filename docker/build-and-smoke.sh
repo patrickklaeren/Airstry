@@ -78,6 +78,8 @@ for asset in \
     assets/releases/0.16/mobile-tower.png assets/releases/0.17/taxi-junction.png \
     assets/releases/0.19/san-francisco-terminal.png assets/releases/0.19/heathrow-night.png \
     assets/releases/0.19/ground-handling.png \
-    assets/releases/0.20/portrait-clearance.png assets/releases/0.20/unfolded-tower.png; do
+    assets/releases/0.20/portrait-clearance.png assets/releases/0.20/unfolded-tower.png \
+    assets/releases/0.21/tower-preview.png assets/releases/0.21/arrival-controls.png \
+    assets/releases/0.21/kennedy-tower.png; do
   check_asset "/$asset" "$asset"
 done

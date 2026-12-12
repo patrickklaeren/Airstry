@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#00a8ff">
-  <meta name="description" content="Airstry 0.20 gives the radar more room on phones and foldables. Open Airport or Traffic from a shared row and tap a flight to see its clearances.">
-  <title>What’s changed in Airstry 0.20</title>
+  <meta name="description" content="Airstry 0.21 adds airport previews, a transfer review and simpler arrival controls. Switch flights from Clearance and follow taxi routes behind the tower.">
+  <title>What’s changed in Airstry 0.21</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="stylesheet" href="styles.css">
   <script>
@@ -25,19 +25,22 @@
   </header>
 
   <main class="release-shell">
-    <header class="release-hero" id="version-0-20">
+    <header class="release-hero" id="version-0-21">
       <div>
-        <p class="release-version">Version 0.20</p>
+        <p class="release-version">Version 0.21</p>
         <h1>What’s changed</h1>
-        <p class="release-intro">Keep the airport in view on your phone. Tap a flight to issue a clearance, then close the panel to get the full radar back.</p>
+        <p class="release-intro">Preview your next airport, see what carries over when you transfer and switch between aircraft without reopening Traffic.</p>
       </div>
     </header>
 
     <div class="release-layout">
       <nav class="release-nav" aria-label="On this page">
-        <a href="#dock-0-20">Airport and Traffic</a>
-        <a href="#clearance-0-20">Flight clearances</a>
-        <a href="#rotation-0-20">Rotation and foldables</a>
+        <a href="#preview-0-21">Main menu</a>
+        <a href="#transfer-0-21">Airport transfers</a>
+        <a href="#radar-0-21">Radar controls</a>
+        <a href="#arrivals-0-21">Arrival clearances</a>
+        <a href="#tower-0-21">Towers and taxi routes</a>
+        <a href="#version-0-20">Version 0.20</a>
         <a href="#version-0-19">Version 0.19</a>
         <a href="#version-0-18">Version 0.18</a>
         <a href="#version-0-17">Version 0.17</a>
@@ -60,7 +63,55 @@
       </nav>
 
       <article class="release-notes" aria-label="Airstry release notes">
-        <section id="dock-0-20" aria-labelledby="dock-0-20-title">
+        <section id="preview-0-21" aria-labelledby="preview-0-21-title">
+          <h2 id="preview-0-21-title">Try a different view from the tower</h2>
+          <p>Use the arrows beside <strong>Tower preview</strong> on the main menu to watch traffic at 12 featured airports. You can compare runway layouts without leaving your current assignment. Choose <strong>New game</strong> to pick a real airport or <strong>Build an airport</strong> to design your own.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.21/tower-preview.png" aria-label="View the main menu at full size">
+              <img src="assets/releases/0.21/tower-preview.png" width="1200" height="750" loading="lazy" alt="New game and Build an airport beside a live preview of San Francisco’s four runways, with airport arrows at the bottom right">
+            </a>
+            <figcaption>Two arrivals approach San Francisco Bay. Use the arrows beside KSFO to see another airport.</figcaption>
+          </figure>
+        </section>
+
+        <section id="transfer-0-21" aria-labelledby="transfer-0-21-title">
+          <h2 id="transfer-0-21-title">Review a transfer before leaving your airport</h2>
+          <p>Choose <strong>Transfer airport</strong>, pick a new airport and configure your tower. <strong>Review transfer</strong> compares your current balance and airport reputation with the new starting values of $25,000 and 65/100. Your current airport stays out of the search results.</p>
+          <p>Confirming ends your shift and clears its ledger, contracts, facilities and staff. Your career record and achievements carry over. Choose <strong>Back</strong> to reconsider without changing your save.</p>
+        </section>
+
+        <section id="radar-0-21" aria-labelledby="radar-0-21-title">
+          <h2 id="radar-0-21-title">Switch flights without losing your place</h2>
+          <p>Use the arrows beside the callsign in <strong>Clearance</strong> to move through flights in Traffic order. The aircraft type, arrival or departure icon and time left to reach the stand or take off help you decide who needs attention next. Tap the compass to bring the whole airport back into view.</p>
+          <p>On wider screens, the weather moves into the top bar. On a phone in landscape, aircraft stay visible in the open space above the side panel instead of turning into edge markers too early. On iPhone, selecting a flight no longer activates a clearance that appears under your finger.</p>
+        </section>
+
+        <section id="arrivals-0-21" aria-labelledby="arrivals-0-21-title">
+          <h2 id="arrivals-0-21-title">Keep landing instructions close at hand</h2>
+          <p>Approach choices and landing clearance stay in the main panel. Open <strong>More</strong> to assign a heading, set speed or altitude, or divert the aircraft. Press <kbd>G</kbd> to draw a heading straight away. Switching flights closes the extra controls.</p>
+          <p>If visibility or flight rules prevent an arrival from landing on any runway, <strong>Divert</strong> appears on its own with a weather waiver. You can still cancel a clearance you already issued. The tutorial now guides you through the diversion and handoff before you try another arrival.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.21/arrival-controls.png" aria-label="View the arrival controls at full size">
+              <img src="assets/releases/0.21/arrival-controls.png" width="1250" height="758" loading="lazy" alt="United 2947 turning towards runway 28R at San Francisco with More open, showing heading, diversion, speed and altitude controls">
+            </a>
+            <figcaption>United 2947 is first in line for 28R. Speed and altitude are set to 155 knots and 2,600 feet.</figcaption>
+          </figure>
+        </section>
+
+        <section id="tower-0-21" aria-labelledby="tower-0-21-title">
+          <h2 id="tower-0-21-title">Follow taxi traffic behind the terminal</h2>
+          <p>When you zoom out, terminal roofs and towers now hide the parts of parked or taxiing aircraft behind them. Taxi previews and cleared routes also pass under jet bridges and suspended walkways. Airborne aircraft and their guidance stay visible.</p>
+          <p>Rooftop towers now rise from a glazed operations floor aligned with the terminal’s skylights. Freestanding towers keep their own foundations.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.21/kennedy-tower.png" aria-label="View the taxi route at JFK at full size">
+              <img src="assets/releases/0.21/kennedy-tower.png" width="650" height="290" loading="lazy" alt="The green taxi route from UAL3059 disappears behind JFK’s control tower and reappears on the way to taxiway P">
+            </a>
+            <figcaption>UAL3059 has pushed back from stand A6 at JFK. The tower hides part of its route to taxiway P.</figcaption>
+          </figure>
+        </section>
+
+        <section id="version-0-20" aria-labelledby="dock-0-20-title">
+          <p class="release-version" id="dock-0-20">Version 0.20</p>
           <h2 id="dock-0-20-title">Check the airport and traffic in one row</h2>
           <p>In portrait, <strong>Airport</strong> and <strong>Traffic</strong> sit side by side above the footer. Your balance, contract count and number of active flights stay visible with both panels closed. Tap either heading to open it. Switching panels closes the other one.</p>
           <p>The tutorial takes up less space above the radar. The footer has larger touch targets and keeps its controls clear of the iPhone home indicator.</p>
