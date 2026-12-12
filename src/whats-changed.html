@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#00a8ff">
-  <meta name="description" content="Airstry 0.18 restores the original aircraft scale on the radar.">
-  <title>What’s changed in Airstry 0.18</title>
+  <meta name="description" content="Airstry 0.19 adds more detailed airports and aircraft, spinning propellers, apron traffic and weather waivers for diversions and cancellations in low visibility.">
+  <title>What’s changed in Airstry 0.19</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="stylesheet" href="styles.css">
   <script>
@@ -25,17 +25,22 @@
   </header>
 
   <main class="release-shell">
-    <header class="release-hero" id="version-0-18">
+    <header class="release-hero" id="version-0-19">
       <div>
-        <p class="release-version">Version 0.18</p>
+        <p class="release-version">Version 0.19</p>
         <h1>What’s changed</h1>
-        <p class="release-intro">Smaller aircraft give you a clearer view of busy stands and taxiways.</p>
+        <p class="release-intro">Watch the ground crew work between flights, follow taxi lights across the apron and divert arrivals without a penalty when visibility drops below landing minimums.</p>
       </div>
     </header>
 
     <div class="release-layout">
       <nav class="release-nav" aria-label="On this page">
-        <a href="#aircraft-scale-0-18">Original aircraft scale</a>
+        <a href="#terminals-0-19">Terminals and towers</a>
+        <a href="#aircraft-0-19">Aircraft and propellers</a>
+        <a href="#airfield-0-19">Markings and lights</a>
+        <a href="#vehicles-0-19">Ground vehicles</a>
+        <a href="#visibility-0-19">Low visibility waivers</a>
+        <a href="#version-0-18">Version 0.18</a>
         <a href="#version-0-17">Version 0.17</a>
         <a href="#version-0-16">Version 0.16</a>
         <a href="#version-0-15">Version 0.15</a>
@@ -56,7 +61,56 @@
       </nav>
 
       <article class="release-notes" aria-label="Airstry release notes">
-        <section id="aircraft-scale-0-18" aria-labelledby="aircraft-scale-0-18-title">
+        <section id="terminals-0-19" aria-labelledby="terminals-0-19-title">
+          <h2 id="terminals-0-19-title">See more of the airport from the tower</h2>
+          <p>A lower viewing angle reveals glass terminal walls, raised control rooms and the windows along elevated walkways. Zoom in at a real or custom airport to see skylights, roof equipment and shadows across the apron. At night, windows light up and floodlights pick out individual stands.</p>
+          <p>Beyond the apron, trees line the airport perimeter. In light mode, greener land and bluer water make the coastline easier to follow on the street map.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.19/san-francisco-terminal.png" aria-label="View the San Francisco terminal at full size">
+              <img src="assets/releases/0.19/san-francisco-terminal.png" width="1160" height="700" loading="lazy" alt="San Francisco’s control tower above connected glass concourses, surrounded by marked stands and curved taxi lines">
+            </a>
+            <figcaption>San Francisco’s glass concourses branch out from the tower towards the stands.</figcaption>
+          </figure>
+        </section>
+
+        <section id="aircraft-0-19" aria-labelledby="aircraft-0-19-title">
+          <h2 id="aircraft-0-19-title">Watch propellers spin up for departure</h2>
+          <p>Single-engine aircraft, twins and turboprops now have moving blades. They sit still at the stand, spin during taxi and blur as the aircraft powers up for takeoff. Pausing the game freezes the blades, and Reduced motion keeps them still.</p>
+          <p>Aircraft keep their 0.18 size. Look for more detail in the cockpit glass, engine intakes, landing gear and airline liveries as aircraft turn and bank.</p>
+        </section>
+
+        <section id="airfield-0-19" aria-labelledby="airfield-0-19-title">
+          <h2 id="airfield-0-19-title">Follow the markings from stand to runway</h2>
+          <p>Curved yellow centrelines trace turns through taxiway junctions. Stand outlines, hatched corners and stop lines make it easier to pick out each parking position. Runways have clearer threshold markings, numbers and rubber deposits in the touchdown zone.</p>
+          <p>After dark, look for red and green wingtip lights, flashing strobes and a pulsing beacon. The taxi light casts a short beam onto the pavement ahead of the nose wheel. The beam reaches farther down the runway.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.19/heathrow-night.png" aria-label="View Heathrow at night at full size">
+              <img src="assets/releases/0.19/heathrow-night.png" width="1160" height="700" loading="lazy" alt="Aircraft with red and green wingtip lights at Heathrow stand A4, with blue taxiway lights and red stop bars at the runway">
+            </a>
+            <figcaption>At Heathrow, follow the yellow line from stand A4 to the illuminated stop bars at A1.</figcaption>
+          </figure>
+        </section>
+
+        <section id="vehicles-0-19" aria-labelledby="vehicles-0-19-title">
+          <h2 id="vehicles-0-19-title">Spot ground crews between flights</h2>
+          <p>Baggage tugs tow pairs of carts between stands. Catering trucks and service vans pull up to load where there’s room. These vehicles stay clear of aircraft and never need clearance or hold up a taxi queue.</p>
+          <p>Fire engines and ambulances are smaller and follow the taxiway around corners when escorting an aircraft. Snow ploughs, runway repair crews and debris collection vehicles also have new models.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.19/ground-handling.png" aria-label="View the ground vehicles at full size">
+              <img src="assets/releases/0.19/ground-handling.png" width="922" height="316" loading="lazy" alt="A baggage tug with two carts and a catering truck beside the terminal, with a Lufthansa A321 parked at stand A7">
+            </a>
+            <figcaption>Ground vehicles work along the terminal side of the stands, leaving the taxiway clear.</figcaption>
+          </figure>
+        </section>
+
+        <section id="visibility-0-19" aria-labelledby="visibility-0-19-title">
+          <h2 id="visibility-0-19-title">Divert or cancel when visibility is too low</h2>
+          <p>Look for <strong>weather waiver</strong> in place of the fee on <strong>Divert</strong> or <strong>Cancel departure</strong>. If visibility is below the aircraft’s minimum for landing or takeoff, the corresponding action costs no money or reputation. The existing waiver for VFR-only flights in IFR conditions still applies.</p>
+          <p>At 0.4 miles of visibility, for example, you can divert a commercial arrival for free. A commercial departure can still take off, so cancelling it at the stand costs the usual fee. Divert the arrival before it leaves your airspace. Low visibility alone won’t waive the penalty for an unhandled flight.</p>
+        </section>
+
+        <section id="version-0-18" aria-labelledby="aircraft-scale-0-18-title">
+          <p class="release-version" id="aircraft-scale-0-18">Version 0.18</p>
           <h2 id="aircraft-scale-0-18-title">Restore the original aircraft scale</h2>
           <p>Commercial and general aviation aircraft return to their pre-0.14 base size. The 3D models are about 26% smaller at the same zoom and scale with the map when you pinch or scroll.</p>
         </section>

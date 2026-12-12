@@ -2048,9 +2048,11 @@
     if (flight.response) return runwayExcursion(flight) ? "Emergency services are recovering this aircraft."
       : "Emergency services are managing this aircraft.";
     if (flight.sectorExitWarning) {
-      return simulation.vfrWeatherBlocked(flight)
-        ? "Aircraft is nearing the sector boundary. VFR operations are suspended. Clear a diversion."
-        : `Aircraft is nearing the sector boundary. Assign an approach or turn it back. An unhandled exit costs ${money.format(window.AirstryProgression.diversionPenalty.fee)}.`;
+      const instruction = simulation.visibilityRestriction(flight, "land")
+        ? "Divert now with a weather waiver." : "Assign an approach or turn it back.";
+      const penalty = simulation.vfrWeatherBlocked(flight) ? ""
+        : ` An unhandled exit costs ${money.format(window.AirstryProgression.diversionPenalty.fee)}.`;
+      return `Aircraft is nearing the sector boundary. ${instruction}${penalty}`;
     }
     if (flight.taxiFollowing) {
       const leader = state.flights.find(other => other.id === flight.taxiFollowing);
@@ -2449,9 +2451,7 @@
     const description = blocked?.reason || (noTaxiRoute ? "No connected taxi route is available from this position." : flight
       ? clearanceDescription(flight, state) + taxiOverride
       : "Select an aircraft to issue a clearance.");
-    const weatherWaiver = actions.some(action => action.id === "divert" || action.id === "cancel-departure")
-      && simulation.vfrWeatherBlocked(flight);
-    const signature = JSON.stringify([flight?.id, description, actions, weatherWaiver]);
+    const signature = JSON.stringify([flight?.id, description, actions]);
     if (signature === lastClearance) {
       renderNextClearance(flight);
       return;
@@ -2473,6 +2473,7 @@
       }
       if (action.id === "divert" || action.id === "cancel-departure") {
         const diversion = action.id === "divert";
+        const { weatherWaiver } = action;
         const { diversionPenalty, departureCancellationPenalty } = window.AirstryProgression;
         const { fee, reputation } = diversion ? diversionPenalty : departureCancellationPenalty;
         const label = diversion ? "Divert" : action.label;
@@ -2481,7 +2482,7 @@
           button.className = "text-button";
           button.replaceChildren(label, makeElement("span", "approach-diversion-cost", cost));
         } else button.textContent = label + cost;
-        button.title = weatherWaiver ? `${label} with a VFR weather waiver.`
+        button.title = weatherWaiver ? `${label}. ${weatherWaiver.reason} ${weatherWaiver.waiver} applies. No fee or reputation loss.`
           : `${label}. Costs ${money.format(fee)} and ${reputation} airport reputation points.`;
         button.setAttribute("aria-label", button.title);
       }

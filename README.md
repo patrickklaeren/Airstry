@@ -19,7 +19,7 @@
 
 ## Play
 
-Open [`src/index.html`](src/index.html) in a recent browser. Start a custom airport from a blank site or take over a real-world airport. The main menu’s **What’s changed** link opens the [Airstry 0.18 release notes](src/whats-changed.html#version-0-18).
+Open [`src/index.html`](src/index.html) in a recent browser. Start a custom airport from a blank site or take over a real-world airport. The main menu’s **What’s changed** link opens the [Airstry 0.19 release notes](src/whats-changed.html#version-0-19).
 
 ### Install on your home screen
 
@@ -114,7 +114,9 @@ The `dev` scenarios replace the current tower traffic at your airport. Settings 
 
 Takeoffs and landings earn fees. Incursions and flight delays cost money and can hurt airport reputation. Gate leases provide recurring rent, and airlines consider their relationship with your airport when negotiating or renewing a contract. A real-world assignment begins with **$25,000**. At a custom airport, construction and operations draw from one balance.
 
-Cancelling a departure at its stand costs **$1,500** and **6 airport reputation points**. A diversion penalty costs **$3,500** and **12 airport reputation points**. An unhandled arrival that leaves the sector incurs the same penalty and lowers its airline's relationship score if it is a commercial flight. VFR-only aircraft cancelled, diverted or lost from the sector during IFR conditions are exempt. A military airspace violation costs **$5,000** and **18 airport reputation points**. These penalties appear in Finances.
+Cancelling a departure at its stand normally costs **$1,500** and **6 airport reputation points**. Diverting an arrival normally costs **$3,500** and **12 airport reputation points**. Both penalties are waived for VFR-only flights during IFR conditions. Any flight also qualifies for a **weather waiver** when visibility is below its landing minimum for a diversion or its takeoff minimum for a cancellation.
+
+An unhandled arrival that leaves the sector incurs the diversion penalty unless it is a VFR-only flight in IFR conditions. Losing a commercial arrival also lowers its airline's relationship score. A military airspace violation costs **$5,000** and **18 airport reputation points**. These penalties appear in Finances.
 
 The **Airport** sidebar shows your balance, active airline contracts, and recurring income and expenses. Gate rent and shop income pause when arrivals or departures have no usable runway. Wages continue. Open **Airport** in the footer for **Finances**, **Manage airport**, and **Airline contracts**, where you can review leases and browse bids. Open **Profile → Achievements** to see your milestones.
 

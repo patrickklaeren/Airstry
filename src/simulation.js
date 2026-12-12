@@ -1044,7 +1044,7 @@
       this.previewAirlines = europeanAirspace
         ? [...this.airlines, ...this.airlines.filter(({ prefix }) => EUROPEAN_PREFIXES.has(prefix))]
         : this.airlines.filter(({ prefix }) => !EUROPEAN_PREFIXES.has(prefix));
-      this.graph = this.buildTaxiGraph();
+      this.graph = AirstrySimulation.buildTaxiGraph(airport.taxiways, this.units);
       this.taxiSegments = this.graph.flatMap(first => [...first.links]
         .filter(([second]) => first.id < second.id)
         .map(([second, edge]) => ({ first, second, taxiway: edge.taxiway })));
@@ -1973,11 +1973,20 @@
       return flight.kind === "ga" && !flight.instrumentRated && this.gaWeatherRestricted();
     }
 
-    visibilityClearanceReason(flight, operation) {
-      if (this.vfrWeatherBlocked(flight)) return "VFR operations suspended by weather.";
+    visibilityRestriction(flight, operation) {
+      if (this.vfrWeatherBlocked(flight)) {
+        return { reason: "VFR operations suspended by weather.", waiver: "VFR weather waiver" };
+      }
       const minimum = VISIBILITY_MINIMUMS[flight.kind][operation];
-      if (this.state.weather.visibility >= minimum) return "";
-      return `Visibility below ${minimum} mi for ${operation === "land" ? "landing" : "takeoff"}.`;
+      if (this.state.weather.visibility >= minimum) return null;
+      return {
+        reason: `Visibility below ${minimum} mi for ${operation === "land" ? "landing" : "takeoff"}.`,
+        waiver: "Low visibility waiver"
+      };
+    }
+
+    visibilityClearanceReason(flight, operation) {
+      return this.visibilityRestriction(flight, operation)?.reason ?? "";
     }
 
     suggestedRunways(canUse = id => this.runwayAvailable(id)) {
@@ -2136,9 +2145,10 @@
       this.log(flight, this.progression ? "Departure handoff overdue. Delay penalty applied." : "Departure handoff overdue.", "warning");
     }
 
-    buildTaxiGraph() {
+    // The radar uses the same junctions for painted turns as the routing engine.
+    static buildTaxiGraph(taxiways, units) {
       const nodes = [];
-      const mergeDistance = 1e-6 * this.units;
+      const mergeDistance = 1e-6 * units;
       const nodeAt = point => {
         let node = nodes.find(candidate => distance(candidate, point) <= mergeDistance);
         if (!node) {
@@ -2149,17 +2159,17 @@
       };
       const connect = (a, b, taxiway) => {
         if (a === b || a.links.has(b)) return;
-        const edge = { length: distance(a, b), taxiway };
+        const edge = { length: distance(a, b), taxiway: taxiway.id, stand: Boolean(taxiway.stand) };
         a.links.set(b, edge);
         b.links.set(a, edge);
       };
       const segments = [];
-      for (const taxiway of this.airport.taxiways || []) {
+      for (const taxiway of taxiways || []) {
         for (let index = 1; index < taxiway.points.length; index++) {
           const start = nodeAt(taxiway.points[index - 1]);
           const end = nodeAt(taxiway.points[index]);
           if (start !== end) {
-            segments.push({ start, end, taxiway: taxiway.id, junctions: new Set() });
+            segments.push({ start, end, taxiway, junctions: new Set() });
           }
         }
       }
@@ -3275,9 +3285,9 @@
         commercial: flight.kind === "commercial"
       });
       flight.diversion = alternate ?? { icao: "", name: "", heading: flight.heading };
-      const waived = charge && this.vfrWeatherBlocked(flight);
-      const penalized = charge && !waived && Boolean(this.progression);
-      flight.diversion.reason = waived ? "VFR operations suspended by weather." : instructed ? "Tower instructed diversion." : "Third go-around.";
+      const restriction = charge && this.visibilityRestriction(flight, "land");
+      const penalized = charge && !restriction && Boolean(this.progression);
+      flight.diversion.reason = restriction ? restriction.reason : instructed ? "Tower instructed diversion." : "Third go-around.";
       flight.diversion.penalized = penalized;
       flight.runway = null;
       flight.goAroundRunway = null;
@@ -3292,7 +3302,7 @@
       flight.speed = this.movement(flight).speed;
       const destination = alternate ? `${alternate.name} (${alternate.icao})` : "an alternate airfield";
       const instruction = instructed ? `Divert to ${destination}.` : `Diverting to ${destination} after three go-arounds.`;
-      const cost = waived ? " VFR weather waiver." : penalized ? " Diversion penalty applied." : "";
+      const cost = restriction ? ` ${restriction.waiver}.` : penalized ? " Diversion penalty applied." : "";
       this.log(flight, `${instruction}${cost} ${instructed ? "Hand off to Center." : "Request handoff."}`, "diversion", instructed ? "tower" : "pilot");
       if (penalized) this.progression.recordDiversion(this.airport.icao, flight);
     }
@@ -3512,7 +3522,7 @@
       const vfrBlocked = this.vfrWeatherBlocked(flight);
       const canDefer = vfrBlocked && flight.direction === "departure" && !flight.weatherDeferred;
       const defer = (label, reason) => canDefer ? [action("defer-departure", label, reason)] : [];
-      const divert = () => action("divert", "Divert aircraft");
+      const divert = () => ({ ...action("divert", "Divert aircraft"), weatherWaiver: this.visibilityRestriction(flight, "land") });
       const toStand = label => action("taxi-in", label, this.standTaxiPlan(flight) ? "" : "No reachable stands available.");
       const heldCanReroute = flight.status === "taxi-held" && this.canAssignTaxi(flight);
       const returnToStand = flight.direction === "departure"
@@ -3523,7 +3533,8 @@
         case "stand-return-requested":
           return [toStand(flight.direction === "departure" ? "Return to stand" : "Taxi to stand")];
         case "at-gate": {
-          const cancelDeparture = action("cancel-departure", "Cancel departure");
+          const cancelDeparture = { ...action("cancel-departure", "Cancel departure"),
+            weatherWaiver: this.visibilityRestriction(flight, "takeoff") };
           if (flight.weatherDeferred) return [cancelDeparture];
           return [action("pushback", "Clear pushback", vfrBlocked ? "VFR operations suspended by weather."
             : this.pushbackPoint(flight) ? "" : "This stand has no mapped taxiway connection."),
@@ -3840,10 +3851,10 @@
           this.cancelTakeoff(flight);
           break;
         case "cancel-departure": {
-          const waived = this.vfrWeatherBlocked(flight);
-          if (!waived) this.progression?.recordDepartureCancellation(this.airport.icao, flight);
-          const reason = waived ? " VFR weather waiver." : this.progression ? " Cancellation penalty applied." : "";
-          this.log(flight, `Departure cancelled at stand ${flight.gate}.${reason}`, waived ? "clearance" : "warning");
+          const restriction = this.visibilityRestriction(flight, "takeoff");
+          if (!restriction) this.progression?.recordDepartureCancellation(this.airport.icao, flight);
+          const reason = restriction ? ` ${restriction.waiver}.` : this.progression ? " Cancellation penalty applied." : "";
+          this.log(flight, `Departure cancelled at stand ${flight.gate}.${reason}`, restriction ? "clearance" : "warning");
           this.state.flights = this.state.flights.filter(other => other !== flight);
           break;
         }
@@ -5249,7 +5260,7 @@
       if (Boolean(flight.sectorExitWarning) === leavingSoon) return;
       flight.sectorExitWarning = leavingSoon;
       if (leavingSoon) {
-        const request = this.vfrWeatherBlocked(flight) ? "Request diversion due to weather." : "Request approach or a new heading.";
+        const request = this.visibilityRestriction(flight, "land") ? "Request diversion due to weather." : "Request approach or a new heading.";
         this.log(flight, `Approaching the sector boundary. ${request}`, "warning", "pilot");
       }
     }

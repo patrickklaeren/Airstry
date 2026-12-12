@@ -2,14 +2,14 @@
   "use strict";
 
   const lightColors = {
-    land: "#f4f2ea",
-    settlement: "#ebe8de",
-    water: "#e2eaeb",
+    land: "#e8ecdf",
+    settlement: "#dfe1d8",
+    water: "#b8d9e0",
     majorRoad: "#a9afa9",
     secondaryRoad: "#b9beb5",
-    localRoad: "#d3d5ca",
+    localRoad: "#c1c7bc",
     label: "#52605d",
-    labelOutline: "#f7f6f1"
+    labelOutline: "#f2f5eb"
   };
   const darkColors = {
     land: "#17191c",
