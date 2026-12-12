@@ -15,13 +15,14 @@ fi
 
 public_url="${AIRSTRY_PUBLIC_URL%/}/"
 index=/usr/share/nginx/html/index.html
+preview_hash=$(sha256sum /usr/share/nginx/html/assets/airstry-social.png)
 output=$(mktemp "$index.XXXXXX")
 trap 'rm -f "$output"' EXIT
 
 sed \
   -e "s|<!-- AIRSTRY_CANONICAL -->|<link rel=\"canonical\" href=\"$public_url\">|" \
   -e "s|<!-- AIRSTRY_OPEN_GRAPH_URL -->|<meta property=\"og:url\" content=\"$public_url\">|" \
-  -e "s|content=\"assets/airstry-social\.png\"|content=\"${public_url}assets/airstry-social.png\"|g" \
+  -e "s|content=\"assets/airstry-social\.png\"|content=\"${public_url}assets/airstry-social.png?v=${preview_hash%% *}\"|g" \
   "$index" > "$output"
 chmod 644 "$output"
 mv "$output" "$index"
