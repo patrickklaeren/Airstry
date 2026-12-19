@@ -49,6 +49,13 @@ check_page() {
   done
 }
 
+# Docker can accept a TCP connection and reset it before Nginx is listening.
+# Retry the readiness probe separately so partial responses never reach cmp.
+if ! download / --head --retry-all-errors --output /dev/null; then
+  docker logs "$container" >&2
+  exit 1
+fi
+
 check_page / index.html
 check_page /whats-changed whats-changed.html
 check_page /aerodromes aerodromes.html
