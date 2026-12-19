@@ -127,6 +127,12 @@ for (const kind of ["commercial", "ga"]) {
     for (const flight of pair) {
       advanceUntil(sim, () => flight.status === "runway-exit", 240);
       assert.ok(sim.command(flight.id, "taxi-in"));
+      if (kind === "ga") {
+        // Heathrow's GA apron is south of the departure runway.
+        advanceUntil(sim, () => flight.runwayHold?.waiting);
+        assert.equal(flight.runwayHold.runway, "09R");
+        assert.ok(sim.command(flight.id, "cross-runway"));
+      }
       advanceUntil(sim, () => flight.status === "parked");
       assert.equal(flight.groundPenalties, 0);
     }

@@ -64,8 +64,13 @@
         const width = screenX(column + 1) - left;
         const dx = left + width / 2 - view.width / 2;
         const dy = top + height / 2 - view.height / 2;
-        const priority = Math.hypot(a * dx + c * dy, b * dx + d * dy);
-        tiles.push({ column: wrap(column, count), row, zoom, left, top, width, height, priority });
+        const px = a * dx + c * dy;
+        const py = b * dx + d * dy;
+        // The inverse bounding box also covers the corners outside the tilted
+        // screen. Exclude them before queuing fetches, allowing for tile bleed.
+        if (Math.abs(px) > (view.width + Math.abs(a) * width + Math.abs(c) * height) / 2 + 2
+          || Math.abs(py) > (view.height + Math.abs(b) * width + Math.abs(d) * height) / 2 + 2) continue;
+        tiles.push({ column: wrap(column, count), row, zoom, left, top, width, height, priority: px * px + py * py });
       }
     }
     return tiles.sort((first, second) => first.priority - second.priority);
@@ -80,7 +85,7 @@
       this.layer = "diagram";
       this.cache = new Map();
       this.cachedTileBytes = 0;
-      this.pending = 0;
+      this.pending = new Map();
       this.dirty = true;
       this.visible = false;
     }
@@ -96,6 +101,8 @@
     }
 
     releaseBuffers() {
+      this.releaseCameraLayer();
+      this.cancelTiles();
       this.cache.clear();
       this.cachedTileBytes = 0;
       this.customAirport = undefined;
@@ -104,6 +111,21 @@
       this.canvas.hidden = true;
       this.visible = false;
       this.dirty = true;
+    }
+
+    releaseCameraLayer() {
+      if (!this.cameraLayer) return;
+      this.cameraLayer.canvas.width = this.cameraLayer.canvas.height = 0;
+      this.cameraLayer = null;
+    }
+
+    cancelTiles(visibleTiles) {
+      for (const [key, controller] of this.pending) {
+        if (visibleTiles?.has(key)) continue;
+        this.pending.delete(key);
+        this.cache.delete(key);
+        controller.abort();
+      }
     }
 
     retry() {
@@ -158,13 +180,15 @@
         this.cache.set(key, cached);
         return cached;
       }
-      if (this.pending >= 4) return null;
+      if (this.pending.size >= 4) return null;
 
       const entry = { status: "loading" };
       this.cache.set(key, entry);
-      this.pending++;
+      const controller = new AbortController();
+      this.pending.set(key, controller);
+      const timeout = setTimeout(() => controller.abort(), 10000);
       const url = source.template.replace("{z}", zoom).replace("{x}", column).replace("{y}", row);
-      fetch(url, { signal: AbortSignal.timeout(10000) })
+      fetch(url, { signal: controller.signal })
         .then(response => {
           if (!response.ok) throw Error("Street map tile unavailable.");
           return response.arrayBuffer();
@@ -178,7 +202,9 @@
         })
         .catch(() => { entry.status = "failed"; })
         .finally(() => {
-          this.pending--;
+          clearTimeout(timeout);
+          if (this.cache.get(key) !== entry) return;
+          this.pending.delete(key);
           this.dirty = true;
           this.onData?.();
         });
@@ -208,6 +234,9 @@
       const generated = this.layer === "generated";
       const canRender = generated ? airport.custom : airport.geo && Math.abs(airport.lat) < latitudeLimit;
       if (!this.context || !view || !canRender) {
+        this.releaseCameraLayer();
+        this.cancelTiles();
+        this.dirty = true;
         this.canvas.hidden = true;
         this.visible = false;
         this.report("unavailable");
@@ -222,7 +251,7 @@
       const place = Number.isFinite(labelScales?.place) ? clamp(labelScales.place, 0.75, 2) : 1;
       const { a, b, c, d } = view.projection ?? flatProjection;
       const key = [this.layer, airport.icao, view.width, view.height, view.centerX, view.centerY,
-        view.scale, view.pixelRatio, a, b, c, d, theme, place].join("/");
+        view.scale, view.pixelRatio, a, b, c, d, theme, place, !generated && view.moving].join("/");
       if (!this.dirty && key === this.viewKey) return this.visible;
       this.viewKey = key;
       this.dirty = false;
@@ -246,9 +275,12 @@
       const visibleTiles = new Set();
       for (const position of plan) {
         const { zoom, row, column } = position;
-        const key = `${source.template}/${zoom}/${row}/${column}`;
-        visibleTiles.add(key);
-        const entry = this.tile(source, position, key);
+        position.key = `${source.template}/${zoom}/${row}/${column}`;
+        visibleTiles.add(position.key);
+      }
+      this.cancelTiles(visibleTiles);
+      for (const position of plan) {
+        const entry = this.tile(source, position, position.key);
         if (entry?.status === "ready") ready.push({ position, data: entry.data });
         if (!entry || entry.status === "loading") awaiting = true;
       }
@@ -257,13 +289,21 @@
       this.visible = visible;
       this.canvas.hidden = !visible;
       if (!visible) {
+        this.releaseCameraLayer();
         this.report(awaiting ? "loading" : "unavailable");
         this.trimCache(visibleTiles);
         return false;
       }
 
       const context = this.prepareCanvas(view);
-      root.AirstryStreetMap.paint(context, ready, view, { theme, labelScales: { place } });
+      // Partial frames can also reuse the existing roads as more tiles arrive.
+      // Always finish with a full native-resolution redraw, even while paused.
+      const temporary = view.moving || awaiting;
+      if (!temporary || this.cameraLayer?.airport !== airport) this.releaseCameraLayer();
+      if (temporary && !this.cameraLayer) {
+        this.cameraLayer = { airport, canvas: this.canvas.ownerDocument.createElement("canvas") };
+      }
+      root.AirstryStreetMap.paint(context, ready, view, { theme, labelScales: { place }, cameraLayer: this.cameraLayer });
       this.trimCache(visibleTiles);
       this.report(ready.length === plan.length ? "ready" : "partial");
       return true;

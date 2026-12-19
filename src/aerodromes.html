@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f6f1">
+  <meta name="description" content="Explore Airstry’s hand-mapped airports. Preview London Heathrow’s runways, taxiways and terminals, then take control of the tower.">
+  <title>Curated aerodromes | Airstry</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    try {
+      if (localStorage.getItem("airstry-theme") === "dark") document.documentElement.dataset.theme = "dark";
+    } catch {
+      // Use the default theme when browser storage is unavailable.
+    }
+  </script>
+  <script defer src="airports-data.js"></script>
+  <script defer src="aerodrome-egll.js"></script>
+  <script defer src="airports.js"></script>
+  <script defer src="simulation.js"></script>
+  <script defer src="airport-map.js"></script>
+  <script defer src="aerodromes.js"></script>
+  <script defer src="pwa.js"></script>
+</head>
+<body class="release-page">
+  <header class="release-header">
+    <div class="release-shell release-header-inner">
+      <div class="brand"><img src="assets/airstry-logo.svg" alt="Airstry" width="250" height="75"></div>
+      <a class="release-game-link secondary-button" href="index.html">Back to the game</a>
+    </div>
+  </header>
+
+  <main class="release-shell">
+    <header class="release-hero">
+      <h1>Curated aerodromes</h1>
+      <p class="aerodrome-intro">Each layout is hand-mapped from a published aerodrome chart. Stands are representative and taxi routes are adapted for play.</p>
+    </header>
+
+    <ul class="aerodrome-list">
+      <li id="egll">
+        <article class="aerodrome" aria-labelledby="egll-title">
+          <header class="aerodrome-heading">
+            <div class="aerodrome-codes"><strong>EGLL</strong> LHR</div>
+            <h2 id="egll-title">London Heathrow</h2>
+            <span>United Kingdom</span>
+          </header>
+          <div class="aerodrome-map">
+            <canvas data-icao="EGLL" role="img" aria-label="Heathrow’s parallel runways with Terminals 2, 3 and 5 between them, and Terminal 4 and the cargo apron to the south"></canvas>
+          </div>
+          <div class="aerodrome-briefing">
+            <table aria-label="Heathrow runways">
+              <thead><tr><th scope="col">Runway</th><th scope="col">Length</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">09L / 27R</th><td>3,901 m</td></tr>
+                <tr><th scope="row">09R / 27L</th><td>3,658 m</td></tr>
+              </tbody>
+            </table>
+            <p>Follow taxiways A and B around the central terminals. Watch for gaps on final before clearing traffic across the southern runway to Terminal 4 or the cargo apron.</p>
+            <a class="primary-button" href="index.html?airport=EGLL">Choose Heathrow
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+            </a>
+            <small>Saved shifts keep their original layout.</small>
+          </div>
+          <footer class="aerodrome-source">
+            <span>UK AIP · AD 2-EGLL-2-1 · <time datetime="2026-11-26">26 Nov 2026</time></span>
+            <span>For simulation only</span>
+          </footer>
+        </article>
+      </li>
+    </ul>
+  </main>
+</body>
+</html>

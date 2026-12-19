@@ -112,7 +112,7 @@
     return { water, settlements, roads, labels };
   }
 
-  function paintTile(context, { position, data }, zoom, colors) {
+  function paintTile(context, { position, data }, detail, colors) {
     const { left, top, width, height } = position;
     context.save();
     context.beginPath();
@@ -131,20 +131,70 @@
     context.lineJoin = "round";
 
     const px = 1 / Math.sqrt(width * height);
-    if (zoom >= 13.6) {
+    if (detail.local) {
       context.strokeStyle = colors.localRoad;
       context.lineWidth = 0.62 * px;
       context.stroke(data.roads.local);
     }
-    if (zoom >= 9.5) {
+    if (detail.secondary) {
       context.strokeStyle = colors.secondaryRoad;
       context.lineWidth = 0.83 * px;
       context.stroke(data.roads.secondary);
     }
     context.strokeStyle = colors.majorRoad;
-    context.lineWidth = (zoom >= 13 ? 1.2 : 0.95) * px;
+    context.lineWidth = detail.majorWidth * px;
     context.stroke(data.roads.major);
     context.restore();
+  }
+
+  // Keep the projected roads and polygons in one image as tiles arrive or
+  // the view moves. Draw only new tiles into the original camera space.
+  // Place names still use the current view and native resolution every frame.
+  function paintCachedTiles(context, tiles, view, detail, colors, layer) {
+    const { width, height, centerX, centerY, scale, pixelRatio } = view;
+    const { a, b, c, d } = view.projection ?? {};
+    const key = [tiles[0].position.zoom, detail.local, detail.secondary, detail.majorWidth,
+      colors.land, width, height, pixelRatio, a, b, c, d, view.moving].join("/");
+    const padX = view.moving ? Math.ceil(width * 0.2) : 0;
+    const padY = view.moving ? Math.ceil(height * 0.2) : 0;
+    const w = width + 2 * padX;
+    const h = height + 2 * padY;
+    const { canvas } = layer;
+    const target = canvas.getContext("2d");
+    let ratio = scale / (layer.scale ?? scale);
+    let dx = ((layer.centerX ?? centerX) - centerX) * scale;
+    let dy = ((layer.centerY ?? centerY) - centerY) * scale;
+    const center = projectScreenPoint(width / 2 + dx, height / 2 + dy, view);
+    let x = center.x - w * ratio / 2;
+    let y = center.y - h * ratio / 2;
+    if (key !== layer.key || ratio > 1.5 || x > 0 || y > 0 || x + w * ratio < width || y + h * ratio < height) {
+      // Limit the temporary surface to about 16 MiB, including on high-DPI devices.
+      const density = Math.min(pixelRatio, Math.sqrt(4_000_000 / (w * h)));
+      const pw = Math.ceil(w * density);
+      const ph = Math.ceil(h * density);
+      if (canvas.width !== pw) canvas.width = pw;
+      if (canvas.height !== ph) canvas.height = ph;
+      target.setTransform(density, 0, 0, density, padX * density, padY * density);
+      target.fillStyle = colors.land;
+      target.fillRect(-padX, -padY, w, h);
+      applyViewProjection(target, view);
+      Object.assign(layer, { key, scale, centerX, centerY, density, painted: new WeakSet() });
+      ratio = 1;
+      dx = dy = 0;
+      x = -padX;
+      y = -padY;
+    }
+
+    for (const { position, data } of tiles) {
+      if (layer.painted.has(data)) continue;
+      const left = width / 2 + (position.left - width / 2 - dx) / ratio;
+      const top = height / 2 + (position.top - height / 2 - dy) / ratio;
+      paintTile(target, { data, position: {
+        left, top, width: position.width / ratio, height: position.height / ratio
+      } }, detail, colors);
+      layer.painted.add(data);
+    }
+    context.drawImage(canvas, 0, 0, w * layer.density, h * layer.density, x, y, w * ratio, h * ratio);
   }
 
   function tileLabels(tiles, zoom, view) {
@@ -174,12 +224,16 @@
     context.lineJoin = "round";
     const padding = 10 * scale;
     const halfHeight = 12 * scale;
+    let lastStyle;
     for (const { name, x, y, style } of candidates) {
-      if (names.has(name)) continue;
-      context.font = `${style.weight} ${style.size * scale}px Roboto, system-ui, sans-serif`;
+      if (x < padding || x > view.width - padding || y < halfHeight || y > view.height - halfHeight || names.has(name)) continue;
+      if (style !== lastStyle) {
+        context.font = `${style.weight} ${style.size * scale}px Roboto, system-ui, sans-serif`;
+        lastStyle = style;
+      }
       const halfWidth = context.measureText(name).width / 2;
       const bounds = { left: x - halfWidth - padding, right: x + halfWidth + padding, top: y - halfHeight, bottom: y + halfHeight };
-      if (bounds.left < 0 || bounds.right > view.width || bounds.top < 0 || bounds.bottom > view.height) continue;
+      if (bounds.left < 0 || bounds.right > view.width) continue;
       if (placed.some(item => item.left < bounds.right && item.right > bounds.left && item.top < bounds.bottom && item.bottom > bounds.top)) continue;
       context.strokeText(name, x, y);
       context.fillText(name, x, y);
@@ -188,7 +242,7 @@
     }
   }
 
-  function paint(context, tiles, view, { theme = "light", labelScales } = {}) {
+  function paint(context, tiles, view, { theme = "light", labelScales, cameraLayer } = {}) {
     const colors = theme === "dark" ? darkColors : lightColors;
     context.save();
     context.fillStyle = colors.land;
@@ -196,10 +250,15 @@
     if (tiles.length) {
       const first = tiles[0].position;
       const zoom = first.zoom + Math.log2(first.width / 256);
-      context.save();
-      applyViewProjection(context, view);
-      for (const tile of tiles) paintTile(context, tile, zoom, colors);
-      context.restore();
+      const detail = { local: zoom >= 13.6, secondary: zoom >= 9.5, majorWidth: zoom >= 13 ? 1.2 : 0.95 };
+      if (cameraLayer) {
+        paintCachedTiles(context, tiles, view, detail, colors, cameraLayer);
+      } else {
+        context.save();
+        applyViewProjection(context, view);
+        for (const tile of tiles) paintTile(context, tile, detail, colors);
+        context.restore();
+      }
       paintLabels(context, tileLabels(tiles, zoom, view), view, colors, labelScales);
     }
     context.restore();

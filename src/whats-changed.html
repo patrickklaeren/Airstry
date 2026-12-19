@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#00a8ff">
-  <meta name="description" content="Airstry 0.22 puts you in charge of runway crossings. Manage arrival spacing, hand off diversions before sector exit and see how runway choices affect gate rent.">
-  <title>What’s changed in Airstry 0.22</title>
+  <meta name="description" content="Take control of a hand-mapped Heathrow in Airstry 0.23. Choose intersection departures, line up and wait, and watch arrivals take earlier runway exits.">
+  <title>What’s changed in Airstry 0.23</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="stylesheet" href="styles.css">
   <script>
@@ -25,23 +25,24 @@
   </header>
 
   <main class="release-shell">
-    <header class="release-hero" id="version-0-22">
+    <header class="release-hero" id="version-0-23">
       <div>
-        <p class="release-version">Version 0.22</p>
+        <p class="release-version">Version 0.23</p>
         <h1>What’s changed</h1>
-        <p class="release-intro">A departure is waiting to cross the runway. An arrival is turning onto final. Do you have time to send the departure across?</p>
+        <p class="release-intro">Lufthansa 2530 is ready at Heathrow’s Terminal 4. Send it to the end of 27R or save taxi time with a departure from A7?</p>
       </div>
     </header>
 
     <div class="release-layout">
       <nav class="release-nav" aria-label="On this page">
-        <a href="#crossings-0-22">Runway crossings</a>
-        <a href="#closures-0-22">Closed runways</a>
-        <a href="#spacing-0-22">Arrival spacing</a>
-        <a href="#final-0-22">Speed on final</a>
-        <a href="#diversions-0-22">Diversion handoffs</a>
-        <a href="#safety-0-22">Tower safety</a>
-        <a href="#rent-0-22">Gate rent</a>
+        <a href="#heathrow-0-23">London Heathrow</a>
+        <a href="#intersections-0-23">Intersection departures</a>
+        <a href="#line-up-0-23">Line up and wait</a>
+        <a href="#exits-0-23">Runway exits</a>
+        <a href="#wind-0-23">Wind suggestions</a>
+        <a href="#slots-0-23">Departure slots</a>
+        <a href="#radar-0-23">Radar performance</a>
+        <a href="#version-0-22">Version 0.22</a>
         <a href="#version-0-21">Version 0.21</a>
         <a href="#version-0-20">Version 0.20</a>
         <a href="#version-0-19">Version 0.19</a>
@@ -66,7 +67,65 @@
       </nav>
 
       <article class="release-notes" aria-label="Airstry release notes">
-        <section id="crossings-0-22" aria-labelledby="crossings-0-22-title">
+        <section id="heathrow-0-23" aria-labelledby="heathrow-0-23-title">
+          <h2 id="heathrow-0-23-title">Work the new Heathrow layout</h2>
+          <p>Open <a href="aerodromes.html">Curated aerodromes</a> from the main menu and choose London Heathrow (EGLL). We used the UK aerodrome chart to map both runways, the displaced landing thresholds on 09L and 09R, and the taxiways around the terminals. The game has 43 representative stands and simplified taxi routes. Saved shifts keep their original layout.</p>
+          <p>Try a departure from stand 401 at Terminal 4. For a full-length departure on 27L, the pilot now holds at S1 on the south side. That avoids an unnecessary crossing to N1. Send the same flight to 27R and you’ll need to clear it across 27L first.</p>
+        </section>
+
+        <section id="intersections-0-23" aria-labelledby="intersections-0-23-title">
+          <h2 id="intersections-0-23-title">Choose how much runway to use</h2>
+          <p>After pushback, select a runway label for a full-length departure. For a shorter taxi, tap a blue diamond on the radar or open <strong>Intersections</strong> in Clearance to compare the distance left for takeoff.</p>
+          <p>Each aircraft gets a list of entries it can reach with enough runway remaining. A turn onto the runway that works for a Cessna might leave too little room for a jet. This also works at airports you build yourself.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.23/intersections.png" aria-label="View the Heathrow intersection choices at full size">
+              <img src="assets/releases/0.23/intersections.png" width="1500" height="906" loading="lazy" alt="Heathrow radar with blue diamonds along 27R and the runway distances for A6, A7 and A8 in Clearance">
+            </a>
+            <figcaption>Lufthansa 2530 can use 8,575 ft from A7. One intersection farther west, A8 leaves 7,897 ft.</figcaption>
+          </figure>
+        </section>
+
+        <section id="line-up-0-23" aria-labelledby="line-up-0-23-title">
+          <h2 id="line-up-0-23-title">Line up and wait</h2>
+          <p>When a departure reaches the front of the queue, choose <strong>Line up and wait</strong>. The pilot enters the runway, turns onto the centreline and stops. Listen for the readback and look for the amber outline on the radar. Both ends show <strong>Occupied</strong> in Runways.</p>
+          <p>Choose <strong>Clear takeoff</strong> or press <kbd>Space</kbd> to start the roll. If the gap closes, choose <strong>Vacate runway</strong> to send the aircraft back to a taxiway. You can still clear takeoff directly from the holding point or during taxi.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.23/line-up-and-wait.png" aria-label="View the lined-up departure at full size">
+              <img src="assets/releases/0.23/line-up-and-wait.png" width="1440" height="900" loading="lazy" alt="An A321 lined up on 27R at A7 with Clear takeoff and Vacate runway available">
+            </a>
+            <figcaption>The A321 is stationary on 27R. Its departure slot has 35 seconds left.</figcaption>
+          </figure>
+        </section>
+
+        <section id="exits-0-23" aria-labelledby="exits-0-23-title">
+          <h2 id="exits-0-23-title">Watch for an earlier turn-off</h2>
+          <p>Arrivals take the first clear exit they can make. Aircraft type, touchdown speed, wind and the angle of the turn all matter. A departure waiting at the planned exit can make the pilot roll on to the next one.</p>
+          <p>Check <strong>Clearance</strong> for the planned exit. Once the pilot reports clear, choose <strong>Taxi to stand</strong>.</p>
+          <figure class="release-figure">
+            <a href="assets/releases/0.23/runway-exit.png" aria-label="View the A8 runway exit at full size">
+              <img src="assets/releases/0.23/runway-exit.png" width="1500" height="906" loading="lazy" alt="BAW2190 clear of Heathrow runway 09L at A8 with a request to taxi to a stand in the radio log">
+            </a>
+            <figcaption>Speedbird 2190 has turned off at A8 with 2 minutes 20 seconds to reach the stand.</figcaption>
+          </figure>
+        </section>
+
+        <section id="wind-0-23" aria-labelledby="wind-0-23-title">
+          <h2 id="wind-0-23-title">Pick the right end for the wind</h2>
+          <p>Some airports had reversed runway headings, so the tower could recommend a departure with a tailwind. Setup, the live wind display and clearance limits now agree with the direction aircraft fly. At Charlotte (KCLT), wind from 356° at 15 kt now favours 01R for arrivals and 01L for departures.</p>
+        </section>
+
+        <section id="slots-0-23" aria-labelledby="slots-0-23-title">
+          <h2 id="slots-0-23-title">Returning to stand keeps the original slot</h2>
+          <p>If you send a commercial departure back to its stand, the original takeoff deadline still applies. Delay fees continue every 30 simulated seconds while the flight is late, even at the stand. A second pushback keeps the same deadline and fees. Weather deferrals, faults and emergencies keep their exemptions.</p>
+        </section>
+
+        <section id="radar-0-23" aria-labelledby="radar-0-23-title">
+          <h2 id="radar-0-23-title">Pan and zoom more smoothly at busy airports</h2>
+          <p>The radar now draws moving traffic separately from the airport beneath it. As you drag or pinch, it reuses scenery and street tiles, then restores full detail when you stop. We also fixed a pause after dragging on high-refresh-rate displays and cut down on repeated route calculations and save checks during long shifts.</p>
+        </section>
+
+        <section id="version-0-22" aria-labelledby="crossings-0-22-title">
+          <p class="release-version" id="crossings-0-22">Version 0.22</p>
           <h2 id="crossings-0-22-title">Clear each aircraft to cross</h2>
           <p>At Heathrow, a departure taxiing to 09R may need to cross 09L first. The pilot stops at the red bar and calls for permission. The solid line ends at the hold and the dashed amber line shows the rest of the route.</p>
           <p>Check for landing and departing traffic. When there’s a gap, choose <strong>Cross 09L</strong> or press <kbd>Space</kbd>. The lights turn green and the pilot continues along the route. Each aircraft needs its own clearance for every crossing, even if you’ve already cleared it for takeoff. The same rule applies on the way to a stand.</p>

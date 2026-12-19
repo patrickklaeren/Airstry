@@ -75,11 +75,18 @@
       describe(context) {
         const { state, selectedFlight } = context;
         const departures = activeDepartures(state);
+        if (isDeparture(selectedFlight) && selectedFlight.runwayHold?.waiting) {
+          const runway = selectedFlight.runwayHold.runway;
+          return flightGuide(`Check runway ${runway} for traffic, then choose Cross ${runway} to continue to the departure runway.`, selectedFlight, commandTarget("cross-runway"));
+        }
         const ready = flight => isDeparture(flight) && departures.includes(flight.runway)
-          && (flight.status === "holding-short" || (flight.status === "taxiing-out" && !flight.takeoffCleared));
+          && (["holding-short", "lining-up", "lined-up"].includes(flight.status) || (flight.status === "taxiing-out" && !flight.takeoffCleared));
         const flight = findFlight(context, ready);
         if (!flight) return flightGuide("Taxi a departure to an active departure runway. It will hold short until you clear it for takeoff.");
         if (flight !== selectedFlight) return flightGuide(`Select ${flight.callsign} to give takeoff clearance when the runway is clear.`, flight);
+        if (flight.status === "lining-up") return flightGuide("Watch the aircraft enter and turn onto the runway. Wait for the pilot to report lined up.", flight, "#airport-map");
+        if (flight.status === "lined-up") return flightGuide("The pilot is waiting on the runway. Check the departure path, then choose Clear takeoff. Choose Vacate runway if your plan changes.", flight, commandTarget("takeoff"));
+        if (flight.status === "holding-short" && !flight.route.length) return flightGuide("Check the runway and final approach. Choose Clear takeoff to depart, or Line up and wait to hold on the runway until you give takeoff clearance.", flight, commandTarget("takeoff"));
         return flightGuide("Check that the runway and departure path are clear. Choose Clear takeoff at the holding point, or issue it while the aircraft is taxiing to that point. If wind or runway condition blocks clearance, read the reason in Clearance.", flight, commandTarget("takeoff"));
       }
     },
@@ -95,7 +102,7 @@
         if (isDeparture(selectedFlight) && selectedFlight.status === "takeoff-rejected") {
           return flightGuide("The aircraft rejected its takeoff. Clear it to vacate the runway, then assign another taxi route. You can also hand off a different departure.", selectedFlight, commandTarget("vacate-runway"));
         }
-        if (isDeparture(selectedFlight) && (selectedFlight.status === "holding-short"
+        if (isDeparture(selectedFlight) && (["holding-short", "lined-up"].includes(selectedFlight.status)
           || (selectedFlight.status === "taxiing-out" && !selectedFlight.takeoffCleared))) {
           return flightGuide("The departure needs takeoff clearance before it can climb and hand off.", selectedFlight, commandTarget("takeoff"));
         }

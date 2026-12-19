@@ -36,8 +36,8 @@ check_page() {
   check_route "$url_path" 200 text/html
   html=$(download "$url_path")
   printf '%s\n' "$html" | sed -E 's/\?v=[0-9a-f]{64}"/"/g' |
-    cmp - <(sed -e 's@href="whats-changed\.html"@href="whats-changed"@g' \
-                -e 's@href="index\.html"@href="./"@g' "src/$source_file")
+    cmp - <(sed -E -e 's@href="(whats-changed|aerodromes)\.html"@href="\1"@g' \
+                   -e 's@href="index\.html(["?])@href="./\1@g' "src/$source_file")
 
   local -a assets
   mapfile -t assets < <(printf '%s\n' "$html" |
@@ -51,6 +51,9 @@ check_page() {
 
 check_page / index.html
 check_page /whats-changed whats-changed.html
+check_page /aerodromes aerodromes.html
+check_route '/?airport=EGLL' 200 text/html
+check_route /aerodromes.html 200 text/html
 check_route /index.html 200 text/html
 check_route /whats-changed.html 200 text/html
 check_route /missing-page 404
@@ -81,6 +84,8 @@ for asset in \
     assets/releases/0.20/portrait-clearance.png assets/releases/0.20/unfolded-tower.png \
     assets/releases/0.21/tower-preview.png assets/releases/0.21/arrival-controls.png \
     assets/releases/0.21/kennedy-tower.png assets/releases/0.22/runway-crossing.png \
-    assets/releases/0.22/diversion-handoff.png assets/releases/0.22/airline-rent.png; do
+    assets/releases/0.22/diversion-handoff.png assets/releases/0.22/airline-rent.png \
+    assets/releases/0.23/intersections.png assets/releases/0.23/line-up-and-wait.png \
+    assets/releases/0.23/runway-exit.png; do
   check_asset "/$asset" "$asset"
 done

@@ -6,7 +6,8 @@ require("../src/airports-data.js");
 const airports = require("../src/airports.js");
 const Simulation = require("../src/simulation.js");
 
-function tower(code = "EGLL", checkpoint) {
+// Bengaluru's generated apron is north of 09L, so departures to 09R must cross it.
+function tower(code = "VOBL", checkpoint) {
   const sim = new Simulation(airports.loadAirport(code), {
     random: () => 0.5, seedTraffic: false, checkpoint,
     weatherMode: "manual", weather: { direction: 90, speed: 0, visibility: 10 },
@@ -22,13 +23,13 @@ function until(sim, done) {
   assert.ok(done(), JSON.stringify(sim.state.log.slice(0, 4)));
 }
 
-function departure(sim, kind = "commercial", runway = "09R") {
+function departure(sim, kind = "commercial", runway = "09R", destination = { kind: "runway", id: runway }) {
   sim.setRunways(sim.state.activeRunways.arrival, [runway]);
   assert.ok(sim.spawn("departure", kind));
   const flight = sim.state.flights.at(-1);
   assert.ok(sim.command(flight.id, "pushback"));
   until(sim, () => flight.status === "ready-to-taxi");
-  assert.ok(sim.command(flight.id, "progressive-taxi", { kind: "runway", id: runway }));
+  assert.ok(sim.command(flight.id, "progressive-taxi", destination));
   return flight;
 }
 
@@ -53,7 +54,7 @@ function permit(sim, flight) {
   assert.equal(sim.command(flight.id, "cross-runway"), false);
 }
 
-test("Heathrow A5 to 09R stops at 09L and retains the original destination", () => {
+test("Bengaluru A5 to 09R stops at 09L and retains the original destination", () => {
   const sim = tower();
   const flight = departure(sim);
   assert.equal(flight.gate, "A5");
@@ -71,12 +72,28 @@ test("Heathrow A5 to 09R stops at 09L and retains the original destination", () 
   assert.equal(sim.state.runwayStopBars.some(b => b.open), false);
 });
 
+test("Heathrow Terminal 4 departures hold short of 27L on the way to 27R", () => {
+  const sim = tower("EGLL");
+  // Only Terminal 4 has free stands on this shift.
+  sim.airport.gates = sim.airport.gates.filter(gate => /^4\d{2}$/.test(gate.id));
+  sim.setRunways(["27L"], ["27R"]);
+  const flight = departure(sim, "commercial", "27R");
+  assert.match(flight.gate, /^4\d{2}$/);
+  assert.equal(waitAtBar(sim, flight), "09R");
+  assert.equal(flight.runwayHold.runway, "27L");
+  permit(sim, flight);
+  until(sim, () => sim.groundPointOnRunway(flight));
+  until(sim, () => flight.status === "holding-short");
+  assert.equal(flight.runway, "27R");
+  assert.equal(sim.state.stats.incursions, 0);
+});
+
 test("early takeoff clearance cannot bypass a crossing or be lost on reload", () => {
   const sim = tower();
   const flight = departure(sim, "ga");
   assert.ok(sim.command(flight.id, "takeoff"));
   waitAtBar(sim, flight);
-  const restore = sim => tower("EGLL", JSON.parse(JSON.stringify(sim.createCheckpoint())));
+  const restore = sim => tower(sim.airport.icao, JSON.parse(JSON.stringify(sim.createCheckpoint())));
   const held = restore(sim);
   const restored = held.state.flights[0];
   assert.ok(restored.takeoffCleared);
@@ -124,7 +141,8 @@ test("a replacement taxiway route needs its own permission and can be abandoned 
   const sim = tower();
   const flight = departure(sim);
   waitAtBar(sim, flight);
-  assert.ok(sim.command(flight.id, "progressive-taxi", { kind: "taxiway", id: "B1", x: 500, y: 442 }));
+  const junction = sim.airport.taxiways.find(taxiway => taxiway.id === "B1").points[0];
+  assert.ok(sim.command(flight.id, "progressive-taxi", { kind: "taxiway", id: "B1", ...junction }));
   waitAtBar(sim, flight);
   permit(sim, flight);
   assert.ok(sim.command(flight.id, "hold-taxi"));
@@ -146,17 +164,29 @@ test("one crossing clearance per physical strip on a multi-runway San Francisco 
   assert.equal(flight.runway, "28R");
 });
 
-test("taxiing along the Oshkosh threshold counts as a single runway entry", () => {
+test("a full-length Oshkosh 31 departure holds on A1 before entering the runway", () => {
   const sim = tower("KOSH");
   const flight = departure(sim, "ga", "31");
+  assert.ok(!flight.runwayHold);
+  until(sim, () => flight.status === "holding-short");
+  assert.equal(sim.taxiAttachment(flight).segment.taxiway, "A1");
+  assert.ok(sim.command(flight.id, "takeoff"));
+  until(sim, () => flight.status === "climbing");
+});
+
+test("taxiing to C across the Oshkosh threshold counts as a single runway entry", () => {
+  const sim = tower("KOSH");
+  const beyond = sim.airport.taxiways.find(taxiway => taxiway.id === "C").points.at(-2);
+  const flight = departure(sim, "ga", "31", { kind: "taxiway", id: "C", ...beyond });
   assert.equal(waitAtBar(sim, flight), "13");
   permit(sim, flight);
   until(sim, () => sim.groundPointOnRunway(flight));
   until(sim, () => !sim.groundPointOnRunway(flight));
   until(sim, () => {
     assert.equal(sim.groundPointOnRunway(flight), false);
-    return flight.status === "holding-short";
+    return flight.status === "at-taxi-point";
   });
+  assert.equal(flight.taxiway, "C");
 });
 
 test("a queue advances to the bar without sharing the lead aircraft's permission", () => {

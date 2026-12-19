@@ -2,6 +2,8 @@
   "use strict";
 
   const { airports, countries, timezones } = root.AirstryAirportData;
+  if (typeof module !== "undefined" && module.exports) require("./aerodrome-egll.js");
+  const curated = new Map([["EGLL", root.AirstryHeathrow]]);
   const bounds = { minX: 0, minY: 0, maxX: 1000, maxY: 700 };
   const airportTypes = ["small_airport", "medium_airport", "large_airport"];
   const featuredCodes = ["KSFO", "EGLL", "KJFK", "RJTT", "OMDB", "YSSY", "EDDF", "WSSS", "SBGR", "FACT", "KVNY", "EGSU"];
@@ -16,6 +18,18 @@
   const path = (id, pairs) => ({ id, points: points(pairs) });
   const wrapLongitude = difference => ((difference + 540) % 360) - 180;
   const compassHeading = degrees => ((degrees % 360) + 360) % 360;
+  const trackBetween = (a, b) => compassHeading(Math.atan2(b.x - a.x, a.y - b.y) / degreesToRadians);
+  const headingGap = (a, b) => Math.abs(compassHeading(a - b + 180) - 180);
+
+  function runwayHeading(end, opposite) {
+    const track = trackBetween(end, opposite);
+    // Allow for rounded and magnetic bearings. Some records transpose both
+    // reported headings, while others have just one bad or missing value.
+    const agrees = (heading, direction) => Number.isFinite(heading) && headingGap(heading, direction) <= 15;
+    if (agrees(end.heading, track)) return end.heading;
+    if (agrees(end.heading, track + 180) && agrees(opposite.heading, track)) return opposite.heading;
+    return track;
+  }
 
   function normalize(text) {
     return String(text || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
@@ -31,6 +45,7 @@
     const airport = {
       icao, iata, name, city, country, type: airportTypes[typeId],
       timezone: timezones[zoneId], lat: lat / 100000, lon: lon / 100000,
+      ...curated.get(icao)?.site,
     };
     const codes = [icao, iata, localCode].filter(Boolean).map(normalize);
     const normalizedCity = normalize(city);
@@ -127,15 +142,19 @@
     // and an optional flag when one missing endpoint is reconstructed from the reported length.
     const projected = rows.map(row => {
       const [lowId, highId, lowLat, lowLon, highLat, highLon, length, width, lowHeading, highHeading, inferred] = row;
-      const low = project(lowLat, lowLon);
-      const high = project(highLat, highLon);
-      const heading = compassHeading(Math.atan2(high.x - low.x, low.y - high.y) / degreesToRadians);
+      let low = project(lowLat, lowLon);
+      let high = project(highLat, highLon);
+      // Keep the designators and runway order. Only reverse the coordinates
+      // when both numbers point within 30° of the opposite direction.
+      const track = trackBetween(low, high);
+      if (headingGap(parseInt(lowId, 10) * 10, track + 180) <= 30 &&
+          headingGap(parseInt(highId, 10) * 10, track) <= 30) {
+        [low, high] = [high, low];
+      }
+      const ends = [{ id: lowId, ...low, heading: lowHeading }, { id: highId, ...high, heading: highHeading }];
       return {
         id: `${lowId}/${highId}`, length, width, inferred: Boolean(inferred),
-        ends: [
-          { id: lowId, ...low, heading: lowHeading ?? heading },
-          { id: highId, ...high, heading: highHeading ?? compassHeading(heading + 180) },
-        ],
+        ends: ends.map((end, index) => ({ ...end, heading: runwayHeading(end, ends[1 - index]) })),
       };
     });
 
@@ -368,14 +387,16 @@
     if (!entry) return null;
     const { airport } = entry;
     const projected = projectRunways(airport, entry.runways);
-    const layout = airport.icao === "KSFO"
-      ? { ...projected, ...sfoGround() }
-      : fitLayout(projected, generatedGround(projected.runways, entry.scheduled, airport.type));
+    const chart = curated.get(airport.icao);
+    let layout;
+    if (chart) layout = withStandConnectors(chart.layout(projected));
+    else if (airport.icao === "KSFO") layout = { ...projected, ...sfoGround() };
+    else layout = fitLayout(projected, generatedGround(projected.runways, entry.scheduled, airport.type));
     return { ...airport, ...layout, bounds: { ...bounds } };
   }
 
   const api = {
-    defaultAirport: loadAirport("KSFO"), featured, search, loadAirport, findAlternate, passingTrafficAirports,
+    defaultAirport: loadAirport("KSFO"), featured, search, loadAirport, runwayHeading, findAlternate, passingTrafficAirports,
     count: entries.length,
     source: "https://ourairports.com/data/",
   };

@@ -30,6 +30,7 @@
   <meta name="twitter:image:alt" content="Airstry. Build your airport. Run the tower. Aircraft at San Francisco’s illuminated terminal beside runways 10L and 10R at night.">
   <link rel="stylesheet" href="styles.css">
   <script defer src="airports-data.js"></script>
+  <script defer src="aerodrome-egll.js"></script>
   <script defer src="airports.js"></script>
   <script defer src="progression.js"></script>
   <script defer src="simulation.js"></script>
@@ -366,6 +367,11 @@
           </button>
         </div>
         <div class="menu-options">
+          <a class="menu-action menu-aerodromes" href="aerodromes.html">
+            <svg class="icon" aria-hidden="true"><use href="#i-runway"/></svg>
+            Curated aerodromes
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+          </a>
           <button id="profile-button" class="menu-action" type="button" aria-haspopup="dialog" aria-controls="profile-dialog"><svg class="icon" aria-hidden="true"><use href="#i-profile"/></svg>Profile</button>
           <button id="menu-music-button" class="menu-action" type="button" data-open-dialog="music-player" aria-haspopup="dialog" aria-controls="music-player"><svg class="icon" aria-hidden="true"><use href="#i-music"/></svg>Sound options</button>
           <button id="help-button" class="menu-action" type="button" aria-haspopup="dialog" aria-controls="help-dialog"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>How to play</button>
@@ -380,7 +386,7 @@
         </div>
       </div>
       <nav class="menu-project-links" aria-label="Airstry project">
-        <a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.22 (opens in a new tab)">What’s changed <span class="airport-code">v0.22</span> <span aria-hidden="true">↗</span></a>
+        <a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.23 (opens in a new tab)">What’s changed <span class="airport-code">v0.23</span> <span aria-hidden="true">↗</span></a>
         <a id="source-link" href="https://github.com/patrickklaeren/Airstry" target="_blank" rel="noopener" aria-label="Open source on GitHub (opens in a new tab)">Open source<span class="menu-source-host">on GitHub</span> <span aria-hidden="true">↗</span></a>
       </nav>
     </section>
@@ -553,7 +559,8 @@
   <main id="tower" class="dashboard" aria-labelledby="airport-title" hidden>
     <section class="radar-surface" id="radar-surface" aria-label="Airport radar">
       <canvas id="openmap-background" hidden aria-hidden="true"></canvas>
-      <canvas id="airport-map" tabindex="0" aria-keyshortcuts="W A S D ArrowUp ArrowDown G ArrowLeft ArrowRight Enter Escape" aria-label="Angled airport radar. Use W, A, S and D to pan. On touch screens, drag to pan and pinch to zoom. Use Up or Down Arrow to select an aircraft and open Clearance. Press G to assign a heading to a selected arrival. Click a highlighted taxiway label, waypoint, or runway label to issue clearance. Use Left or Right Arrow to cycle taxi targets and Enter to clear taxi. Press Escape or click an empty area to clear flight selection. With no aircraft selected, click a runway label to set its active roles."></canvas>
+      <canvas id="airport-terrain" aria-hidden="true"></canvas>
+      <canvas id="airport-map" tabindex="0" aria-keyshortcuts="W A S D ArrowUp ArrowDown G ArrowLeft ArrowRight Enter Escape" aria-label="Angled airport radar. Use W, A, S and D to pan. On touch screens, drag to pan and pinch to zoom. Use Up or Down Arrow to select an aircraft and open Clearance. Press G to assign a heading to a selected arrival. Click a highlighted taxiway label, waypoint, runway label or intersection diamond to issue clearance. Use Left or Right Arrow to cycle taxi targets and Enter to clear taxi. Press Escape or click an empty area to clear flight selection. With no aircraft selected, click a runway label to set its active roles."></canvas>
       <canvas id="weather-effects" aria-hidden="true"></canvas>
     </section>
 
@@ -785,6 +792,8 @@
         </div>
         <div id="clearance-actions" class="clearance-actions">
           <div id="clearance-main" class="clearance-main"></div>
+          <button id="departure-entries-toggle" class="secondary-button" type="button" aria-expanded="false" aria-controls="departure-entries" hidden>Intersections<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+          <div id="departure-entries" role="group" aria-label="Taxi to a runway intersection" hidden></div>
           <button id="approach-more" class="secondary-button" type="button" aria-expanded="false" aria-controls="approach-tools" hidden>More<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
           <div id="approach-tools" class="approach-tools" hidden>
             <button id="approach-vector" type="button" class="text-button" aria-label="Assign heading" aria-pressed="false" aria-describedby="approach-vector-hint" aria-keyshortcuts="G" hidden>Heading<kbd class="keycap" aria-hidden="true">G</kbd></button>
@@ -1395,7 +1404,7 @@
         <li><strong>Tense.</strong> Music by <a href="https://pixabay.com/users/yevhenastafiev-52618283/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=415584">Yevhen Astafiev</a> from <a href="https://pixabay.com/music/build-up-scenes-tense-tense-thriller-415584/?utm_source=link-attribution&amp;utm_medium=referral&amp;utm_campaign=music&amp;utm_content=415584">Pixabay</a></li>
       </ul>
     </section>
-    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.22 (opens in a new tab)">What’s changed in 0.22 <span aria-hidden="true">↗</span></a></p>
+    <p class="about-release"><a href="whats-changed.html" target="_blank" rel="noopener" aria-label="What’s changed in Airstry 0.23 (opens in a new tab)">What’s changed in 0.23 <span aria-hidden="true">↗</span></a></p>
     <form method="dialog" class="dialog-footer"><button class="primary-button" type="submit">Done</button></form>
   </dialog>
 
@@ -1411,14 +1420,17 @@
       <h3><svg class="icon departure-text" aria-hidden="true"><use href="#i-takeoff"/></svg>Departures</h3>
       <ol class="help-steps">
         <li>Select a departure at its stand and choose <strong>Clear pushback</strong>.</li>
-        <li>After pushback, click a highlighted taxiway label or waypoint to taxi there and hold. Once the aircraft stops, choose its next point. Click a highlighted departure runway label to taxi to its holding point.</li>
+        <li>After pushback, click a highlighted taxiway label or waypoint to taxi there and hold. Once the aircraft stops, choose its next point. Select a departure runway label for a full-length takeoff.</li>
+        <li>For a shorter taxi, select a blue diamond on the radar or open <strong>Intersections</strong> in Clearance. Each option shows the runway length remaining for takeoff. Only entries with enough runway for this aircraft are offered. Selecting one clears the aircraft to taxi there and hold short.</li>
         <li>If the route crosses a runway, the pilot stops at the red bar. Check traffic, then choose <strong>Cross</strong> or press <kbd>Space</kbd> to continue. Each crossing needs its own clearance, even after takeoff is authorised. If the strip is closed, wait for it to reopen or choose another taxi route.</li>
         <li>With the radar focused, press <kbd class="keycap">←</kbd> or <kbd class="keycap">→</kbd> to cycle through visible taxi targets and <kbd class="keycap">Enter</kbd> to issue clearance.</li>
         <li>Press <kbd class="keycap">F</kbd> to hold a taxiing aircraft. Click a highlighted taxi target to replace its clearance, or press <kbd class="keycap">Space</kbd> to resume the original route.</li>
-        <li>Press <kbd class="keycap">Space</kbd> or choose <strong>Clear takeoff</strong> while the aircraft is taxiing to the runway or holding short. If you held its taxi to the runway, choose <strong>Clear takeoff</strong> to resume taxi and clear it for takeoff. Use <strong>Cancel takeoff</strong> before its takeoff roll begins.</li>
+        <li>Once the aircraft holds short at the front of the queue, you can choose <strong>Line up and wait</strong>. The aircraft enters the runway and stops facing the departure direction. An amber outline marks the occupied runway. Choose <strong>Clear takeoff</strong> to release it or <strong>Vacate runway</strong> to send it back to a taxiway.</li>
+        <li>Press <kbd class="keycap">Space</kbd> or choose <strong>Clear takeoff</strong> to authorise departure. You can also issue this while the aircraft is taxiing to the runway or holding short. If you held its taxi to the runway, choose <strong>Clear takeoff</strong> to resume taxi and clear it for takeoff. Use <strong>Cancel takeoff</strong> before its takeoff roll begins.</li>
         <li>Once the aircraft is airborne, choose <strong>Hand off to departure</strong> or press <kbd class="keycap">Space</kbd>. You have 30 simulated seconds before a $425 delay fee applies.</li>
       </ol>
       <p>Aircraft move forward as the hold-short queue clears. Flashing amber guard lights mark runway entries alongside the steady red stop bar. An authorized runway movement switches off the red bar and lights the green path ahead.</p>
+      <p>Returning a commercial departure to its stand voluntarily keeps its original takeoff deadline. Delay fees continue every 30 simulated seconds while the flight is overdue, including time at the stand.</p>
       <p>Check the wake advisory before clearing the next departure. Larger aircraft leave a longer wake. A pilot encountering turbulence reports it and reduces the climb rate until clear.</p>
       <p>Strong winds, equipment faults, or a passenger emergency can cause a rejected takeoff. Select the alert to find the aircraft. Once it stops, choose <strong>Vacate runway</strong>, then give it taxi clearance. If the pilot requests a stand, send it there before issuing another departure clearance.</p>
     </div>
@@ -1426,7 +1438,8 @@
       <h3><svg class="icon arrival-text" aria-hidden="true"><use href="#i-land"/></svg>Arrivals</h3>
       <p>Arrivals enter from all sides and fly straight until you direct them. Select an aircraft and open <strong>More</strong> for Heading, Divert, Speed and Altitude. Choose <strong>Heading</strong> or press <kbd class="keycap">G</kbd>, then click open space or drag from its radar marker. Press <kbd class="keycap">Esc</kbd> to cancel aiming. Use speed and altitude to give the aircraft room to descend. An aircraft that is too high to land will go around.</p>
       <p>Choose <strong>Direct</strong> to join final, <strong>Base</strong> to approach from the side, or <strong>Downwind</strong> to fly parallel to the runway before turning onto base. <strong>Holding pattern</strong> keeps the aircraft circling until you give it another instruction.</p>
-      <p>Press <kbd class="keycap">1</kbd> to assign Direct and clear the aircraft to land. You can also issue landing clearance with <strong>Clear to land</strong> or by clicking the highlighted runway label. A holding aircraft leaves the pattern to join final when cleared. Use <strong>Go around</strong> or press <kbd class="keycap">F</kbd> to send the aircraft around. Once it exits the runway, clear it to taxi to its stand.</p>
+      <p>Press <kbd class="keycap">1</kbd> to assign Direct and clear the aircraft to land. You can also issue landing clearance with <strong>Clear to land</strong> or by clicking the highlighted runway label. A holding aircraft leaves the pattern to join final when cleared. Use <strong>Go around</strong> or press <kbd class="keycap">F</kbd> to send the aircraft around.</p>
+      <p>After touchdown the pilot takes an earlier exit if the aircraft type and speed allow it. Watch Clearance for the exit taxiway. Once the aircraft is clear of the runway, give it taxi clearance to its stand.</p>
       <p>With several arrival runways active, use <strong>Arrival runway</strong> in Traffic to assign a runway, or click an eligible runway label to assign it and clear the aircraft in one step.</p>
       <p>The first landing clearance starts a sequence for that runway. Check each aircraft’s number in Traffic. Aircraft adjust speed or hold for spacing. A manual speed can change the landing order. Choose <b>More</b> and <b>Auto spacing</b> to give speed control back to the pilot. Press <kbd class="keycap">1</kbd> to re-clear an emergency direct and give it priority behind traffic already committed to landing.</p>
       <p><strong>Fuel</strong> shows estimated airborne endurance. When a pilot reports <strong>Minimum fuel</strong>, avoid further delay. If fuel continues to fall, the pilot can declare a fuel emergency.</p>

@@ -97,17 +97,23 @@
   const success = message => ({ ok: true, message });
   const conditionStatus = condition => condition <= CLOSED_CONDITION ? "closed" : condition <= POOR_CONDITION ? "poor" : "good";
   const runwayInMaintenance = (runway, maintenance) => Boolean(maintenance?.[runway.ends[0]]?.closed);
-  const selectedRunwayRoles = activeRunways => [activeRunways?.arrival, activeRunways?.departure]
-    .filter(selection => selection !== undefined).map(selection => [selection].flat());
-  const activeContractCount = airport => Object.values(airport.airlines).filter(airline => airline.contract).length;
+  const RUNWAY_ROLES = ["arrival", "departure"];
+  const selectedEnds = selection => Array.isArray(selection) ? selection : [selection];
+  const selectedRunwayRoles = activeRunways => RUNWAY_ROLES.filter(role => activeRunways?.[role] !== undefined)
+    .map(role => selectedEnds(activeRunways[role]));
+  const activeContractCount = airport => {
+    let count = 0;
+    for (const airline of airportIndex(airport).airlines) if (airline.contract) count++;
+    return count;
+  };
   const commercialStandCount = airport => airport.gates?.filter(gate => gate.kind === "commercial").length ?? 0;
   const leaseCapacityFor = (airlines, stands) => airlines.length ? Math.min(airlines.length, clamp(stands, 2, 6)) : 0;
-  const operatingRates = ({ airlines, shops, staff, leaseCapacity, contractManager }) => ({
+  const operatingRates = airport => ({
     paymentInterval: PAYMENT_INTERVAL,
-    gateRent: Object.values(airlines).reduce((sum, { contract }) => sum + (contract?.rent ?? 0), 0),
-    shopIncome: shops * SHOP_INCOME,
-    staffWage: staff * STAFF_WAGE,
-    managerWage: leaseCapacity && contractManager?.hired ? MANAGER_WAGE : 0
+    gateRent: airportIndex(airport).airlines.reduce((sum, { contract }) => sum + (contract?.rent ?? 0), 0),
+    shopIncome: airport.shops * SHOP_INCOME,
+    staffWage: airport.staff * STAFF_WAGE,
+    managerWage: airport.leaseCapacity && airport.contractManager?.hired ? MANAGER_WAGE : 0
   });
   const shopPrice = airport => 6000 + airport.shops * 1600;
   const staffPrice = airport => 3250 + airport.staff * 950;
@@ -120,6 +126,24 @@
   const baseRelationship = airline => airline.baseReputation ?? airline.reputation;
   const latestOffer = airline => airline.negotiation?.history.at(-1);
   const carrierStanding = prefix => Object.hasOwn(AIRLINE_STANDINGS, prefix) ? AIRLINE_STANDINGS[prefix] : 72;
+
+  // Opening or rebuilding an airport replaces its records. Keep live references
+  // to their mutable conditions and contracts, outside the saved profile.
+  const airportIndexes = new WeakMap();
+  function airportIndex(airport) {
+    let index = airportIndexes.get(airport);
+    if (!index) {
+      const byEnd = new Map();
+      for (const runway of Object.values(airport.runways ?? {})) {
+        for (const end of runway.ends) {
+          if (!byEnd.has(end)) byEnd.set(end, runway);
+        }
+      }
+      index = { byEnd, airlines: Object.values(airport.airlines ?? {}) };
+      airportIndexes.set(airport, index);
+    }
+    return index;
+  }
 
   function validMarketingBudget(budget) {
     const { min, max, step } = MARKETING_BUDGET;
@@ -638,7 +662,7 @@
     }
 
     airportState(icao) {
-      const code = normalizeAirportCode(icao);
+      const code = icao === this.profile.airportCode ? icao : normalizeAirportCode(icao);
       return code === this.profile.airportCode ? this.profile.airports[code] ?? null : null;
     }
 
@@ -777,7 +801,7 @@
     }
 
     runwayAt(airport, end) {
-      return airport && Object.values(airport.runways).find(runway => runway.ends.includes(end));
+      return airport && airportIndex(airport).byEnd.get(end);
     }
 
     runwayCondition(icao, runwayEnd) {
@@ -810,7 +834,7 @@
       const incomePaused = !this.runwayOperationsAvailable(icao, activeRunways, maintenance, isRunwayOpen);
       if (incomePaused) return { ...rates, incomePaused, gateRent: 0, shopIncome: 0, income: 0 };
       const reducedRents = {};
-      for (const { prefix, contract } of Object.values(airport.airlines)) {
+      for (const { prefix, contract } of airportIndex(airport).airlines) {
         if (!contract || contract.hadRunwayAccess) continue;
         const due = gateRentDue(contract, canServeAirline?.(prefix) ?? true);
         if (due === contract.rent) continue;
@@ -838,7 +862,7 @@
       const airport = this.airportState(icao);
       if (!airport) return null;
       const { name, elapsed, reputation, shops, staff, leaseCapacity, maxShops, maxStaff } = airport;
-      const airlines = Object.values(airport.airlines);
+      const { airlines } = airportIndex(airport);
       const manager = airport.contractManager;
       return {
         icao, name, elapsed, reputation, shops, staff, leaseCapacity, maxShops, maxStaff,
@@ -880,7 +904,7 @@
 
     activeAirlines(icao) {
       const airport = this.airportState(icao);
-      return airport ? Object.values(airport.airlines).filter(airline => airline.contract).map(airline => airline.prefix) : [];
+      return airport ? airportIndex(airport).airlines.filter(airline => airline.contract).map(airline => airline.prefix) : [];
     }
 
     post(icao, amount, kind, note) {
@@ -894,8 +918,10 @@
         const time = Math.floor(profile.elapsed / PAYMENT_INTERVAL) * PAYMENT_INTERVAL;
         const latest = profile.incomeHistory.at(-1);
         if (latest?.time === time) latest.amount += amount;
-        else profile.incomeHistory.push({ time, amount });
-        profile.incomeHistory = profile.incomeHistory.slice(-INCOME_BUCKET_LIMIT);
+        else {
+          profile.incomeHistory.push({ time, amount });
+          if (profile.incomeHistory.length > INCOME_BUCKET_LIMIT) profile.incomeHistory.shift();
+        }
       } else if (amount < 0) {
         profile.expenses -= amount;
       }
@@ -906,9 +932,17 @@
     advance(icao, dt, activeRunways, maintenance, isRunwayOpen, canServeAirline) {
       const airport = this.airportState(icao);
       if (!airport || !Number.isFinite(dt) || dt <= 0) return;
-      const runwayRoles = this.activeRunwayRecords(airport, activeRunways);
-      const runways = new Set(runwayRoles.flat().filter(runway => !runwayInMaintenance(runway, maintenance)));
-      const airlines = Object.values(airport.airlines);
+      const { byEnd, airlines } = airportIndex(airport);
+      // Apply wear once per physical strip, even when both roles use it.
+      const runways = [];
+      for (const role of RUNWAY_ROLES) {
+        const selection = activeRunways?.[role];
+        if (selection === undefined) continue;
+        for (const end of selectedEnds(selection)) {
+          const runway = byEnd.get(end);
+          if (runway && !runways.includes(runway) && !runwayInMaintenance(runway, maintenance)) runways.push(runway);
+        }
+      }
       const until = airport.elapsed + dt;
       let changed = false;
       while (airport.elapsed < until) {
@@ -932,7 +966,7 @@
           const operational = this.runwayOperationsAvailable(icao, activeRunways, maintenance, isRunwayOpen);
           if (next === nextPayment && this.settleAirport(airport, operational, airlines)) changed = true;
           if (reviewDue) {
-            const review = makePassengerReview(airport, this.profile, runwayRoles, operational);
+            const review = makePassengerReview(airport, this.profile, this.activeRunwayRecords(airport, activeRunways), operational);
             airport.passengerReviews = [...airport.passengerReviews, review].slice(-PASSENGER_REVIEW_LIMIT);
             airport.nextPassengerReviewAt = nextPassengerReview(airport.elapsed, PASSENGER_REVIEW_INTERVAL);
             changed = true;

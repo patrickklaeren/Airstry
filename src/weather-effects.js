@@ -161,8 +161,7 @@
       this.painted = false;
     }
 
-    resize() {
-      const bounds = this.canvas.getBoundingClientRect();
+    resize(bounds = this.canvas.getBoundingClientRect()) {
       const width = Math.round(bounds.width);
       const height = Math.round(bounds.height);
       if (!width || !height) return false;
@@ -191,7 +190,7 @@
     render(state, deltaSeconds = 0, {
       reducedMotion = this.motionPreference?.matches,
       theme = 'light',
-      suspended = false
+      suspended = false, bounds
     } = {}) {
       if (!state?.weather) {
         this.reset();
@@ -218,7 +217,7 @@
         return this.snowCover;
       }
 
-      const resized = this.resize();
+      const resized = this.resize(bounds);
       if (!this.width || !this.height) return this.snowCover;
       const advance = elapsed > 0 && !reducedMotion ? clamp(deltaSeconds || 0, 0, 0.15) : 0;
       this.clock += advance;

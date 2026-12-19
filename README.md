@@ -35,11 +35,11 @@ The tutorial walks you through your first clearances, finances and maintenance i
 
 ### Latest release
 
-**Airstry 0.22** puts you in charge of runway crossings. Lufthansa 2530 needs to cross 09L to reach 09R. Check final, then choose **Cross 09L** or press **Space** when there’s room. The pilot follows the rest of the route without another taxi instruction.
+**Airstry 0.23** brings a hand-mapped [London Heathrow](src/aerodromes.html) and more control over departures. Pick a full-length takeoff or compare the runway remaining at each intersection. At the holding point, choose **Line up and wait** to put the aircraft on the runway while you decide when to release it.
 
-[![Lufthansa 2530 holding short of Heathrow runway 09L with its onward route to 09R marked in amber](src/assets/releases/0.22/runway-crossing.png)](src/assets/releases/0.22/runway-crossing.png)
+[![Lufthansa 2530 lined up at A7 on Heathrow runway 27R with Clear takeoff and Vacate runway available](src/assets/releases/0.23/line-up-and-wait.png)](src/assets/releases/0.23/line-up-and-wait.png)
 
-Aircraft slow down consistently on final, and **More → Auto spacing** gives speed control back to the pilot. Watch the [sector exit countdown](src/assets/releases/0.22/diversion-handoff.png) after a diversion and [check gate rent](src/assets/releases/0.22/airline-rent.png) when you change runways. See [What’s changed](src/whats-changed.html#version-0-22) for the full release history.
+Arrivals can [turn off earlier](src/assets/releases/0.23/runway-exit.png) when speed and traffic permit. The radar pans and zooms more smoothly at busy airports. We also fixed reversed wind suggestions and a departure deadline that reset on returning to stand. See [What’s changed](src/whats-changed.html#version-0-23) for the full release history.
 
 ### Install on your home screen
 
@@ -67,7 +67,11 @@ Connect a terminal to a gate with a **jet bridge**, or link two terminals with a
 
 ### Run a real-world airport
 
-Search more than 13,000 airports by name, city or code. Runways follow real-world airport data. San Francisco (KSFO) has a dedicated ground layout. Elsewhere, Airstry generates taxiways, terminals and stands around the runways. Choose **Airport diagram** to play offline, or use the street map to see nearby roads and towns.
+Search more than 13,000 airports by name, city or code. Choose **Airport diagram** to play offline, or use the street map to see nearby roads and towns. Most airports use generated taxiways and stands around real runways. San Francisco (KSFO) has its own ground layout.
+
+Open [Curated aerodromes](src/aerodromes.html) from the main menu to preview **London Heathrow (EGLL)**, then select **Choose Heathrow**. The layout follows the UK AIP aerodrome chart AD 2-EGLL-2-1 dated 26 November 2026, with 43 representative stands and simplified taxi routes. Saved shifts keep their original layout.
+
+[![Heathrow’s Terminal 4 south of runway 27L, with Lufthansa 2530 waiting for clearance to cross on the way to 27R](docs/images/heathrow.png)](docs/images/heathrow.png)
 
 Setup suggests runways based on wind. You can activate multiple arrival and departure runways, adjust the weather, and choose a traffic difficulty and collision mode. **Realistic** ends the session at the first collision. **Passive** lets the session continue after a collision. Set **Aircraft incidents** and **Airport incidents** independently to Off, Low, Medium, or High, and choose whether to allow **GA touch-and-go training**. These settings are also available in **Settings → Advanced gameplay** during play.
 
@@ -90,19 +94,23 @@ Click a runway label with **no aircraft selected** to change its arrival and dep
 New shifts open with a few departures on the ground. One may already be ready to taxi or holding short. The first arrival calls in after 30–60 simulated seconds.
 
 1. **Clear pushback.** Select a parked aircraft. On singles, twins and turboprops, watch the propellers start spinning as the aircraft leaves the stand.
-2. **Assign a taxi route.** Click a highlighted departure runway to send the aircraft to its holding point. For shorter moves, click a taxiway label or waypoint. Aircraft yield at junctions and move up the queue as space opens. You can also hold a flight and give it a new route.
-3. **Clear takeoff.** You can issue clearance while the aircraft is still taxiing. Check the runway and the wake advisory first. Following too closely can reduce the next aircraft’s climb rate.
+2. **Assign a taxi route.** Click a runway label for a full-length departure. For an intersection departure, click a blue diamond or open **Intersections** in Clearance to compare the runway remaining at each entry. Only reachable entries with enough runway for the aircraft type appear. The pilot taxis to the selected stop bar and holds short. You can also taxi in stages via taxiway labels and waypoints, or hold a flight and change its route.
+3. **Choose when to depart.** Check the runway, final approach and wake advisory. **Clear takeoff** works during taxi or at the holding point. To enter the runway and stop, choose **Line up and wait** at the front of the queue. The pilot reports when lined up and an amber outline marks the occupied runway. Choose **Clear takeoff** to release the aircraft or **Vacate runway** to taxi clear.
 4. **Hand off to departure** within 30 simulated seconds of liftoff to avoid a $425 delay fee. The aircraft continues on its heading and stays visible briefly as background traffic.
 
-**Runway crossings need separate clearance in both directions.** The solid taxi route ends at the next hold. The dashed amber section shows the onward route. At Heathrow, for example, a departure bound for 09R can request a crossing of 09L. Check traffic, then choose **Cross 09L** or press **Space**. Green lights replace the red stop bar and the pilot follows the remaining route. Takeoff clearance still applies to the assigned departure runway only.
+**Runway crossings need separate clearance in both directions.** The solid taxi route ends at the next hold. The dashed amber section shows the onward route. At Heathrow, a departure from Terminal 4 bound for 27R can request a crossing of 27L. Check traffic, then choose **Cross 27L** or press **Space**. Green lights replace the red stop bar and the pilot follows the remaining route. Takeoff clearance still applies to the assigned departure runway only.
 
 If the runway closes before the aircraft enters, the pilot holds short. Reroute the aircraft or give fresh crossing clearance once the runway reopens. Each aircraft in the queue needs its own clearance.
+
+Returning a commercial departure to its stand voluntarily keeps the original takeoff deadline. Once overdue, the flight incurs another delay fee every 30 simulated seconds, including time at the stand.
 
 ### From approach to stand
 
 Arrivals come from all directions and get a stand deadline on first contact. Select a flight to choose an approach. Open **More** to change speed, altitude or heading, or divert the flight. Press **G** and draw a heading on the radar to steer it around traffic. If weather rules out landing and the aircraft has no landing clearance, **Divert** appears on its own with a weather waiver.
 
-Click an eligible runway label to assign it and clear the aircraft to land. The first clearance starts a sequence for that runway. Later arrivals join in instruction order and adjust speed or hold for spacing. A manual speed can change the order on final. Choose **More → Auto spacing** to return speed control to the pilot without cancelling the approach. Once the aircraft vacates the runway, clear it to taxi to its stand.
+Click an eligible runway label to assign it and clear the aircraft to land. The first clearance starts a sequence for that runway. Later arrivals join in instruction order and adjust speed or hold for spacing. A manual speed can change the order on final. Choose **More → Auto spacing** to return speed control to the pilot without cancelling the approach.
+
+Pilots take the first clear turn-off they can make given their aircraft type, touchdown speed, wind and turn angle. A departure waiting at an exit can make the arrival roll farther. Check Clearance for the planned exit and the radio for the pilot's report, then clear the aircraft to taxi to its stand.
 
 - **Missed approaches** can happen if an aircraft is still too high to land. Give it time to climb away before planning another approach. After three go-arounds, the pilot diverts and needs a handoff.
 - **Diverted aircraft** show a sector exit countdown after turning. Hand them off before they leave. If you miss the handoff, Center takes over at the boundary and you lose half a tower safety point. The flight can no longer run out of fuel under your control.
